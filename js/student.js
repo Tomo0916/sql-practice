@@ -124,9 +124,10 @@ const ownStateOf = lesson => lessonState(S.progress, problemsOf(lesson));
 function stageLabelH(p) {
   if (p.stage === 'demo') return H('stage.demo');
   if (p.stage === 'fill') return H('stage.fill');
-  if (p.stage === 'order') return p.of > 1 ? H('stage.orderN', { n: p.wn }) : H('stage.order');
+  if (p.stage === 'order') return p.of > 1 && p.wn ? H('stage.orderN', { n: p.wn }) : H('stage.order');
   if (p.kind === 'review') return H('stage.review');
   if (p.stage === 'quiz') return H('stage.quiz', { n: p.wn });
+  if (!p.wn) return H('rv.write');   // a problem outside a lesson's own (a rank test typed in full): no number
   return H('stage.write', { n: p.wn });
 }
 function stageLabel(p) {
@@ -2093,7 +2094,8 @@ function feedbackHTML(prob) {
   const run = S.runs[prob.id];
   if (!run) return '';
   if (prob.rank) return run.grade && run.grade.ok ? `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('rk.ok')}</h3></div></div>`
-    : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('rk.miss')}</h3><p class="muted small">${H('rk.missSub')}</p></div></div>`;   // a rank test: no hints
+    : prob.typed && run.error ? `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`
+    : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('rk.miss')}</h3><p class="muted small">${H(prob.typed ? 'rk.missSubTyped' : 'rk.missSub')}</p></div></div>`;   // a rank test: no hints
   const code = v => `<code>${esc(v)}</code>`;
   const items = (run.dx || []).map(d => {
     const vars = {};
@@ -2254,7 +2256,8 @@ function record(prob, ok, run, sql) {
     const ses = S.session;
     if (ses && (ses.kind === 'check' || (ses.kind === 'level' && ses.sub === 'test')) && ses.done[prob.id] === undefined) { ses.done[prob.id] = ok; ses.ans[prob.id] = String(sql).slice(0, 2000); }
     if (ses && ses.kind === 'rank' && prob.rank && ses.phase === 'run' && !ses.done[prob.id]) {   // a rank test: a wrong check is a miss; a right one moves on
-      if (ok) { ses.done[prob.id] = true; setTimeout(rkNext, 450); } else { ses.miss[prob.id] = (ses.miss[prob.id] || 0) + 1; setTimeout(() => { if (S.session === ses) render(); }, 0); }   // show the miss count and the dots
+      if (ok) { ses.done[prob.id] = true; setTimeout(rkNext, 450); }
+      else { if (!(prob.typed && run.error)) ses.miss[prob.id] = (ses.miss[prob.id] || 0) + 1; setTimeout(() => { if (S.session === ses) render(); }, 0); }   // a typed SQL that does not run (a typo) is not a miss
     }
   } else if (!empty) {
     if (ok) {

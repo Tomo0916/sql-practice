@@ -3,7 +3,7 @@
  * a test (#/rank/<subject>/<tier>) and its result. The rules and scores are in rank.js.
  * student.js gives this module its state and a few helpers with installRank().
  * ========================================================= */
-import { RK_N, RK_SEC, RK_TIERS, RK_CHAPTERS, RK_RANKS, RK_FROM, rankKey, rankParse, rankOf, rankToNext, rankProblems, rankScore, rankRow, rankBetter, totalBoardHTML } from './rank.js';
+import { RK_N, RK_SEC, RK_TIERS, RK_CHAPTERS, RK_RANKS, RK_FROM, rankKey, rankParse, rankOf, rankToNext, rankProblems, rankScore, rankRow, rankBetter, totalBoardHTML, RK_PTS, rankTyped } from './rank.js';
 import { htmlLang, t, th, esc } from './i18n.js';
 import { I, highlightSQL, lessonTitleHTML, problemHTML } from './ui.js';
 import { LESSON_BY_KEY, randomCode } from './engine.js';
@@ -112,11 +112,12 @@ export function rkNext() {
 function rkFinish() {
   const ses = C.S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return;
   ses.tEnd = Date.now(); ses.phase = 'done'; rkStopTick();
+  const dr = C.S.progress.drafts || {}; Object.keys(dr).forEach(k => { if (/^(o:|f:)?rank:/.test(k)) delete dr[k]; });   // the answers typed or placed during the test
   const cur = ses.items[ses.i]; if (cur && ses.dur[cur.id] === undefined) ses.dur[cur.id] = ses.tEnd - ses.tShow;
   ses.items = ses.items.slice(0, ses.i + 1);   // the problems that were shown
   const solved = ses.items.filter(p => ses.done[p.id]).length;
   const misses = Object.values(ses.miss).reduce((s, n) => s + n, 0), passed = ses.items.filter(p => ses.pass[p.id]).length;
-  const r = Object.assign(rankScore(solved, misses), { test: ses.test, solved, passed, misses, ms: ses.limit, at: Date.now() });
+  const r = Object.assign(rankScore(solved, misses, ses.tier), { test: ses.test, solved, passed, misses, ms: ses.limit, at: Date.now() });
   const nextT = RK_TIERS[RK_TIERS.indexOf(ses.tier) + 1], wasOpen = nextT ? tierOpen(ses.ch, nextT) : true, wasClear = tierCleared(ses.ch, ses.tier);
   const rec = rkRec(ses.test), prev = rec.hist.length ? { score: rec.best, passed: rec.bestP || 0 } : null;
   r.newBest = !!prev && rankBetter(r, prev);
@@ -157,7 +158,7 @@ export function rankHTML() {
   const ses = C.S.session, tier = ses.tier;
   const head = `<div class="session-head rk-bar"><h1>🏅 ${rkName(ses)}</h1>${ses.phase === 'run' ? `${rkCountsHTML(ses)}<span class="rk-time${rkLeft(ses) <= 15000 ? ' low' : ''}">⏱ ${H('rk.left')} <b id="rk-time">${fmtMs(rkLeft(ses))}</b></span>` : ''}</div>`;
   if (ses.phase === 'ready') return `<main class="wrap narrow">${head}<section class="card rk-ready"><p>${H('rk.readyAbout', { c: T('ch.' + ses.ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'), m: rkMin(tier) })}</p><p class="muted">${H('rk.tierDesc.' + tier)}</p>
-      <ul class="rk-rules"><li>${H('rk.rule1')}</li><li>${H('rk.rule2')}</li><li>${H('rk.rule3')}</li><li>${H('rk.rule4')}</li></ul>
+      <ul class="rk-rules"><li>${H('rk.rule1')}</li><li>${H(rankTyped(tier) ? 'rk.rule2typed' : 'rk.rule2', { p: RK_PTS[tier] })}</li><li>${H('rk.rule3')}</li><li>${H('rk.rule4')}</li></ul>
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-act="rkGo">${H('rk.go')}</button><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a></div></section></main>`;
   if (ses.phase === 'count') return `<main class="wrap narrow">${head}<section class="card rk-ready"><div class="rk-countdown" id="rk-count">${ses.n}</div><p class="muted center">${H('rk.readySub')}</p></section></main>`;
   if (ses.phase === 'done' && ses.res) return rankDoneHTML(ses);
@@ -185,7 +186,7 @@ function rankDoneHTML(ses) {
       ${ses.ru ? `<p class="ru-msg ${ses.ru.clear ? 'ok' : ''}">${ses.ru.clear ? (ses.ru.next ? H('as.ru.clearNext', { t: T('rk.tier.' + ses.ru.next).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }) : H('as.ru.allClear')) : H('as.ru.notClear', { r: ses.ru.pass })}</p>` : ''}
       <p class="muted">${next === null ? H('rk.top') : H('rk.toNext', { n: next, r: RK_RANKS[RK_RANKS.indexOf(r.rank) + 1] })}</p>
       <div class="rk-figs"><span><small>${H('rk.solved')}</small><b>${r.solved}</b></span><span><small>${H('rk.acc')}</small><b>${r.acc}%</b></span><span><small>${H('rk.time')}</small><b>${fmtMs(r.ms)}</b></span><span><small>${H('rk.passed')}</small><b>${r.passed}</b></span><span><small>${H('rk.misses')}</small><b>${r.misses}</b></span></div>
-      <p class="muted small">${H('rk.formula')}</p>
+      <p class="muted small">${H('rk.formula', { p: RK_PTS[ses.tier] || 10 })}</p>
       ${ses.asg ? `<div class="row-btns"><a class="btn btn-primary" href="#/live">📬 ${H('as.back')}</a></div>` : `<div class="row-btns"><button class="btn btn-primary" data-act="rkAgain">${I.repeat}${H('rk.again')}</button><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a></div>`}
       ${C.S.klass ? `<p class="muted small">${H('rk.sent')}</p>` : ''}
     </section>
