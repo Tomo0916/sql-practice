@@ -1,12 +1,14 @@
 /* =========================================================
  * rank.js — the rank tests (ランクテスト), in the manner of e-typing's level check:
- * how many ordering problems can be solved within a short time limit.
+ * how many problems can be solved within a short time limit.
  *
  * A test for each subject (the app's 8 chapters) and tier (初級 / 中級 / 上級): 24 tests.
+ *   初級, 中級: ordering problems with few pieces (at most 6 / 8: the more clicks, the more tedium, not skill)
+ *   上級:       the SQL typed in full, checked by its result (more work for each: 20 points)
  * Time limit: 初級 2 min, 中級 3 min, 上級 4 min. Problems keep coming until the time is up.
- *   - a wrong answer is a miss; the student can fix it and check again
+ *   - a wrong answer is a miss; the student can fix it and check again (a typed SQL that does not run is not a miss)
  *   - a problem the student does not know can be passed (no points, not a miss)
- *   score = 10 × solved − 3 × misses (not below 0)
+ *   score = points × solved − 3 × misses (not below 0); points: 10, 10, 20
  * Pure functions (check.mjs tests them); the screen is in student.js.
  * ========================================================= */
 import { LESSONS, bandLevel } from './lessons.js';
@@ -17,6 +19,12 @@ export const RK_N = 10;   // problems made at the start (more are made as they a
 /** the time limit of each tier, in seconds */
 export const RK_SEC = { beginner: 120, intermediate: 180, advanced: 240 };
 export const RK_PT = 10, RK_MISS = 3;   // points for a solved problem, minus for a miss
+/** points for a solved problem in each tier: typing a whole SQL (上級) is worth two ordering problems */
+export const RK_PTS = { beginner: 10, intermediate: 10, advanced: 20 };
+/** the tiers where the SQL is typed in full (the others: ordering) */
+export const rankTyped = tier => tier === 'advanced';
+/** at most this many pieces to put in order (a trap piece comes on top) */
+export const RK_PIECES = { beginner: 6, intermediate: 8 };
 export const RK_TIERS = ['beginner', 'intermediate', 'advanced'];
 /** the subjects (the app's chapters; data analysis has no ordering problems) */
 export const RK_CHAPTERS = ['basics', 'filter', 'sort', 'change', 'agg', 'func', 'sub', 'join'];
@@ -34,29 +42,59 @@ export const rankToNext = score => { const i = RK_FROM.filter(t => score >= t).l
 /** the lesson of problem i: the subject's lessons in order, round and round */
 export const rankSlot = (ch, i) => { const ls = rankLessons(ch); return ls[i % ls.length]; };
 
+/* a clause starts with one of these words (outside brackets): pieces are joined only inside one clause */
+const CLAUSE_WORD = /^(SELECT|FROM|WHERE|GROUP|HAVING|ORDER|LIMIT|OFFSET|JOIN|INNER|LEFT|RIGHT|CROSS|FULL|ON|SET|VALUES|INSERT|UPDATE|DELETE|UNION|INTERSECT|EXCEPT|WITH)\b/i;
 /**
- * Problem i of one test (an ordering problem, pieces of one or two words); seen: the SQL already used.
- * The tier decides how hard:
- *   beginner     — the lesson's easiest level, the shortest problem of a few made, no trap piece
- *   intermediate — the middle level, a problem of middle length, a trap piece when there is one
- *   advanced     — the hardest level, the longest problem, a trap piece when there is one
+ * Fewer pieces: neighbours in the right order are joined (the shortest pair first, inside one clause, never the piece
+ * a trap piece copies) until there are at most cap. The SQL is the pieces joined by spaces, so nothing else changes.
+ */
+export function capPieces(task, cap) {
+  if (!task || !cap || task.answer.length <= cap) return task;
+  const by = Object.fromEntries(task.chunks.map(c => [c.id, Object.assign({}, c)])), ans = task.answer.slice(), grp = {};
+  let depth = 0, g = 0;
+  ans.forEach((id, i) => { const t = by[id].text; if (i && depth === 0 && CLAUSE_WORD.test(t)) g++; grp[id] = g; for (const ch of t) { if (ch === '(') depth++; else if (ch === ')') depth = Math.max(0, depth - 1); } });
+  const words = id => by[id].text.split(/\s+/).length;
+  while (ans.length > cap) {
+    let best = -1, bw = Infinity;
+    for (let i = 0; i + 1 < ans.length; i++) {
+      const a = ans[i], b = ans[i + 1];
+      if (grp[a] !== grp[b] || a === task.twin || b === task.twin) continue;
+      const w = words(a) + words(b); if (w < bw) { bw = w; best = i; }
+    }
+    if (best < 0) break;   // one piece per clause already
+    const a = ans[best], b = ans[best + 1];
+    by[a].text = `${by[a].text} ${by[b].text}`; delete by[b]; ans.splice(best + 1, 1);
+  }
+  return Object.assign({}, task, { chunks: task.chunks.filter(c => c.distractor || by[c.id]).map(c => (c.distractor ? c : by[c.id])), answer: ans });
+}
+/**
+ * Problem i of one test; seen: the SQL already used. The tier decides how hard:
+ *   beginner     — the lesson's easiest level, the shortest problem of a few made, no trap piece, at most 6 pieces
+ *   intermediate — the middle level, a problem of middle length, a trap piece when there is one, at most 8 pieces
+ *   advanced     — the hardest level, typed in full: of a few made, the middle one in length (hard, not long to type)
  */
 export function rankProblem(engine, ch, tier, seed, i, seen = new Set()) {
   const key = rankSlot(ch, i), lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson), lv = bandLevel(key, RK_TIERS.indexOf(tier) + 1), cands = [];
+  const typed = rankTyped(tier);
   for (let k = 0; k < 60 && cands.length < 5; k++) {
     const ds = sets[(k + i) % sets.length], sd = `RK${seed}|${ch}|${tier}|${i}|${k}`;
     const p = lv ? engine.genLevel(lesson, ds, sd, lv) || engine.genOne(lesson, ds, sd) : engine.genOne(lesson, ds, sd);
     if (!p) continue;
-    const prob = engine.buildProblem(lesson, p, 'order2', 0, ds.table || ds.key);
+    const prob = engine.buildProblem(lesson, p, typed ? 'write' : 'order2', 0, ds.table || ds.key);
     if (seen.has(prob.sql) || cands.some(c => c.sql === prob.sql)) continue;
-    Object.assign(prob, { id: `rank:${seed}:${ch}:${tier}:${i}:${prob.id}`, kind: 'practice', test: true, rank: true, rn: i });
+    Object.assign(prob, { id: `rank:${seed}:${ch}:${tier}:${i}:${prob.id}`, kind: 'practice', test: true, rank: true, rn: i }, typed ? { typed: true } : {});
+    if (typed) { cands.push(prob); continue; }
     const task = engine.orderTask(prob);
     if (task && task.fine) cands.push(prob);
   }
   if (!cands.length) return null;
-  const by = cands.slice().sort((a, b) => engine.orderTask(a).answer.length - engine.orderTask(b).answer.length);
-  const prob = tier === 'beginner' ? by[0] : tier === 'advanced' ? by[by.length - 1] : by[Math.floor((by.length - 1) / 2)];
-  if (tier === 'beginner') { const t = engine.orderTask(prob); prob._order = Object.assign({}, t, { chunks: t.chunks.filter(c => !c.distractor) }); }   // no trap piece
+  const size = p => (typed ? p.sql.length : engine.orderTask(p).answer.length);
+  const by = cands.slice().sort((a, b) => size(a) - size(b));
+  const prob = tier === 'beginner' ? by[0] : by[Math.floor((by.length - 1) / 2)];
+  if (!typed) {
+    const t = engine.orderTask(prob);
+    prob._order = capPieces(tier === 'beginner' ? Object.assign({}, t, { chunks: t.chunks.filter(c => !c.distractor), twin: null }) : t, RK_PIECES[tier]);   // no trap piece in 初級
+  }
   seen.add(prob.sql);
   return prob;
 }
@@ -68,8 +106,8 @@ export function rankProblems(engine, ch, tier, seed, n = RK_N, from = 0, seen = 
 }
 
 /** score of a finished test */
-export function rankScore(solved, misses) {
-  const score = Math.max(0, RK_PT * solved - RK_MISS * misses), acc = solved + misses ? solved / (solved + misses) : 0;
+export function rankScore(solved, misses, tier) {
+  const score = Math.max(0, (RK_PTS[tier] || RK_PT) * solved - RK_MISS * misses), acc = solved + misses ? solved / (solved + misses) : 0;
   return { score, rank: rankOf(score), acc: Math.round(acc * 1000) / 10 };
 }
 

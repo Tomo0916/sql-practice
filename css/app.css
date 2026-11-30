@@ -2258,3 +2258,7 @@ body.qs-dragging, body.qs-dragging * { cursor: grabbing !important; user-select:
 .rpg-msg.soft { inset: auto 16px 16px auto; padding: 0; background: none; place-items: end; width: min(440px, calc(100vw - 32px)); }
 .rpg-msg.soft .rpg-win { width: 100%; font-size: .92rem; gap: 10px; box-shadow: 0 10px 30px rgba(15,23,42,.18); }
 @media (max-width: 760px) { .rpg-msg.soft { inset: auto 8px calc(72px + env(safe-area-inset-bottom)) 8px; width: auto; } }
+/* a rank test typed in full (上級): an SQL that does not run is shown, but is not a miss */
+.fb.warn { background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); }
+.fb.warn .fb-icon { background: var(--warn); }
+.fb.warn .mono { font-family: var(--mono); color: var(--ink-2); word-break: break-word; }
