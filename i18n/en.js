@@ -740,7 +740,7 @@ export default {
   "tc.rkTopN": "Top {n}",
   "tc.rkHide": "Hide names",
   "tc.rankCount": "{n} problems",
-  "tc.tabBoard": "Ranking",
+  "tc.tabBoard": "Progress ranking",
   "tc.rkTitle": "Progress ranking",
   "tc.rkSub": "Students ordered by the assigned problems they solved. With the same number, whoever got there first is higher.",
   "tc.rkBySolved": "Solved",
@@ -1198,7 +1198,7 @@ export default {
   "lv.fmtDown": "Next time the format is one step easier.",
   "lv.again": "Get all 3 right to move on. Try once more.",
   "lv.notTaken": "Not yet",
-  "lv.teacherNote": "When students take the test under “SQL level” on their home page, their level appears here.",
+  "lv.teacherNote": "When students take the level test, their level appears here (send it with “Level test” under Sending).",
   "tc.quick.goal": "What to send",
   "tc.quick.lvChapters": "Units (chapters) to measure",
   "tc.quick.lvAll": "All",
@@ -2887,5 +2887,7 @@ export default {
   "qs.pzN": "{n} solved",
   "nav.ref": "Reference",
   "nav.exam": "Test prep",
-  "rv.start": "Start review"
+  "rv.start": "Start review",
+  "tc.orderFree": "Students choose",
+  "tc.orderTip": "The order of the chapters on the students' Learn page. With “Students choose”, each student can switch it."
 };

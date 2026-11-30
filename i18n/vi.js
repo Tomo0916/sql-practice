@@ -740,7 +740,7 @@ export default {
   "tc.rkTopN": "Top {n}",
   "tc.rkHide": "Ẩn tên",
   "tc.rankCount": "{n} bài",
-  "tc.tabBoard": "Bảng xếp hạng",
+  "tc.tabBoard": "Xếp hạng tiến độ",
   "tc.rkTitle": "Xếp hạng tiến độ",
   "tc.rkSub": "Xếp học sinh theo số bài đã giao mà các em đã giải. Nếu bằng nhau, ai đạt trước sẽ đứng trên.",
   "tc.rkBySolved": "Đã giải",
@@ -1197,7 +1197,7 @@ export default {
   "lv.fmtDown": "Lần tới dạng bài sẽ dễ hơn một bậc.",
   "lv.again": "Đúng cả 3 câu để đi tiếp. Hãy thử lại.",
   "lv.notTaken": "Chưa làm",
-  "lv.teacherNote": "Khi học sinh làm bài kiểm tra ở “Trình độ SQL” trên trang chủ, trình độ sẽ hiện ở đây.",
+  "lv.teacherNote": "Khi học sinh làm bài kiểm tra trình độ, trình độ sẽ hiện ở đây (giao bằng “Kiểm tra trình độ” trong Giao bài).",
   "tc.quick.goal": "Nội dung gửi",
   "tc.quick.lvChapters": "Đơn vị (chương) cần đo",
   "tc.quick.lvAll": "Tất cả",
@@ -2886,5 +2886,7 @@ export default {
   "qs.pzN": "{n} bài",
   "nav.ref": "Tra cứu",
   "nav.exam": "Luyện thi",
-  "rv.start": "Bắt đầu ôn tập"
+  "rv.start": "Bắt đầu ôn tập",
+  "tc.orderFree": "Học sinh tự chọn",
+  "tc.orderTip": "Thứ tự các chương trên trang Học của học sinh. Với “Học sinh tự chọn”, học sinh có thể tự đổi."
 };

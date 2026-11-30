@@ -740,7 +740,7 @@ export default {
   "tc.rkTopN": "{n} teratas",
   "tc.rkHide": "Sembunyikan nama",
   "tc.rankCount": "{n} soal",
-  "tc.tabBoard": "Peringkat",
+  "tc.tabBoard": "Peringkat kemajuan",
   "tc.rkTitle": "Peringkat kemajuan",
   "tc.rkSub": "Siswa diurutkan menurut jumlah soal tugas yang diselesaikan. Jika sama, yang lebih dulu mencapainya berada di atas.",
   "tc.rkBySolved": "Selesai",
@@ -1197,7 +1197,7 @@ export default {
   "lv.fmtDown": "Berikutnya formatnya satu tingkat lebih mudah.",
   "lv.again": "Jawab benar ketiganya untuk maju. Coba sekali lagi.",
   "lv.notTaken": "Belum",
-  "lv.teacherNote": "Saat siswa mengikuti tes di “Level SQL” pada halaman beranda mereka, levelnya muncul di sini.",
+  "lv.teacherNote": "Saat siswa mengikuti tes level, levelnya muncul di sini (kirim dengan “Tes level” di Kiriman).",
   "tc.quick.goal": "Yang dikirim",
   "tc.quick.lvChapters": "Unit (bab) yang diukur",
   "tc.quick.lvAll": "Semua",
@@ -2886,5 +2886,7 @@ export default {
   "qs.pzN": "{n} soal",
   "nav.ref": "Referensi",
   "nav.exam": "Persiapan tes",
-  "rv.start": "Mulai ulangan"
+  "rv.start": "Mulai ulangan",
+  "tc.orderFree": "Siswa memilih",
+  "tc.orderTip": "Urutan bab di halaman Belajar siswa. Dengan “Siswa memilih”, siswa dapat mengubahnya sendiri."
 };

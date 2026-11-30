@@ -740,7 +740,7 @@ export default {
   "tc.rkTopN": "前 {n} 名",
   "tc.rkHide": "隐藏名字",
   "tc.rankCount": "{n} 题",
-  "tc.tabBoard": "排行榜",
+  "tc.tabBoard": "进度排行榜",
   "tc.rkTitle": "进度排行榜",
   "tc.rkSub": "按完成的布置题目数量排序。数量相同时，先达到的人排在前面。",
   "tc.rkBySolved": "完成数",
@@ -1197,7 +1197,7 @@ export default {
   "lv.fmtDown": "下次的形式会简单一级。",
   "lv.again": "3 题全对才能前进。再试一次吧。",
   "lv.notTaken": "未测",
-  "lv.teacherNote": "学生在首页的“SQL 等级”参加测验后，等级会显示在这里。",
+  "lv.teacherNote": "学生参加水平测试后，等级会显示在这里（在“发布”中选择“水平测试”发给学生）。",
   "tc.quick.goal": "发送内容",
   "tc.quick.lvChapters": "要测的单元（章）",
   "tc.quick.lvAll": "全部",
@@ -2886,5 +2886,7 @@ export default {
   "qs.pzN": "{n} 题",
   "nav.ref": "查阅",
   "nav.exam": "备考",
-  "rv.start": "开始复习"
+  "rv.start": "开始复习",
+  "tc.orderFree": "由学生选择",
+  "tc.orderTip": "学生“学习”页面中各章的顺序。选择“由学生选择”时，学生可以自己切换。"
 };
