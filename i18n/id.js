@@ -2978,5 +2978,7 @@ export default {
   "hero.tr.map4.n": "Empat wilayah",
   "hero.tr.map4.d": "Taklukkan 4 wilayah di peta",
   "hero.tr.mapAll.n": "Dunia ditaklukkan",
-  "hero.tr.mapAll.d": "Taklukkan semua 9 wilayah di peta"
+  "hero.tr.mapAll.d": "Taklukkan semua 9 wilayah di peta",
+  "ex.tc.demo": "Tampilkan contoh dalam ukuran besar",
+  "ex.tc.demoTip": "Membuka contoh pelajaran ini di tab baru, seperti yang dilihat siswa, dengan huruf besar. Gunakan “Langkah demi langkah” untuk menyusun SQL di depan semua orang."
 };

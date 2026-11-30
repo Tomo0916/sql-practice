@@ -2978,5 +2978,7 @@ export default {
   "hero.tr.map4.n": "Quatre régions",
   "hero.tr.map4.d": "Conquérir 4 régions de la carte",
   "hero.tr.mapAll.n": "Monde conquis",
-  "hero.tr.mapAll.d": "Conquérir les 9 régions de la carte"
+  "hero.tr.mapAll.d": "Conquérir les 9 régions de la carte",
+  "ex.tc.demo": "Montrer les exemples en grand",
+  "ex.tc.demoTip": "Ouvre les exemples de cette leçon dans un nouvel onglet, comme les voient les élèves, en grands caractères. « Pas à pas » construit le SQL devant tout le monde."
 };

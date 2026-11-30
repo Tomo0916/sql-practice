@@ -2978,5 +2978,7 @@ export default {
   "hero.tr.map4.n": "征服四个区域",
   "hero.tr.map4.d": "征服地图上的 4 个区域",
   "hero.tr.mapAll.n": "征服世界",
-  "hero.tr.mapAll.d": "征服地图上全部 9 个区域"
+  "hero.tr.mapAll.d": "征服地图上全部 9 个区域",
+  "ex.tc.demo": "放大展示例题",
+  "ex.tc.demoTip": "在新标签页中用大字打开本课的例题（与学生看到的相同）。用“分步讲解”在大家面前一步步写出 SQL。"
 };

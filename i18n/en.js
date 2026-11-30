@@ -2979,5 +2979,7 @@ export default {
   "hero.tr.map4.n": "Four regions",
   "hero.tr.map4.d": "Conquer 4 regions of the map",
   "hero.tr.mapAll.n": "World conquered",
-  "hero.tr.mapAll.d": "Conquer all 9 regions of the map"
+  "hero.tr.mapAll.d": "Conquer all 9 regions of the map",
+  "ex.tc.demo": "Show the examples big",
+  "ex.tc.demoTip": "Opens this lesson's examples in a new tab, as the students see them, in big letters. Use “Step-by-step” to build the SQL in front of everyone."
 };
