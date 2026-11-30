@@ -1,0 +1,166 @@
+/* =========================================================
+ * battle.js — SQLクイズバトル (the quiz battle): the parts that are worked out, not drawn
+ * (check.mjs tests them). The screens: battle-ui.js (students), battle-tc.js (the teacher).
+ *
+ * The teacher splits the class into teams at random (or plays everyone for themselves) and starts a timer.
+ * Until the time is up, each student picks the kind of problem again and again; the harder the kind, the more points:
+ *   選択 10 (pick the right SQL of four; one try) · 並べ替え 20 · 穴埋め 30 · 全部入力 50 (wrong answers can be fixed)
+ * A team's score is the average of the members who took part, so a smaller team is not behind.
+ * The battle lives in classes.tasks.battle (the teacher writes it); the answers are rows of the class log
+ * (qb:<battle>:<n>), which the teacher's page adds up.
+ * ========================================================= */
+import { LESSONS, bandLevel } from './lessons.js';
+import { LESSON_BY_KEY, splitClauses, makeRng, grade } from './engine.js';
+import { ALL_TABLES } from './datasets.js';
+import { capPieces } from './rank.js';
+
+export const QB_TYPES = ['choice', 'order', 'fill', 'write'];
+export const QB_PTS = { choice: 10, order: 20, fill: 30, write: 50 };
+export const QB_TEAM_COLORS = ['#e5484d', '#3e63dd', '#d99a00', '#30a46c', '#8e4ec6', '#f76b15'];
+export const QB_MAX_TEAMS = QB_TEAM_COLORS.length;
+export const QB_SECS = [180, 300, 420, 600];
+export const QB_PIECES = 8;   // an ordering problem: at most this many pieces (a trap piece on top)
+export const qbNewId = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+
+/** the lessons a battle can ask (ones that make SQL problems: not the question-only ones, not data analysis) */
+export const qbLessons = keys => (keys || []).filter(k => { const l = LESSON_BY_KEY[k]; return !!l && l.kind !== 'quiz' && l.key !== 'types' && l.ch !== 'analysis' && !l.fixed && typeof l.sql === 'function'; });
+/** when nothing was chosen: the class's lessons, else the first two chapters */
+export function qbDefaultLessons(classLessons) {
+  const own = qbLessons(classLessons || []);
+  return own.length ? own : qbLessons(LESSONS.filter(l => l.ch === 'basics' || l.ch === 'filter').map(l => l.key));
+}
+
+/**
+ * Teams at random: nickname → team (0 … teams−1). The ones already in a team stay (old); each other one goes to
+ * a team with the fewest members (one of them at random), so the teams differ by one at most.
+ */
+export function qbAssign(nicks, teams, seed, old = {}) {
+  const R = makeRng(`qbteam|${seed}`), out = {}, size = Array(teams).fill(0);
+  nicks.forEach(n => { const t = old[n]; if (Number.isInteger(t) && t >= 0 && t < teams) { out[n] = t; size[t]++; } });
+  R.shuffle(nicks.filter(n => out[n] === undefined)).forEach(n => {
+    const min = Math.min(...size), cands = size.map((s, i) => (s === min ? i : -1)).filter(i => i >= 0), tm = R.pick(cands);
+    out[n] = tm; size[tm]++;
+  });
+  return out;
+}
+
+/* ---------- 選択: the right SQL among three wrong ones ---------- */
+const SWAPS = [[/\bDESC\b/, 'ASC'], [/\bASC\b/, 'DESC'], [/ >= /, ' <= '], [/ <= /, ' >= '], [/ > /, ' < '], [/ < /, ' > '], [/ <> /, ' = '], [/ = (?=\d|')/, ' <> '],
+  [/\bAND\b/, 'OR'], [/\bOR\b/, 'AND'], [/\bINNER JOIN\b/, 'LEFT JOIN'], [/\bLEFT JOIN\b/, 'INNER JOIN'], [/\bIS NOT NULL\b/, 'IS NULL'], [/\bIS NULL\b/, 'IS NOT NULL'],
+  [/\bMAX\(/, 'MIN('], [/\bMIN\(/, 'MAX('], [/\bSUM\(/, 'AVG('], [/\bAVG\(/, 'SUM('], [/\bCOUNT\(\*\)/, 'COUNT(DISTINCT 1)'], [/\bUPPER\(/, 'LOWER('], [/\bLOWER\(/, 'UPPER('],
+  [/\bHAVING\b/, 'WHERE'], [/\bNOT IN\b/, 'IN'], [/\bDISTINCT /, ''], [/(?<=[a-z0-9_)]) \* (?=[a-z0-9_(])/, ' + '], [/(?<=[a-z0-9_)]) \+ (?=[a-z0-9_(])/, ' - '], [/(?<=[a-z0-9_)]) - (?=[a-z0-9_(])/, ' + '], [/(?<=[a-z0-9_)]) \/ (?=[a-z0-9_(])/, ' * '], [/\bUNION\b/, 'INTERSECT'], [/\bEXCEPT\b/, 'UNION']];
+/* a word left out: the SQL does not run (a common slip) */
+const KW_DROP = [/\bFROM /, /\bBY /, /\bINTO /, /\bVALUES /, /\bSET /, / ON /, /\bJOIN /];
+/**
+ * Three wrong SQL for a problem: a word changed (ASC ↔ DESC, >= ↔ <=, AND ↔ OR …), two clauses in the wrong order,
+ * a clause left out, another column of the table, a comma or a keyword missing, SELECT * for the columns.
+ * Each one runs to another result (or does not run). { options: 4 SQL, answer: the index of the right one } or null.
+ */
+export function choiceTask(engine, prob, R) {
+  const sql = prob.sql, exp = engine.exec(sql), wrong = new Map();
+  const add = (s, kind) => {
+    if (!s || s === sql || wrong.has(s)) return;
+    let ok = false;
+    try { ok = grade(engine.runUser(s), exp, prob.ordered).ok; } catch (e) { ok = false; }
+    if (!ok) wrong.set(s, kind);
+  };
+  SWAPS.forEach(([re, to]) => { if (re.test(sql)) add(sql.replace(re, to), 'word'); });
+  if (!/\(\s*SELECT/i.test(sql)) {   // whole clauses (not inside a subquery)
+    const cl = splitClauses(sql.replace(/;\s*$/, ''));
+    for (let i = 0; i + 1 < cl.length; i++) { const c = cl.slice(); [c[i], c[i + 1]] = [c[i + 1], c[i]]; add(c.join(' ') + ';', 'order'); }
+    cl.forEach((c, i) => { if (i > 1 && /^(WHERE|ORDER BY|LIMIT|GROUP BY|HAVING)\b/i.test(c)) add(cl.filter((_, j) => j !== i).join(' ') + ';', 'drop'); });
+  }
+  // another column of the table in place of one that is used
+  const tb = (/\b(?:FROM|UPDATE|INTO)\s+(\w+)/i.exec(sql) || [])[1];
+  if (tb && ALL_TABLES[tb]) {
+    const cols = ALL_TABLES[tb].columns.map(c => c[0]), used = cols.filter(c => new RegExp(`\\b${c}\\b`).test(sql)), free = cols.filter(c => !used.includes(c));
+    if (used.length && free.length) R.shuffle(used).slice(0, 2).forEach(a => add(sql.replace(new RegExp(`\\b${a}\\b`), R.pick(free)), 'col'));
+  }
+  const sel = /^(\s*SELECT\s+(?:DISTINCT\s+)?)(.+?)(\s+FROM\s)/i.exec(sql);
+  if (sel && sel[2].includes(', ')) { add(sql.replace(sel[0], sel[1] + sel[2].replace(', ', ' ') + sel[3]), 'comma'); add(sql.replace(sel[0], sel[1] + '*' + sel[3]), 'star'); }
+  KW_DROP.forEach(re => { if (re.test(sql)) add(sql.replace(re, m => m.replace(/\S+ ?/, '')), 'kw'); });
+  const byKind = {};
+  [...wrong].forEach(([s, k]) => (byKind[k] = byKind[k] || []).push(s));
+  const picked = [];
+  R.shuffle(Object.keys(byKind).filter(k => k !== 'kw')).forEach(k => { if (picked.length < 3) picked.push(R.pick(byKind[k])); });   // one of each kind first (a missing keyword only when needed)
+  R.shuffle([...wrong.keys()].filter(s => wrong.get(s) !== 'kw')).forEach(s => { if (picked.length < 3 && !picked.includes(s)) picked.push(s); });
+  R.shuffle([...wrong.keys()]).forEach(s => { if (picked.length < 3 && !picked.includes(s)) picked.push(s); });
+  if (picked.length < 3) return null;
+  const options = R.shuffle([sql, ...picked]);
+  return { options, answer: options.indexOf(sql) };
+}
+
+/**
+ * Problem n of a student in a battle, of one kind. seed = battle id | nickname: each student gets other problems.
+ * 選択 at the lesson's 基本 level, the others at 標準. null if none could be made.
+ */
+export function qbProblem(engine, keys, type, seed, n) {
+  const R = makeRng(`qbp|${seed}|${n}|${type}`), ks = R.shuffle(qbLessons(keys));
+  if (!ks.length || !QB_PTS[type]) return null;
+  for (let a = 0; a < Math.min(ks.length * 3, 24); a++) {
+    const key = ks[a % ks.length], lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson);
+    if (!sets.length) continue;
+    const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[R.int(0, sets.length - 1)], sd = `QB${seed}|${n}|${type}|${a}`;
+    const p = lv ? engine.genLevel(lesson, ds, sd, lv) || engine.genOne(lesson, ds, sd) : engine.genOne(lesson, ds, sd);
+    if (!p) continue;
+    const prob = engine.buildProblem(lesson, p, type === 'order' ? 'order2' : type === 'fill' ? 'fill' : 'write', 0, ds.table || ds.key);
+    Object.assign(prob, { id: `qb:${seed}:${n}:${prob.id}`, kind: 'practice', test: true, qb: true, qbType: type, qbN: n });
+    if (type === 'order') { const t = engine.orderTask(prob); if (!t || !t.fine) continue; prob._order = capPieces(t, QB_PIECES); }
+    else if (type === 'fill') { let t = null; try { t = engine.fillTask(prob); } catch (e) { t = null; } if (!t || !t.answers || !t.answers.length || t.answers.some(x => !x)) continue; }
+    else if (type === 'choice') { const c = choiceTask(engine, prob, R); if (!c) continue; Object.assign(prob, { stage: 'choice', choice: c }); }
+    else prob.typed = true;   // 全部入力: an SQL that does not run is not a wrong answer
+    return prob;
+  }
+  return null;
+}
+
+/* ---------- the class log ---------- */
+export const isQbRow = a => /^qb:/.test((a && a.problem_id) || '');
+/** a student opened the battle (taking part, with or without points) */
+export const qbJoinRow = bid => ({ problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason: 'join', sql: null });
+/** an answer: ok, the kind and the lesson in reason ("write:where"), the SQL */
+export const qbRow = (bid, n, type, ok, lesson, sql) => ({ problem_id: `qb:${bid}:${n}`, lesson: 'battle', stage: 'review', ok: !!ok, reason: `${type}:${lesson || ''}`.slice(0, 40), sql: sql ? String(sql).slice(0, 2000) : null });
+
+/**
+ * Each student's points in one battle, from the class log: user → { pts, ok, tried, by: { kind: right answers }, last }.
+ * Points come from the kind of each right answer (one per problem), not from anything written by the student.
+ */
+export function qbScores(rows, bid) {
+  const pre = `qb:${bid}:`, out = new Map(), seen = new Set();
+  (rows || []).forEach(a => {
+    if (!a || typeof a.problem_id !== 'string' || !a.problem_id.startsWith(pre)) return;
+    const u = a.user_id, s = out.get(u) || { pts: 0, ok: 0, tried: 0, by: {}, last: 0 };
+    out.set(u, s);
+    if (a.problem_id === pre + 'join') return;
+    const type = String(a.reason || '').split(':')[0];
+    if (!QB_PTS[type]) return;
+    const k = u + '|' + a.problem_id, at = Date.parse(a.created_at) || 0;
+    if (a.ok) { if (seen.has(k + '|ok')) return; seen.add(k + '|ok'); s.pts += QB_PTS[type]; s.ok++; s.by[type] = (s.by[type] || 0) + 1; s.last = Math.max(s.last, at); }
+    if (!seen.has(k)) { seen.add(k); s.tried++; }
+  });
+  return out;
+}
+/**
+ * The results: { people: [{ nick, user, t, pts, ok, tried, by }] best first, teams: [{ t, n, sum, avg, mvp, members }] best first }.
+ * Taking part = a row of the battle (opened it or answered). A team's score: the average of the ones who took part.
+ * Ties: more right answers first, then the one who got there first.
+ */
+export function qbResults(battle, rows, members) {
+  const nick = new Map((members || []).map(m => [m.user_id, m.nickname])), sc = qbScores(rows, battle.id);
+  const people = [...sc].filter(([u]) => nick.has(u)).map(([u, s]) => {
+    const n = nick.get(u), tm = battle.mode === 'team' && battle.assign && Number.isInteger(battle.assign[n]) ? battle.assign[n] : -1;
+    return Object.assign({ nick: n, user: u, t: tm }, s);
+  }).sort((a, b) => b.pts - a.pts || b.ok - a.ok || (a.last || Infinity) - (b.last || Infinity) || String(a.nick).localeCompare(String(b.nick)));
+  const teams = battle.mode === 'team' ? Array.from({ length: battle.teams }, (_, t) => {
+    const ms = people.filter(p => p.t === t), sum = ms.reduce((x, p) => x + p.pts, 0);
+    return { t, n: ms.length, sum, avg: ms.length ? Math.round(sum / ms.length * 10) / 10 : 0, mvp: ms.length && ms[0].pts > 0 ? ms[0].nick : null, members: ms };
+  }).sort((a, b) => b.avg - a.avg || b.sum - a.sum || a.t - b.t) : [];
+  return { people, teams };
+}
+/** what the students are shown at the end (classes.tasks.battle.result): small, names and points only */
+export function qbPublish(res) {
+  const p = x => ({ nick: x.nick, pts: x.pts, ok: x.ok });
+  return { at: Date.now(), teams: res.teams.map(tm => ({ t: tm.t, n: tm.n, avg: tm.avg, mvp: tm.mvp, members: tm.members.slice(0, 40).map(p) })), people: res.people.slice(0, 40).map(x => Object.assign(p(x), { t: x.t })) };
+}
+/** places 1, 2, 2, 4 … for a sorted list (same key, same place) */
+export function places(list, key) { const out = []; list.forEach((x, i) => { out[i] = i && key(list[i - 1]) === key(x) ? out[i - 1] : i + 1; }); return out; }

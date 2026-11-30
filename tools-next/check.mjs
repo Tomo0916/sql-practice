@@ -858,6 +858,49 @@ console.log('15c. Shorter joins');
   console.log(`   adventure: weapons, safe class data, the look between devices; ${three.length} problems with 3 more columns`);
 }
 
+/* ---------- 15f. the quiz battle (SQLクイズバトル): teams, problems of each kind, points, results ---------- */
+{
+  const QB = await import('../js/battle.js');
+  const nk = Array.from({ length: 23 }, (_, i) => 'p' + i);
+  const as = QB.qbAssign(nk, 4, 'seed1'), size = [0, 0, 0, 0]; Object.values(as).forEach(t => size[t]++);
+  if (Object.keys(as).length !== 23 || Math.max(...size) - Math.min(...size) > 1) err(`battle: teams are not even ${JSON.stringify(size)}`);
+  const late = QB.qbAssign([...nk, 'x1', 'x2'], 4, 'seed2', as);
+  if (nk.some(n => late[n] !== as[n]) || late.x1 === undefined || late.x2 === undefined) err('battle: a late student moved the others');
+  let n = 0;
+  const keys = QB.qbLessons(LESSONS.map(l => l.key));
+  for (const k of keys) for (const type of QB.QB_TYPES) {
+    const p = QB.qbProblem(eng, [k], type, `chk|${k}`, 1); n++;
+    if (!p) { err(`battle: no ${type} problem for ${k}`); continue; }
+    if (!p.qb || !p.test || p.qbType !== type) err(`battle: ${k} ${type}: not marked as a battle problem`);
+    let right = false; try { right = grade(eng.runUser(p.sql), eng.exec(p.sql), p.ordered).ok; } catch (e) { right = false; }
+    if (!right) err(`battle: ${k} ${type}: the model answer is not right: ${p.sql}`);
+    if (type === 'choice') {
+      const c = p.choice; if (!c || c.options.length !== 4 || c.options[c.answer] !== p.sql || c.options.filter(o => o === p.sql).length !== 1) { err(`battle: ${k}: the choices are wrong`); continue; }
+      c.options.forEach((o, i) => { if (i === c.answer) return; let ok = false; try { ok = grade(eng.runUser(o), eng.exec(p.sql), p.ordered).ok; } catch (e) { ok = false; } if (ok) err(`battle: ${k}: a wrong choice gives the right result: ${o}`); });
+    }
+    if (type === 'order') { const t = eng.orderTask(p), by = Object.fromEntries(t.chunks.map(c => [c.id, c.text])); if (t.answer.length > QB.QB_PIECES + 3) err(`battle: ${k}: ${t.answer.length} pieces`); try { if (!grade(eng.runUser(t.answer.map(id => by[id]).join(' ') + ';'), eng.exec(p.sql), p.ordered).ok) err(`battle: ${k}: the right order is not right`); } catch (e) { err(`battle: ${k}: the right order fails`); } }
+    if (type === 'fill') { const t = eng.fillTask(p); try { if (!grade(eng.runUser(eng.fillSql(t, t.answers)), eng.exec(p.sql), p.ordered).ok) err(`battle: ${k}: the filled SQL is not right`); } catch (e) { err(`battle: ${k}: the filled SQL fails`); } }
+    if (type === 'write' && !p.typed) err(`battle: ${k}: a typed problem is not marked`);
+  }
+  if (QB.qbProblem(eng, ['where'], 'write', 's', 1).sql === QB.qbProblem(eng, ['where'], 'write', 's', 2).sql && QB.qbProblem(eng, ['where'], 'write', 's', 3).sql === QB.qbProblem(eng, ['where'], 'write', 's', 4).sql) err('battle: the problems do not change');
+  // points from the class log: one per problem, from its kind; the join row; a team's average and its MVP
+  const b = { id: 'b1', mode: 'team', teams: 2, assign: { ann: 0, ben: 0, cat: 1, dan: 1 } };
+  const members = [['u1', 'ann'], ['u2', 'ben'], ['u3', 'cat'], ['u4', 'dan']].map(([user_id, nickname]) => ({ user_id, nickname }));
+  const r = (u, p, ok, reason, t) => ({ user_id: u, problem_id: p, ok, reason, created_at: new Date(t).toISOString() });
+  const rows = [r('u1', 'qb:b1:join', true, 'join', 1), r('u1', 'qb:b1:0', true, 'write:where', 2), r('u1', 'qb:b1:0', true, 'write:where', 3), r('u1', 'qb:b1:1', false, 'choice:where', 4),
+    r('u2', 'qb:b1:join', true, 'join', 1), r('u3', 'qb:b1:0', true, 'order:where', 5), r('u3', 'qb:b1:1', true, 'fill:where', 6), r('u3', 'qb:b9:0', true, 'write:where', 7), r('u4', 'qb:b1:0', true, 'nonsense:x', 8)];
+  const sc = QB.qbScores(rows, 'b1');
+  if (sc.get('u1').pts !== 50 || sc.get('u1').ok !== 1 || sc.get('u1').tried !== 2 || sc.get('u3').pts !== 50 || sc.get('u4').pts !== 0) err(`battle: points are wrong ${JSON.stringify([...sc])}`);
+  const res = QB.qbResults(b, rows, members);
+  const t0 = res.teams.find(x => x.t === 0), t1 = res.teams.find(x => x.t === 1);
+  if (t0.n !== 2 || t0.avg !== 25 || t0.mvp !== 'ann' || t1.n !== 2 || t1.avg !== 25 || t1.mvp !== 'cat') err(`battle: team averages / MVP are wrong ${JSON.stringify(res.teams.map(x => [x.t, x.n, x.avg, x.mvp]))}`);
+  if (res.people[0].nick !== 'cat' || res.people[1].nick !== 'ann') err('battle: at the same points, more right answers first');
+  const pub = QB.qbPublish(res); if (JSON.stringify(pub).length > 4000 || pub.people.some(p => 'user' in p)) err('battle: the published results are too big or carry user ids');
+  if (QB.places([{ v: 5 }, { v: 5 }, { v: 3 }], x => x.v).join() !== '1,1,3') err('battle: places are wrong');
+  if (!QB.isQbRow({ problem_id: 'qb:x:1' }) || QB.isQbRow({ problem_id: 'rk:x' }) || QB.qbRow('abc', 12, 'write', true, 'wherehaving', 'x').problem_id.length > 80 || QB.qbRow('abc', 1, 'write', true, 'a'.repeat(60), '').reason.length > 40) err('battle: class log rows are wrong');
+  console.log(`   quiz battle: ${keys.length} lessons × ${QB.QB_TYPES.length} kinds = ${n} problems; teams, points and results`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

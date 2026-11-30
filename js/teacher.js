@@ -18,6 +18,8 @@ import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
 import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse } from './assign.js';
 import { CQ_SETS, KW } from './clauses.js';
 import { installExplain, explainTcHTML, explainActions, explainInput, explainKey, explainStop } from './explain-tc.js';
+import { installBattleTc, battleTcHTML } from './battle-tc.js';
+import { isQbRow } from './battle.js';
 import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
@@ -76,7 +78,7 @@ const joinURL = code => `${studentURL()}?class=${encodeURIComponent(code)}`;
 /* ---------- routing ---------- */
 function parseRoute() {
   const h = location.hash.replace(/^#\/?/, '').split('/');
-  if (h[0] === 'c' && h[1]) return { view: 'class', id: h[1], tab: ['send', 'assign', 'live', 'quick', 'board', 'mistakes', 'members', 'explain'].includes(h[2]) ? h[2] : 'live' };
+  if (h[0] === 'c' && h[1]) return { view: 'class', id: h[1], tab: CLASS_TABS.some(([k]) => k === h[2]) ? h[2] : 'live' };
   if (h[0] === 'present') return { view: 'present' };
   if (h[0] === 'test') return { view: 'test' };
   if (h[0] === 'book') return { view: 'book' };
@@ -114,7 +116,7 @@ function render() {
   if (v === 'test' && S.engine) document.title = `${S.test.title || t('test.headingDefault', S.test.tlang)} (${S.test.code})`;
 }
 /* ---------- the frame: a side menu (the pages; the open class and its tabs), a top bar on phones ---------- */
-const CLASS_TABS = [['live', I.bolt, 'tc.tabLive'], ['send', I.inbox, 'tc.tabSend'], ['quick', I.timer, 'tc.tabQuick'], ['board', I.check, 'tc.tabBoard'], ['assign', I.gear, 'tc.tabSettings'], ['explain', I.present, 'ex.tc.tab'], ['mistakes', I.eye, 'tc.tabMistakes'], ['members', I.users, 'tc.tabMembers']];
+const CLASS_TABS = [['live', I.bolt, 'tc.tabLive'], ['send', I.inbox, 'tc.tabSend'], ['quick', I.timer, 'tc.tabQuick'], ['board', I.check, 'tc.tabBoard'], ['assign', I.gear, 'tc.tabSettings'], ['explain', I.present, 'ex.tc.tab'], ['battle', I.trophy, 'qb.tab'], ['mistakes', I.eye, 'tc.tabMistakes'], ['members', I.users, 'tc.tabMembers']];
 function headerHTML() {
   const v = S.route.view, c = v === 'class' ? S.klass : null;
   const item = (href, on, ic, label) => `<a href="${href}" class="nav-i ${on ? 'on' : ''}" title="${esc(T(label))}">${ic}<span>${H(label)}</span></a>`;
@@ -201,6 +203,7 @@ function classHTML() {
   if (tab === 'assign') body = assignHTML(c);
   else if (tab === 'send') body = sendHTML(c);
   else if (tab === 'explain') body = explainTcHTML();
+  else if (tab === 'battle') body = battleTcHTML();
   else if (tab === 'mistakes') body = mistakesHTML(c);
   else if (tab === 'members') body = membersHTML(c);
   else if (tab === 'board') body = boardHTML(c);
@@ -1371,7 +1374,7 @@ async function load() {
 async function reloadClassData() {
   const c = S.klass;
   const [m, a, p] = await Promise.all([backend.members(c.id), backend.attempts(c.id), backend.pinStatus(c.id).catch(() => [])]);
-  S.members = m; S.attempts = a.filter(x => x.stage !== 'quick' && !isLevelRow(x) && !isTaskRow(x) && !isRankRow(x) && !isAsRow(x)); S.rkAtt = a.filter(isRankRow); S.asAtt = a.filter(isAsRow); S.qAtt = a.filter(x => x.stage === 'quick'); S.tAtt = a.filter(isTaskRow); S.lvAtt = a.filter(isLevelRow); S.pins = Object.fromEntries((p || []).map(x => [x.user_id, x]));
+  S.members = m; S.attempts = a.filter(x => x.stage !== 'quick' && !isLevelRow(x) && !isTaskRow(x) && !isRankRow(x) && !isAsRow(x) && !isQbRow(x)); S.qbAtt = a.filter(isQbRow); S.rkAtt = a.filter(isRankRow); S.asAtt = a.filter(isAsRow); S.qAtt = a.filter(x => x.stage === 'quick'); S.tAtt = a.filter(isTaskRow); S.lvAtt = a.filter(isLevelRow); S.pins = Object.fromEntries((p || []).map(x => [x.user_id, x]));
 }
 /* live connection: shown in the class header; when it drops, it reconnects by itself and
  * reloads the answers so nothing sent in the meantime is missed */
@@ -1385,7 +1388,7 @@ function connHTML() {
   const k = S.conn === 'ok' ? 'ok' : S.conn === 'lost' ? 'lost' : 'connecting';
   return `<span id="conn" class="conn ${k}" title="${esc(T('tc.conn.' + k))}"><i></i>${H('tc.conn.' + k)}${k === 'lost' ? ` <button class="btn btn-ghost btn-xs" data-act="reconnect">${H('tc.conn.retry')}</button>` : ''}</span>`;
 }
-const soonRefresh = (() => { let pending = null; return () => { clearTimeout(pending); pending = setTimeout(() => { if (S.route.view !== 'class') return; if (['live', 'quick', 'board', 'mistakes', 'members'].includes(S.route.tab)) refreshTab();
+const soonRefresh = (() => { let pending = null; return () => { clearTimeout(pending); pending = setTimeout(() => { if (S.route.view !== 'class') return; if (['live', 'quick', 'board', 'mistakes', 'members', 'battle'].includes(S.route.tab)) refreshTab();
     else if (S.route.tab === 'send') { const el = document.querySelector('.task-card'); if (el && S.klass && !el.contains(document.activeElement)) el.outerHTML = taskHTML(S.klass); sendRefresh(); } }, 300); }; })();
 async function startWatch() {
   stopWatch();
@@ -1394,7 +1397,7 @@ async function startWatch() {
   const id = S.klass.id, gen = ++watchGen;
   let wasLost = S.conn === 'lost';
   setConn('connecting');
-  S.unwatch = await backend.watchDashboard(id, row => { const list = isAsRow(row) ? (S.asAtt = S.asAtt || []) : isRankRow(row) ? (S.rkAtt = S.rkAtt || []) : row.stage === 'quick' ? (S.qAtt = S.qAtt || []) : isTaskRow(row) ? (S.tAtt = S.tAtt || []) : isLevelRow(row) ? (S.lvAtt = S.lvAtt || []) : S.attempts; if (!list.some(a => a.id === row.id)) list.push(row); soonRefresh(); },
+  S.unwatch = await backend.watchDashboard(id, row => { const list = isQbRow(row) ? (S.qbAtt = S.qbAtt || []) : isAsRow(row) ? (S.asAtt = S.asAtt || []) : isRankRow(row) ? (S.rkAtt = S.rkAtt || []) : row.stage === 'quick' ? (S.qAtt = S.qAtt || []) : isTaskRow(row) ? (S.tAtt = S.tAtt || []) : isLevelRow(row) ? (S.lvAtt = S.lvAtt || []) : S.attempts; if (!list.some(a => a.id === row.id)) list.push(row); soonRefresh(); },
     async () => { try { await reloadClassData(); } catch (e) { S.members = await backend.members(id); } soonRefresh(); },   // a student who came back on another device brings their answers along
     async status => {
       if (gen !== watchGen) return;   // an old connection
@@ -1434,6 +1437,7 @@ function refreshTab() {
     else if (tab === 'mistakes') el.innerHTML = mistakesHTML(S.klass);
     else if (tab === 'members') el.innerHTML = membersHTML(S.klass);
     else if (tab === 'quick') el.innerHTML = quickHTML(S.klass);
+    else if (tab === 'battle') el.innerHTML = battleTcHTML();
   });
   const big = document.querySelector('#modal .board.big');
   if (big) big.outerHTML = boardListHTML(projected(), S.boardBy, true);
@@ -1753,7 +1757,7 @@ const actions = {
   },
   async clearAttempts() {
     if (!confirm(T('tc.clearConfirm'))) return;
-    try { await backend.clearAttempts(S.klass.id); S.attempts = []; S.qAtt = []; S.lvAtt = []; S.tAtt = []; S.rkAtt = []; S.asAtt = []; refreshTab(); toast(T('tc.cleared')); } catch (e) { toast(T('class.netError')); }
+    try { await backend.clearAttempts(S.klass.id); S.attempts = []; S.qAtt = []; S.lvAtt = []; S.tAtt = []; S.rkAtt = []; S.asAtt = []; S.qbAtt = []; refreshTab(); toast(T('tc.cleared')); } catch (e) { toast(T('class.netError')); }
   },
   async deleteClass() {
     if (prompt(T('tc.deleteConfirm', { n: S.klass.name })) !== S.klass.name) return;
@@ -1885,6 +1889,7 @@ function updateBanner() {
 (async function start() {
   installTables(); setTablesLang(L);
   installExplain({ S, toast });
+  installBattleTc({ S, toast, refreshTab });
   installCheckUI({ mode: 'teacher', lang: L, engine: () => S.engine, assigned: () => (S.klass ? (S.klass.lessons || []).filter(k => LESSON_BY_KEY[k] && LESSON_BY_KEY[k].kind !== 'quiz') : []), onStart() {} });
   S.route = parseRoute();
   await Promise.all([loadLang('en'), loadLang(L()), loadLang(S.test.tlang), S.test.bilingual ? loadLang(S.test.bilingual) : null]);
