@@ -2068,9 +2068,23 @@ body.qs-dragging, body.qs-dragging * { cursor: grabbing !important; user-select:
 .hero-title { color: var(--rw-gold); font-weight: 700; }
 .hero-lv b { font-size: 1.6rem; }
 .hero-tsel { margin-top: 8px; display: grid; gap: 4px; }
-.hero-weapons { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+.hero-weapons { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
 .hero-weapons li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; background: var(--rw-tint); }
-.hero-weapons li.g4 { background: linear-gradient(90deg, rgba(242,194,48,.22), var(--rw-tint)); }
+.hero-weapons li.m4 { background: linear-gradient(90deg, rgba(242,194,48,.22), var(--rw-tint)); }
+.hero-weapons li.m3 { background: linear-gradient(90deg, rgba(95,211,184,.18), var(--rw-tint)); }
+/* the two ways up, and the collection of one subject: 3 forms (rows) × 4 materials */
+.hero-up { font-size: .74rem; line-height: 1.35; display: flex; gap: 4px; align-items: flex-start; }
+.hero-up .ic svg { width: 12px; height: 12px; margin-top: 2px; }
+.hero-up.mat { color: var(--rw-cyan); } .hero-up.form { color: var(--rw-gold); }
+.wp-grid { display: inline-grid; gap: 2px; margin-top: 4px; }
+.wp-grid > span { display: flex; gap: 2px; }
+.wp-grid i { width: 9px; height: 9px; border-radius: 2px; background: var(--rw-tint2); display: block; }
+.wp-grid i.m1 { background: #9fa9b5; } .wp-grid i.m2 { background: #5ab0e6; } .wp-grid i.m3 { background: #5fd3b8; } .wp-grid i.m4 { background: #f2c230; }
+.wp-grid i.cur { box-shadow: 0 0 0 1.5px var(--rw-ink); }
+.hero-atk { margin-left: 12px; font-size: .9rem; display: inline-flex; gap: 4px; align-items: center; }
+.hero-atk b { font-size: 1.1rem; }
+.hero-trg { font-size: .85rem; margin: 14px 0 6px; display: flex; gap: 8px; align-items: baseline; }
+.hero-trg:first-of-type { margin-top: 0; }
 .hero-weapons li > div { display: grid; min-width: 0; }
 .hero-weapons small.mono { color: var(--rw-cyan); }
 .wp { flex: none; image-rendering: pixelated; }

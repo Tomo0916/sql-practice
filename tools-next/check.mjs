@@ -818,17 +818,50 @@ console.log('15c. Shorter joins');
   const HE = await import('../js/hero.js'), RK = await import('../js/rank.js');
   const rec = (...hs) => ({ best: Math.max(...hs.map(h => h.s)), hist: hs });
   // weapons open like the tiers: B or better without passes (C, or B with passes, gives nothing)
-  if (HE.weaponGrade({ 'basics-beginner': rec({ s: 45, r: 'C', pass: 0 }) }, 'basics') !== 0) err('hero: C gives a weapon');
-  if (HE.weaponGrade({ 'basics-beginner': rec({ s: 70, r: 'B', pass: 1 }) }, 'basics') !== 0) err('hero: B with passes gives a weapon');
-  if (HE.weaponGrade({ 'basics-beginner': rec({ s: 70, r: 'B', pass: 1 }, { s: 62, r: 'B', pass: 0 }) }, 'basics') !== 1) err('hero: B without passes gives no weapon');
-  if (HE.weaponGrade({ 'basics-advanced': rec({ s: 120, r: 'S', pass: 0 }) }, 'basics') !== 4 || HE.weaponGrade({ 'basics-advanced': rec({ s: 120, r: 'S', pass: 2 }, { s: 60, r: 'B', pass: 0 }) }, 'basics') !== 3) err('hero: the legendary weapon is wrong');
-  if (HE.weaponNext(0).rank !== 'B' || HE.weaponNext(3).rank !== 'S' || HE.weaponNext(4) !== null) err('hero: what the next weapon needs is wrong');
+  const W = (rank, ch = 'basics') => HE.weaponOf(rank, ch), key = w => `${w.form}:${w.mat}:${w.mats.join('')}`;
+  if (W({ 'basics-beginner': rec({ s: 45, r: 'C', pass: 0 }) }).form !== 0) err('hero: C gives a weapon');
+  if (W({ 'basics-beginner': rec({ s: 70, r: 'B', pass: 1 }) }).form !== 0) err('hero: B with passes gives a weapon');
+  if (key(W({ 'basics-beginner': rec({ s: 70, r: 'B', pass: 1 }, { s: 62, r: 'B', pass: 0 }) })) !== '1:1:100') err('hero: B without passes gives no weapon');
+  // two ways up: the form by the tier, the material by the rank (B 鉄, A はがね, S ミスリル, SS 伝説), each form keeps its own
+  const two = W({ 'basics-beginner': rec({ s: 112, r: 'S', pass: 0 }), 'basics-intermediate': rec({ s: 84, r: 'A', pass: 0 }), 'basics-advanced': rec({ s: 150, r: 'SS', pass: 3 }, { s: 61, r: 'B', pass: 0 }) });
+  if (key(two) !== '3:1:321') err('hero: the forms and materials are wrong (' + key(two) + ')');
+  const nx = HE.weaponNext(two), nx0 = HE.weaponNext(W({})), top = HE.weaponNext({ form: 3, mat: 4, mats: [4, 4, 4] });
+  if (!nx.mat || nx.mat.tier !== 'advanced' || nx.mat.rank !== 'A' || nx.form !== null || nx0.mat !== null || nx0.form.tier !== 'beginner' || nx0.form.rank !== 'B' || top.mat || top.form) err('hero: what the next weapon needs is wrong');
+  // attack: any bigger form beats every material of a smaller one; Lv = the forms won (0–24)
+  if (!(HE.atkOf({ form: 2, mat: 1 }) > HE.atkOf({ form: 1, mat: 4 }) && HE.atkOf({ form: 3, mat: 1 }) > HE.atkOf({ form: 2, mat: 4 })) || HE.atkOf({ form: 0, mat: 0 }) !== 0) err('hero: attack does not grow with the form first');
+  { const h = HE.heroOf({ rank: { 'basics-intermediate': rec({ s: 70, r: 'B', pass: 0 }), 'join-advanced': rec({ s: 150, r: 'SS', pass: 0 }) } });
+    if (h.lv !== 5 || h.atk !== 25 + 120 || HE.LV_TOP !== 24) err('hero: the level or the attack is wrong (' + h.lv + ', ' + h.atk + ')');
+    const tr = HE.trophiesOf(h), ti = HE.titlesOf(h).map(x => x.id);
+    if (!['firstWeapon', 'firstMid', 'firstGreat', 'firstMythril', 'firstLegend'].every(id => tr.includes(id)) || tr.includes('allWeapons') || tr.includes('qbJoin')) err('hero: the weapon trophies are wrong (' + tr + ')');
+    if (!ti.includes('use_join') || !ti.includes('mas_join') || ti.includes('use_basics') || ti.includes('lv3')) err('hero: the titles are wrong (' + ti + ')');
+    if (new Set(HE.TROPHIES.map(x => x[0])).size !== HE.TROPHIES.length || HE.TROPHIES.some(x => !HE.TROPHY_GROUPS.includes(x[2]))) err('hero: a trophy is twice, or in no group');
+    // the class sees 24 digits (w3) and, for apps before the two ways, the old 8 (w)
+    const pub = HE.heroPublic({ rank: { 'basics-intermediate': rec({ s: 70, r: 'B', pass: 0 }), 'join-advanced': rec({ s: 150, r: 'SS', pass: 0 }) } });
+    if (pub.w3 !== '010' + '000'.repeat(6) + '004' || pub.w !== '20000004' || pub.lv !== 5 || pub.h !== 'join') err('hero: the public weapons are wrong (' + pub.w3 + ' ' + pub.w + ')');
+    const back = HE.weaponsFromCode(pub.w3);
+    if (key(back.join) !== '3:4:004' || key(back.basics) !== '2:1:010' || key(HE.weaponsFromCode('9').basics) !== '0:0:000') err('hero: the 24 digits do not come back'); }
+  // battles: from the class log (taken part, the outcome seen on any device), and a finished battle seen here
+  { const BT = await import('../js/battle.js');
+    const ach = {};
+    if (!BT.qbAchFromRows(ach, [{ problem_id: 'qb:abc123:join' }, { problem_id: 'qb:abc123:3', reason: 'write:where' }, { problem_id: 'qb:zz9:res', reason: 'top,mvp' }, { problem_id: 'qb:<b>:join' }, { problem_id: 'qbx:1:join' }]) || ach.joined.join() !== 'abc123,zz9' || ach.top.join() !== 'zz9' || ach.mvp.join() !== 'zz9') err('hero: battles from the class log are wrong (' + JSON.stringify(ach) + ')');
+    if (BT.qbAchFromRows(ach, [{ problem_id: 'qb:abc123:join' }])) err('hero: a battle is counted twice');
+    const b = { id: 'b1', mode: 'team', result: { teams: [{ t: 1, avg: 40, mvp: 'ken', members: [{ nick: 'ken' }, { nick: 'aya' }] }, { t: 0, avg: 30, mvp: 'mio', members: [{ nick: 'mio' }] }], people: [] } };
+    const r1 = BT.qbAchieve(ach, b, 'aya', true), r2 = BT.qbAchieve(ach, b, 'aya', true);
+    if (!r1 || r1.problem_id !== 'qb:b1:res' || r1.reason !== 'top' || r2 !== null || !ach.top.includes('b1') || ach.mvp.includes('b1')) err('hero: a won battle is not kept once');
+    if (BT.qbAchieve({}, b, 'mio', false) !== null) err('hero: a battle not taken part in counts');
+    const o = BT.qbOutcome(b, 'mio'), solo = BT.qbOutcome({ id: 's', mode: 'solo', result: { people: [{ nick: 'a', pts: 0 }, { nick: 'b', pts: 0 }] } }, 'a');
+    if (!o || o.top || o.mvp !== true || !solo || solo.top) err('hero: the outcome of a battle is wrong');
+    const sc = BT.qbScores([{ problem_id: 'qb:b1:res', reason: 'top', user_id: 'u', ok: true, created_at: '1' }, { problem_id: 'qb:b1:2', reason: 'write:x', user_id: 'u', ok: true, created_at: '2' }], 'b1').get('u');
+    if (!sc || sc.pts !== 50) err('hero: the outcome row changes the battle points');
+    const h = HE.heroOf({ qbAch: ach });
+    if (h.bt.joined !== 3 || h.bt.top !== 2 || !HE.trophiesOf(h).includes('qbTop') || !HE.titlesOf(h).some(x => x.id === 'champ')) err('hero: the battle trophies are wrong'); }
   // a classmate's data is shown only after it is checked: nothing of it can become HTML
-  const bad = HE.heroClean({ a: 'x', t: '<img src=x onerror=alert(1)>', lv: '<b>9</b>', w: '9<9', tr: '<i>', h: 'constructor', at: 'soon' });
-  if (!bad || bad.t !== 'novice' || bad.lv !== 0 || bad.w !== '00000000' || bad.tr !== 0 || bad.h !== null || bad.at !== 0 || bad.a !== HE.AV_TEMPLATES.knight) err('hero: a classmate\'s data is not made safe');
+  const bad = HE.heroClean({ a: 'x', t: '<img src=x onerror=alert(1)>', lv: '<b>9</b>', w: '9<9', w3: '<script>', tr: '<i>', h: 'constructor', at: 'soon' });
+  if (!bad || bad.t !== 'novice' || bad.lv !== 0 || bad.w3 !== '0'.repeat(24) || bad.tr !== 0 || bad.h !== null || bad.at !== 0 || bad.a !== HE.AV_TEMPLATES.knight) err('hero: a classmate\'s data is not made safe');
   if (HE.heroClean('x') !== null || HE.heroClean(null) !== null || HE.heroClean([1]) !== null) err('hero: something that is not a hero is shown');
-  const good = HE.heroClean({ a: HE.AV_TEMPLATES.mage, t: 'use_join', lv: 4, w: '1234', tr: 7, h: 'join', at: 5 });
-  if (good.w !== '12340000' || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 6) err('hero: a good hero is changed');
+  const good = HE.heroClean({ a: HE.AV_TEMPLATES.mage, t: 'use_join', lv: 4, w: '1234', tr: 7, h: 'join', at: 5 });   // from an app before the two ways: w only
+  if (good.w3 !== '100110111113' + '0'.repeat(12) || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 24) err('hero: a good hero is changed');
+  if (HE.heroClean({ w: '1234', w3: '1'.repeat(24) }).w3 !== '1'.repeat(24)) err('hero: the 24 digits do not win over the old 8');
   // the look between devices: the newer one wins; a device never drawn on takes the class's drawing; the teacher's reset comes through
   const p1 = { hero: { a: '', t: 'novice', at: 0 } };
   if (!HE.heroAdopt(p1, { a: HE.AV_TEMPLATES.mage, t: 'lv3', h: 'sort', at: 0 }) || p1.hero.a !== HE.AV_TEMPLATES.mage || p1.hero.h !== 'sort') err('hero: a new device does not take the class\'s drawing');
@@ -841,8 +874,8 @@ console.log('15c. Shorter joins');
   const R = { 'basics-beginner': { best: 30, bestP: 0, hist: [{ s: 30, r: 'D', pass: 0, at: 5 }] } };
   const old = Array.from({ length: 12 }, (_, i) => row('basics-beginner', 20, 'D', 0, 2e12 + i));
   if (!RK.mergeRankRows(R, [row('filter-beginner', 70, 'B', 0, 1e12), row('basics-beginner', 65, 'B', 0, 1e12), ...old, { problem_id: 'where:0', sql: '' }])) err('rank: nothing merged');
-  if (!R['filter-beginner'] || R['filter-beginner'].best !== 70 || HE.weaponGrade(R, 'filter') !== 1) err('rank: a test from another device is missing');
-  if (R['basics-beginner'].best !== 65 || R['basics-beginner'].hist.length > 10 || HE.weaponGrade(R, 'basics') !== 1) err('rank: an old clear from another device is lost');
+  if (!R['filter-beginner'] || R['filter-beginner'].best !== 70 || HE.weaponOf(R, 'filter').form !== 1) err('rank: a test from another device is missing');
+  if (R['basics-beginner'].best !== 65 || R['basics-beginner'].hist.length > 10 || HE.weaponOf(R, 'basics').form !== 1) err('rank: an old clear from another device is lost');
   if (RK.mergeRankRows(R, [row('filter-beginner', 70, 'B', 0, 1e12)])) err('rank: the same rows merged twice');
   // a SELECT list of three more columns: all three are in the problem text (they were cut at two)
   // ui.js is a page script: give it a stand-in document while it loads (nothing is drawn here)

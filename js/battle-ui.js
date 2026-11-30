@@ -7,7 +7,7 @@ import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places, qbLiveClean } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places, qbLiveClean, qbAchieve } from './battle.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -205,8 +205,15 @@ export function resultHTML(b, res, mine) {
 }
 
 /* ---------- the banner on other pages, and a change from the teacher ---------- */
+/** a finished battle this student took part in: what it gave (the adventure's trophies and titles), once, and into the class log */
+function achieve(b) {
+  const r = (C.S.progress.qb || {})[b.id], row = qbAchieve(C.S.progress.qbAch = C.S.progress.qbAch || {}, b, myNick(), !!(r && r.joined));
+  if (row) { C.save(); log(row); }
+}
 export function battleBannerHTML() {
-  const b = qbOf(C.S.klass); if (!b || (C.S.route.view === 'session' && C.S.route.kind === 'battle')) return '';
+  const b = qbOf(C.S.klass);
+  if (b && b.result && qbPhase(b) === 'done') achieve(b);
+  if (!b || (C.S.route.view === 'session' && C.S.route.kind === 'battle')) return '';
   const ph = qbPhase(b), tm = teamOf(b);
   if (ph === 'done') return b.result && !(C.S.progress.qbSeen || []).includes(b.id) ? `<div class="live-banner qb-banner"><span>${I.trophy}${H('qb.bannerDone')}</span><a class="btn btn-ok btn-sm" href="#/battle">${H('qb.see')}${I.next}</a></div>` : '';
   return `<div class="live-banner qb-banner"><span><i class="live-dot"></i>${H('qb.banner')}${tm !== null ? ` ${teamTag(tm)}` : ''}</span><a class="btn btn-ok btn-sm" href="#/battle">${H('qb.join')}${I.next}</a></div>`;
