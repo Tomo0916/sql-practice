@@ -20,6 +20,7 @@ import { FEATURES } from './features.js';
 import { exOf, exLesson, exTitleHTML } from './explain.js';
 import { asgReadUrl, asgHrIds } from './assign.js';
 import { hrRec } from './hr.js';
+import { isQuestRow, questsFromRows, questRowsMissing } from './questlog.js';
 import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext, isAsRow } from './assign.js';
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
@@ -2479,7 +2480,6 @@ const actions = {
   },
   cqNext() { if (S.cq) { S.cq.i++; render(); window.scrollTo(0, 0); } },
   cqAgain() { S.cq = null; render(); window.scrollTo(0, 0); },
-  mixAgain() { S.session = null; render(); window.scrollTo(0, 0); },
   levelMore() { S.session = null; render(); window.scrollTo(0, 0); },
   sessionNext() {
     const ses = S.session;
@@ -2788,7 +2788,16 @@ async function doSetPin(f) {
 }
 /** bring back this student's record from the class's server log (solved problems and the answers that were right) */
 /** rows of the class log that are not answers to problems: the level, the rank tests, the class tasks, the quiz battles */
-const isMetaRow = a => isLevelRow(a) || isRankRow(a) || isAsRow(a) || /^qb:/.test((a && a.problem_id) || '');
+const isMetaRow = a => isLevelRow(a) || isRankRow(a) || isAsRow(a) || isQuestRow(a) || /^qb:/.test((a && a.problem_id) || '');
+/** the HackerRank / paiza practice (クエスト) in the class log: what is there comes onto this device, what is only here is sent */
+async function questSync() {
+  let rows;
+  try { rows = await backend.myQuestRows(S.klass.id); } catch (e) { return false; }
+  const changed = questsFromRows(S.progress, rows);
+  questRowsMissing(S.progress, rows).forEach(row => backend.logAttempt(Object.assign({ class_id: S.klass.id }, row)));   // solved before this was sent (once), or offline
+  return changed;
+}
+const logQuest = row => { if (S.klass && backend.enabled) backend.logAttempt(Object.assign({ class_id: S.klass.id }, row)); };
 let rankRestored = false;
 /** once the log is read: the class's copy of the adventure look (another device, or reset by the teacher), then saving starts */
 async function heroRestore() {
@@ -2813,6 +2822,7 @@ async function restoreFromServer() {
   const tk = taskOf(), tpre = tk ? `task:${tk.id}:` : null;   // the shape-mix assignment solved on another device
   rows.filter(a => a.ok && tpre && a.problem_id.startsWith(tpre)).forEach(a => { const n = +a.problem_id.slice(tpre.length), had = taskSolved(tk); taskMark(tk.id, n); if (taskSolved(tk) !== had) changed = true; });
   if (mergeRankRows(S.progress.rank = S.progress.rank || {}, rows)) { changed = true; rankRestored = true; }   // rank tests taken on another device
+  if (await questSync()) { changed = true; rankRestored = true; }   // HackerRank / paiza on another device (the adventure's quests and trophies)
   const mine = new Set(assignedSeq().map(p => p.id));   // this class's problems now: solved in this class counts for the assignment
   if (!lvState()) {   // the level from another device (the latest row the student's pages wrote)
     const x = [...levelsFromLog(rows).values()][0];
@@ -2955,8 +2965,8 @@ function updateBanner() {
 /* ---------- start ---------- */
 (async function start() {
   installTables(); setTablesLang(L);
-  installHr({ S, L, save, render, asgHr: asgHrCheck });
-  installPz({ S, L, save, render, asgPz: () => asgHrCheck(null) });
+  installHr({ S, L, save, render, asgHr: asgHrCheck, logQuest });
+  installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
   installHero({ S, render, save, backend, toast });
   installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();

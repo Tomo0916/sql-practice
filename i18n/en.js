@@ -2880,5 +2880,9 @@ export default {
   "qb.tc.live": "Live board",
   "qb.tc.liveShow": "Show all the time",
   "qb.tc.liveLast": "Hide the last minute",
-  "qb.tc.hidden": "The standings are a secret until the results (on the students' screens too)."
+  "qb.tc.hidden": "The standings are a secret until the results (on the students' screens too).",
+  "qs.col": "HackerRank · paiza",
+  "qs.mock": "mock {n}/4",
+  "qs.pzLv": "Lv.{n} cleared",
+  "qs.pzN": "{n} solved"
 };

@@ -2879,5 +2879,9 @@ export default {
   "qb.tc.live": "Bảng hiện tại",
   "qb.tc.liveShow": "Luôn hiện",
   "qb.tc.liveLast": "Ẩn phút cuối",
-  "qb.tc.hidden": "Thứ hạng giữ bí mật đến khi công bố (cả trên màn hình học sinh)."
+  "qb.tc.hidden": "Thứ hạng giữ bí mật đến khi công bố (cả trên màn hình học sinh).",
+  "qs.col": "HackerRank · paiza",
+  "qs.mock": "thi thử {n}/4",
+  "qs.pzLv": "Đã qua Lv.{n}",
+  "qs.pzN": "{n} bài"
 };

@@ -2879,5 +2879,9 @@ export default {
   "qb.tc.live": "实时战况",
   "qb.tc.liveShow": "一直显示",
   "qb.tc.liveLast": "最后1分钟隐藏",
-  "qb.tc.hidden": "名次在公布结果前保密（学生画面也一样）。"
+  "qb.tc.hidden": "名次在公布结果前保密（学生画面也一样）。",
+  "qs.col": "HackerRank · paiza",
+  "qs.mock": "模拟考 {n}/4",
+  "qs.pzLv": "Lv.{n} 通过",
+  "qs.pzN": "{n} 题"
 };

@@ -9,6 +9,7 @@
 import { th, t, esc, rubyHTML, raw } from './i18n.js';
 import { gridHTML, highlightSQL } from './ui.js';
 import { HR_AREAS, HR_BY_ID, HR_MOCK_SEC, hrDrill, hrMockPick, hrSchema, hrExpected, hrCase, hrSubmit, hrRec } from './hr.js';
+import { hrRow, hrMockRow } from './questlog.js';
 
 let C = null;   // { S, L, save, render }
 let createEditor = null, ed = null, tick = null;
@@ -43,8 +44,10 @@ function endMock() {
   if (!mock || mock.done) return;
   mock.done = true; mock.ms = Math.min(Date.now() - mock.t0, HR_MOCK_SEC * 1000);
   const r = rec();
-  r.mock.push({ at: Date.now(), ids: mock.ids, pts: mockPts(mock), ms: mock.ms });
+  const m = { at: Date.now(), ids: mock.ids, pts: mockPts(mock), ms: mock.ms };
+  r.mock.push(m);
   r.mock = r.mock.slice(-30);
+  if (C.logQuest) C.logQuest(hrMockRow(m));   // the class log: another device gets it back
   keepMock(); C.save(); if (C.asgHr) C.asgHr({ at: Date.now(), pts: mockPts(mock) }); stopTick(); C.render(); window.scrollTo(0, 0);
 }
 function stopTick() { clearInterval(tick); tick = null; }
@@ -113,7 +116,7 @@ function submit() {
   if (c.inMock && (!mock || mock.done || leftMs() <= 0)) return;
   const cases = hrSubmit(SQL(), c.prob, ed.get()), n = cases.filter(x => x.ok).length;
   if (c.inMock) { mock.best[c.prob.id] = Math.max(mock.best[c.prob.id] || 0, n); keepMock(); const tab = document.querySelector(`.hr-qtab[data-i="${mock.ids.indexOf(c.prob.id)}"] .hr-qst`); if (tab) tab.textContent = `${mock.best[c.prob.id]}/2`; }
-  else if (n === 2) { const r = rec(); if (!r.ok.includes(c.prob.id)) { r.ok.push(c.prob.id); C.save(); if (C.asgHr) C.asgHr(null); } }
+  else if (n === 2) { const r = rec(); if (!r.ok.includes(c.prob.id)) { r.ok.push(c.prob.id); C.save(); if (C.logQuest) C.logQuest(hrRow(c.prob.id)); if (C.asgHr) C.asgHr(null); } }
   const err = cases[0].err;
   const row = (x, i) => `<li class="${x.ok ? 'ok' : 'bad'}"><span>${x.ok ? '✓' : '✗'}</span><span lang="en">Test case ${i}</span><span class="muted small">${H(i ? 'hr.hidden' : 'hr.sample')}</span></li>`;
   let msg = '';
