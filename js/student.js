@@ -72,7 +72,7 @@ const S = {
   editor: null
 };
 S.settings.lang = detectLang(S.settings.lang);
-if (new URLSearchParams(location.search).get('present') === '1') S.settings.presenter = true;
+S.settings.presenter = new URLSearchParams(location.search).get('present') === '1';   // the projector look: only from the teacher's 「授業で見せる」 (not a setting)
 const app = document.getElementById('app');
 const L = () => S.settings.lang;
 const T = (k, v) => t(k, L(), v);
@@ -266,6 +266,11 @@ function render() {
   else if (r.view === 'dialects') { body = `<main class="wrap">${dialectsHTML(L())}</main>`; document.title = `${T('nav.dialects')} · SQL Practice`; }
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
   else body = homeHTML();
+  const grp = groupOf(r.view);
+  if (grp && !r.id && !r.mock) {
+    body = body.replace(/^\s*(<main[^>]*>)/, `$1${subTabsHTML(r.view)}`);
+    const last = Store.get(NAV_LAST, {}); if (last[grp] !== r.view) Store.set(NAV_LAST, Object.assign(last, { [grp]: r.view }));
+  }
   document.body.classList.remove('nav-open');
   app.innerHTML = `<div class="shell">${head}<div class="shell-main">${quickBannerHTML()}${liveBannerHTML()}${battleBannerHTML()}${body}${exBackHTML()}${footerHTML()}</div></div>${tabbarHTML()}`;
   mountWorkspace();
@@ -283,8 +288,24 @@ function render() {
 function navOf(r) {
   if (r.view === 'home') return 'home';
   if (r.view === 'session') return r.kind === 'rank' ? 'rank' : r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
-  if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved', 'mastery'].includes(r.view)) return r.view === 'mastery' ? 'mastery' : 'learn';
-  return r.view;
+  if (r.view === 'mastery') return 'review';
+  if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved'].includes(r.view)) return 'learn';
+  return groupOf(r.view) || r.view;
+}
+/* menu items that hold several pages (調べる, 試験対策): one item in the menu, the pages as tabs at the top of each;
+ * the item opens the page used last */
+const NAV_GROUPS = {
+  ref: [['words', 'nav.words'], ['tables', 'nav.tables'], ['dialects', 'nav.dialects']],
+  exam: [['hr', null, 'HackerRank'], ['pz', null, 'paiza'], ['certs', 'nav.certs']]   // inside 試験対策 the service's name says it all
+};
+const NAV_LAST = 'sqln.navLast';
+const groupOf = view => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].some(([k]) => k === view)) || null;
+const pageHref = k => (k === 'certs' ? `https://tomo0916.github.io/ds/certs/?lang=${encodeURIComponent(L())}` : `#/${k}`);
+function groupHref(g) { const last = Store.get(NAV_LAST, {})[g]; return pageHref(last && last !== 'certs' && NAV_GROUPS[g].some(([k]) => k === last) ? last : NAV_GROUPS[g][0][0]); }
+function subTabsHTML(view) {
+  const g = groupOf(view); if (!g) return '';
+  return `<nav class="subtabs" aria-label="${esc(T('nav.' + g))}">${NAV_GROUPS[g].map(([k, label, name]) => { const href = pageHref(k), ext = /^https?:/.test(href), on = k === view;
+    return `<a href="${href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}${ext ? ' target="_blank" rel="noopener"' : ''}>${label ? H(label) : esc(name)}${ext ? ' <span class="ext" aria-hidden="true">↗</span>' : ''}</a>`; }).join('')}</nav>`;
 }
 function navItems() {
   const due = S.engine ? reviewCount() : 0, cls = S.klass && ((S.klass.lessons || []).length || asgList(S.klass).length), todo = asgTodo().length;
@@ -292,8 +313,7 @@ function navItems() {
     ['home', '#/', I.home, 'nav.dash'], heroOn() ? ['hero', '#/hero', I.sword, 'nav.hero'] : null, ['learn', '#/learn', I.layers, 'hm.learn'], ['rank', '#/rank', I.medal, 'rk.title'], ['py', '#/py', I.code, 'nav.python'],
     cls ? ['live', '#/live', liveOn(S.klass) ? '<i class="live-dot"></i>' : I.inbox, 'nav.assign', todo] : null,
     EX.on ? ['explain', '#/explain', '<i class="live-dot"></i>', 'ex.title'] : null,
-    '-', ['review', '#/review', I.repeat, 'nav.review', due], ['mastery', '#/mastery', I.map, 'rv.map'], ['words', '#/words', I.words, 'nav.words'], ['tables', '#/tables', I.table, 'nav.tables'], ['dialects', '#/dialects', I.dialect, 'nav.dialects'],
-    '-', ['hr', '#/hr', I.target, 'nav.hr'], ['pz', '#/pz', I.stairs, 'nav.pz'], ['certs', `https://tomo0916.github.io/ds/certs/?lang=${encodeURIComponent(L())}`, I.medal, 'nav.certs'],
+    '-', ['review', '#/mastery', I.repeat, 'nav.review', due], ['ref', groupHref('ref'), I.words, 'nav.ref'], ['exam', groupHref('exam'), I.target, 'nav.exam'],
   ].filter(Boolean);
 }
 function headerHTML() {
@@ -588,7 +608,7 @@ function sessionHTML() {
   if (!ses.items.length) {
     return `<main class="wrap narrow"><section class="card empty">
       <div class="empty-icon">${I.check}</div><h1>${H('review.none')}</h1><p class="muted">${H('review.noneSub')}</p>
-      <div class="row-btns"><a class="btn btn-primary" href="#/mix">${I.shuffle}${H('mix.start')}</a><a class="btn btn-ghost" href="#/mastery">${H('rv.map')}</a><a class="btn btn-ghost" href="#/learn">${H('hm.learn')}</a></div></section></main>`;
+      <div class="row-btns">${PRACTICE ? `<a class="btn btn-primary" href="#/mix">${I.shuffle}${H('mix.start')}</a>` : ''}<a class="btn ${PRACTICE ? 'btn-ghost' : 'btn-primary'}" href="#/mastery">${H('rv.map')}</a><a class="btn btn-ghost" href="#/learn">${H('hm.learn')}</a></div></section></main>`;
   }
   if (ses.i >= ses.items.length && kind === 'review') return reviewDoneHTML(ses);
   if (ses.i >= ses.items.length) {
@@ -1152,7 +1172,7 @@ function reviewDoneHTML(ses) {
         ${m ? `${ladderOf(lesson).length > 1 ? ladderHTML(lesson, m.to) : ''}<span class="rv-next muted small">${daysText(m.due)}</span>` : ''}</div>`; }).join('')}</section></main>`;
 }
 function masteryHTML() {
-  document.title = `${T('rv.map')} · SQL Practice`;
+  document.title = `${T('nav.review')} · SQL Practice`;
   const t = today(); let all = 0, got = 0;
   const rows = CHAPTERS.map(ch => { const ls = LESSONS.filter(l => l.ch === ch.key); if (!ls.length) return '';
     return `<section class="card rv-ch" style="--cc:var(--c-${ch.key})"><h2>${rubyHTML(raw('ch.' + ch.key, L()))}</h2>${ls.map(l => { const done = !!(S.progress.lessons[l.key] && S.progress.lessons[l.key].done), lv = lessonLevels(S.progress, l.key, S.engine);
@@ -1161,10 +1181,12 @@ function masteryHTML() {
         <div class="rv-cells">${lv.map(x => { const due = done && !!(x.st && x.st.n && x.st.due <= t), level = done ? x.level : 0;
           return `<span class="rv-cell lv${level} ${due ? 'due' : ''}" tabindex="0"><i></i><span class="rv-tip"><b>${lv.length > 1 ? patNameHTML(l.key, x.topic) : H(LV_KEYS[level])}</b>${lv.length > 1 ? `<small>${H(LV_KEYS[level])}</small>` : ''}${done && x.st && x.st.n && !due ? `<small>${daysText(x.st.due)}</small>` : ''}${done ? '' : `<small>${H('rv.notDone')}</small>`}</span></span>`; }).join('')}</div></div>`; }).join('')}</section>`; }).join('');
   const due = reviewCount();
-  return `<main class="wrap rv-map"><h1 class="page-title">${H('rv.map')}</h1><p class="muted">${H('rv.mapSub')}</p>
+  return `<main class="wrap rv-map"><h1 class="page-title">${H('nav.review')}</h1><p class="muted">${H('rv.mapSub')}</p>
+    <section class="card rv-now">${due ? `<b>${H('rv.today', { n: due })}</b><a class="btn btn-primary" href="#/review">${I.repeat}${H('rv.start')}</a>` : `<div><b>${H('review.none')}</b><p class="muted small">${H('review.noneSub')}</p></div>`}</section>
+    <h2 class="home-h">${H('rv.map')}</h2>
     <div class="card rv-top"><div class="rv-total"><b>${got}<small> / ${all}</small></b><span>${H('rv.masteredN')}</span><div class="bar"><i style="width:${all ? Math.round(got / all * 100) : 0}%"></i></div></div>
       <div class="rv-legend">${[0, 1, 2, 3].map(i => `<span><span class="rv-cell lv${i}"><i></i></span>${H(LV_KEYS[i])}</span>`).join('')}<span><span class="rv-cell lv1 due"><i></i></span>${H('rv.dueNow')}</span></div>
-      ${due ? `<a class="btn btn-primary" href="#/review">${I.repeat}${H('rv.today', { n: due })}</a>` : ''}</div>
+      </div>
     ${rows}</main>`;
 }
 
@@ -2648,7 +2670,6 @@ function openSettings() {
       <div class="fld"><span>${H('set.theme')}</span><div class="seg">${radio('theme', 'auto', T('set.themeAuto'))}${radio('theme', 'light', T('set.themeLight'))}${radio('theme', 'dark', T('set.themeDark'))}</div></div>
       ${modeSegHTML(L())}
       <div class="fld"><span>${H('set.size')}</span><div class="seg">${radio('size', 's', 'A')}${radio('size', 'm', 'A+')}${radio('size', 'l', 'A++')}</div></div>
-      <label class="chk"><input type="checkbox" data-setting="presenter" ${s.presenter ? 'checked' : ''}><span>${H('pres.on')}<small class="muted"> — ${H('pres.onTip')}</small></span></label>
       <hr><div class="fld"><span>${H('bk.title')}</span><small class="muted">${H('bk.sub')}</small>
         <div class="row-btns"><button class="btn btn-ghost btn-sm" data-act="backupSave">⬇ ${H('bk.save')}</button><label class="btn btn-ghost btn-sm">⬆ ${H('bk.load')}<input type="file" accept=".json,application/json" data-file="backup" hidden></label></div></div>
       <hr><button class="linkbtn danger" data-act="resetProgress">${H('prog.reset')}</button>

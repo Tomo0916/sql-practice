@@ -2883,5 +2883,8 @@ export default {
   "qs.col": "HackerRank · paiza",
   "qs.mock": "ආදර්ශ පරීක්ෂණය {n}/4",
   "qs.pzLv": "Lv.{n} සමත්",
-  "qs.pzN": "ප්‍රශ්න {n}"
+  "qs.pzN": "ප්‍රශ්න {n}",
+  "nav.ref": "යොමු",
+  "nav.exam": "විභාග සූදානම",
+  "rv.start": "පුනරීක්ෂණය අරඹන්න"
 };

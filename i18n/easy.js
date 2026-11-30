@@ -2884,5 +2884,8 @@ export default {
   "qs.col": "HackerRank・paiza",
   "qs.mock": "{模試|もし} {n}/4",
   "qs.pzLv": "Lv.{n} クリア",
-  "qs.pzN": "{n}{問|もん}"
+  "qs.pzN": "{n}{問|もん}",
+  "nav.ref": "{調|しら}べる",
+  "nav.exam": "{試験|しけん}{対策|たいさく}",
+  "rv.start": "{復習|ふくしゅう}を{始|はじ}める"
 };

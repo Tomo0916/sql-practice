@@ -86,7 +86,7 @@ function hubHTML() {
   return `<main class="wrap narrow hr-page pz-page">
     <section class="card hr-hero"><div class="hr-logo pz-logo" aria-hidden="true">pz</div><div>
       <h1>${H('pz.title')}</h1><p class="muted">${H('pz.sub')}</p>
-      <ul class="hr-facts"><li>🇯🇵 ${H('pz.fact1')}</li><li>🪜 ${H('pz.fact2')}</li><li>🔒 ${H('hr.fact3')}</li><li>💼 ${H('pz.fact3')}</li></ul>
+      <ul class="hr-facts"><li>🌐 ${H('pz.fact1')}</li><li>🪜 ${H('pz.fact2')}</li><li>🔒 ${H('hr.fact3')}</li><li>💼 ${H('pz.fact3')}</li></ul>
       <p class="pz-now">${reached ? H('pz.reached', { n: reached }) : H('pz.reachedNone')}</p>
       <a class="small" href="https://paiza.jp/" target="_blank" rel="noopener">${H('pz.official')} ↗</a></div></section>
     <p class="muted small">${H('pz.howLv')}</p>

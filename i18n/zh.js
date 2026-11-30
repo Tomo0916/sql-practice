@@ -2883,5 +2883,8 @@ export default {
   "qs.col": "HackerRank · paiza",
   "qs.mock": "模拟考 {n}/4",
   "qs.pzLv": "Lv.{n} 通过",
-  "qs.pzN": "{n} 题"
+  "qs.pzN": "{n} 题",
+  "nav.ref": "查阅",
+  "nav.exam": "备考",
+  "rv.start": "开始复习"
 };

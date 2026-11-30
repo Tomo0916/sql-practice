@@ -1010,6 +1010,10 @@ body.pj-open { overflow: hidden; }
 .rv-next { margin-left: auto; white-space: nowrap; }
 .rv-map { display: flex; flex-direction: column; gap: 14px; }
 .rv-top { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; padding: 16px 20px; }
+.rv-now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; padding: 16px 20px; }
+.rv-now b { font-size: 1.05rem; }
+.rv-now p { margin: 4px 0 0; }
+.rv-map .home-h { margin: 6px 0 -4px; }
 .rv-total { display: flex; flex-direction: column; gap: 2px; min-width: 150px; }
 .rv-total b { font-size: 1.7rem; font-variant-numeric: tabular-nums; }
 .rv-total b small { font-size: 1rem; color: var(--ink-3); font-weight: 600; }
@@ -2367,3 +2371,15 @@ body.qs-dragging, body.qs-dragging * { cursor: grabbing !important; user-select:
 .qbt-secret { margin: 16px 0; padding: 28px 16px; border-width: 1px; border-style: solid; border-radius: 14px; }
 .qbt-secret b { display: block; font-size: 2.4rem; letter-spacing: .04em; }
 #tab-body:fullscreen .qbt-secret b { font-size: 4rem; }
+
+/* 調べる・試験対策: one item in the menu, its pages as tabs at the top of each page */
+.subtabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; margin: 0 0 18px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
+.subtabs a { flex: 1 1 auto; text-align: center; padding: 8px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.subtabs a:hover { color: var(--text); }
+.subtabs a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.subtabs .ext { font-size: .85em; opacity: .7; }
+/* places 1–3 in a ranking: a coloured number (no medal emoji) */
+.place { display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 .35em; border-radius: 99px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.place.p1 { background: #f6c945; color: #4d3800; }
+.place.p2 { background: #d3dae3; color: #353d48; }
+.place.p3 { background: #e2a477; color: #4f270b; }
