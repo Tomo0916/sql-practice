@@ -2871,5 +2871,14 @@ export default {
   "qb.tc.publish": "結果を生徒に見せる",
   "qb.tc.again": "もう一度（新しいチームで）",
   "qb.tc.clear": "片づける",
-  "qb.tc.full": "大きく表示"
+  "qb.tc.full": "大きく表示",
+  "qb.live.title": "途中経過",
+  "qb.live.rank": "あなたのチームは {n} 位",
+  "qb.live.rankSolo": "あなたは {n} 位（{m} 人中）",
+  "qb.live.hiddenBig": "残り1分！",
+  "qb.live.hidden": "順位は結果発表までのお楽しみ。最後までがんばろう！",
+  "qb.tc.live": "途中経過",
+  "qb.tc.liveShow": "ずっと見せる",
+  "qb.tc.liveLast": "最後の1分は隠す",
+  "qb.tc.hidden": "順位は結果発表まで秘密です（生徒の画面も同じ）。"
 };

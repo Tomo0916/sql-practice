@@ -182,13 +182,15 @@ export async function flushAttempts() {
 if (typeof window !== 'undefined') window.addEventListener('online', () => flushAttempts());
 
 /** Live updates of the class assignment for students. Returns an unsubscribe function. */
-export async function watchClass(classId, onChange, onPing) {
+export async function watchClass(classId, onChange, onPing, onBattle) {
   const sb = await client();
   const ch = sb.channel('class-' + classId)
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'classes', filter: `id=eq.${classId}` }, p => onChange(p.new))
     .subscribe();
   // the teacher's page also says "changed" directly (pingClass): read the row again
-  const ping = sb.channel('ping-' + classId).on('broadcast', { event: 'changed' }, () => { if (onPing) onPing(); }).subscribe();
+  const ping = sb.channel('ping-' + classId).on('broadcast', { event: 'changed' }, () => { if (onPing) onPing(); })
+    .on('broadcast', { event: 'qb' }, m => { if (onBattle && m && m.payload) onBattle(m.payload); })   // the quiz battle's live board (battleBroadcast)
+    .subscribe();
   return () => { sb.removeChannel(ch); sb.removeChannel(ping); };
 }
 
@@ -235,6 +237,10 @@ export async function explainPresence(classId, me, onSync) {
   ch.on('presence', { event: 'sync' }, () => { if (onSync) onSync(Object.entries(ch.presenceState()).filter(([k]) => k !== 'teacher').map(([, v]) => v[0] || {})); });
   ch.subscribe(st => { if (st === 'SUBSCRIBED') { ready = true; if (want) ch.track(want); } });
   return { track: x => { want = x; if (ready) ch.track(x); }, leave: () => sb.removeChannel(ch) };
+}
+/** the quiz battle's live board, from the teacher's page to the students' pages: a broadcast, nothing is written to the database */
+export async function battleBroadcast(id, payload) {
+  try { const sb = await client(), ch = sb.channel('ping-' + id); await ch.send({ type: 'broadcast', event: 'qb', payload }); sb.removeChannel(ch); } catch (e) { /* the next one comes in a few seconds */ }
 }
 export async function pingClass(id) {
   try { const sb = await client(), ch = sb.channel('ping-' + id); await ch.send({ type: 'broadcast', event: 'changed', payload: {} }); sb.removeChannel(ch); } catch (e) { /* the students also ask by themselves */ }

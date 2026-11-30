@@ -2870,5 +2870,14 @@ export default {
   "qb.tc.publish": "向学生公布结果",
   "qb.tc.again": "再来一次（重新分队）",
   "qb.tc.clear": "收起",
-  "qb.tc.full": "全屏显示"
+  "qb.tc.full": "全屏显示",
+  "qb.live.title": "当前战况",
+  "qb.live.rank": "你的队伍第 {n} 名",
+  "qb.live.rankSolo": "你是第 {n} 名（共 {m} 人）",
+  "qb.live.hiddenBig": "最后1分钟！",
+  "qb.live.hidden": "名次要等公布结果时揭晓。坚持到最后！",
+  "qb.tc.live": "实时战况",
+  "qb.tc.liveShow": "一直显示",
+  "qb.tc.liveLast": "最后1分钟隐藏",
+  "qb.tc.hidden": "名次在公布结果前保密（学生画面也一样）。"
 };

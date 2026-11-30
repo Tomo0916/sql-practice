@@ -162,5 +162,22 @@ export function qbPublish(res) {
   const p = x => ({ nick: x.nick, pts: x.pts, ok: x.ok });
   return { at: Date.now(), teams: res.teams.map(tm => ({ t: tm.t, n: tm.n, avg: tm.avg, mvp: tm.mvp, members: tm.members.slice(0, 40).map(p) })), people: res.people.slice(0, 40).map(x => Object.assign(p(x), { t: x.t })) };
 }
+/* ---------- the live board on the students' screens (sent by the teacher's page every few seconds) ---------- */
+export const QB_HIDE_MS = 60000;   // "the last minute is a secret": the board is hidden for the last 60 s, until the results
+export const qbHidden = (b, now) => !!(b && b.hideLast && b.state === 'run' && now >= b.end - QB_HIDE_MS);
+/** what is sent: the teams' averages (or everyone's points), or only "hidden" */
+export function qbLivePayload(b, res, now) {
+  if (qbHidden(b, now)) return { bid: b.id, hidden: true };
+  return b.mode === 'team' ? { bid: b.id, teams: res.teams.map(x => ({ t: x.t, avg: x.avg, n: x.n })) } : { bid: b.id, people: res.people.slice(0, 60).map(x => [x.nick, x.pts]) };
+}
+/** a board that came over the network, checked: null if it is not one */
+export function qbLiveClean(p, bid) {
+  if (!p || typeof p !== 'object' || p.bid !== bid) return null;
+  if (p.hidden) return { bid, hidden: true };
+  const num = v => (Number.isFinite(+v) ? +v : 0);
+  if (Array.isArray(p.teams)) return { bid, teams: p.teams.filter(x => x && Number.isInteger(x.t) && x.t >= 0 && x.t < QB_TEAM_COLORS.length).slice(0, QB_TEAM_COLORS.length).map(x => ({ t: x.t, avg: num(x.avg), n: Math.max(0, Math.floor(num(x.n))) })) };
+  if (Array.isArray(p.people)) return { bid, people: p.people.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 60).map(x => [x[0].slice(0, 40), num(x[1])]) };
+  return null;
+}
 /** places 1, 2, 2, 4 … for a sorted list (same key, same place) */
 export function places(list, key) { const out = []; list.forEach((x, i) => { out[i] = i && key(list[i - 1]) === key(x) ? out[i - 1] : i + 1; }); return out; }

@@ -2871,5 +2871,14 @@ export default {
   "qb.tc.publish": "Show the results to the students",
   "qb.tc.again": "Again (new teams)",
   "qb.tc.clear": "Put away",
-  "qb.tc.full": "Full screen"
+  "qb.tc.full": "Full screen",
+  "qb.live.title": "Live",
+  "qb.live.rank": "Your team is #{n}",
+  "qb.live.rankSolo": "You are #{n} of {m}",
+  "qb.live.hiddenBig": "Last minute!",
+  "qb.live.hidden": "The standings are a secret until the results. Keep going!",
+  "qb.tc.live": "Live board",
+  "qb.tc.liveShow": "Show all the time",
+  "qb.tc.liveLast": "Hide the last minute",
+  "qb.tc.hidden": "The standings are a secret until the results (on the students' screens too)."
 };

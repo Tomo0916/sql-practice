@@ -18,7 +18,7 @@ import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
 import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse } from './assign.js';
 import { CQ_SETS, KW } from './clauses.js';
 import { installExplain, explainTcHTML, explainActions, explainInput, explainKey, explainStop } from './explain-tc.js';
-import { installBattleTc, battleTcHTML } from './battle-tc.js';
+import { installBattleTc, battleTcHTML, battleEnsure } from './battle-tc.js';
 import { isQbRow } from './battle.js';
 import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
@@ -1366,6 +1366,7 @@ async function load() {
         if (!S.klass) { location.hash = '#/'; return; }
         await reloadClassData();
         startWatch();
+        battleEnsure();   // a quiz battle that is running: its timer and the board for the students go on
       }
     }
   } catch (e) { console.error(e); toast(T('class.netError')); }
@@ -1388,7 +1389,7 @@ function connHTML() {
   const k = S.conn === 'ok' ? 'ok' : S.conn === 'lost' ? 'lost' : 'connecting';
   return `<span id="conn" class="conn ${k}" title="${esc(T('tc.conn.' + k))}"><i></i>${H('tc.conn.' + k)}${k === 'lost' ? ` <button class="btn btn-ghost btn-xs" data-act="reconnect">${H('tc.conn.retry')}</button>` : ''}</span>`;
 }
-const soonRefresh = (() => { let pending = null; return () => { clearTimeout(pending); pending = setTimeout(() => { if (S.route.view !== 'class') return; if (['live', 'quick', 'board', 'mistakes', 'members', 'battle'].includes(S.route.tab)) refreshTab();
+const soonRefresh = (() => { let pending = null; return () => { clearTimeout(pending); pending = setTimeout(() => { if (S.route.view !== 'class') return; battleEnsure(); if (['live', 'quick', 'board', 'mistakes', 'members', 'battle'].includes(S.route.tab)) refreshTab();
     else if (S.route.tab === 'send') { const el = document.querySelector('.task-card'); if (el && S.klass && !el.contains(document.activeElement)) el.outerHTML = taskHTML(S.klass); sendRefresh(); } }, 300); }; })();
 async function startWatch() {
   stopWatch();

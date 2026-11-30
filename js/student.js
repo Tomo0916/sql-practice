@@ -26,7 +26,7 @@ import { dialectsHTML } from './dialects.js';
 import { installHero, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
-import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply } from './battle-ui.js';
+import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive } from './battle-ui.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
 import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js';
 /* the code editor (CodeMirror, ~420 KB) is loaded when a page needs it, not on the home page */
@@ -2861,7 +2861,7 @@ async function watchKlass() {
     restoreFromServer().then(() => { if (S.route.view !== 'lesson' || !S.editor) render(); }).finally(heroRestore);
     backend.myPinSet(S.klass.id).then(v => { const need = v === false; if (need !== S.pinNeeded) { S.pinNeeded = need; if (S.route.view !== 'lesson') render(); } }).catch(() => {});
     if (unwatch) unwatch();
-    unwatch = await backend.watchClass(S.klass.id, row => applyClassRow(row, true), () => pulseClass());
+    unwatch = await backend.watchClass(S.klass.id, row => applyClassRow(row, true), () => pulseClass(), battleLive);
     syncClock(backend.serverNow).then(tickTimer);
     backend.flushAttempts();
   } catch (e) { /* offline: keep cached class */ }
