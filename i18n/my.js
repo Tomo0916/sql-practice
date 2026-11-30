@@ -2883,5 +2883,8 @@ export default {
   "qs.col": "HackerRank · paiza",
   "qs.mock": "စမ်းသပ်စာမေးပွဲ {n}/4",
   "qs.pzLv": "Lv.{n} အောင်",
-  "qs.pzN": "မေးခွန်း {n} ခု"
+  "qs.pzN": "မေးခွန်း {n} ခု",
+  "nav.ref": "ကိုးကား",
+  "nav.exam": "စာမေးပွဲ ပြင်ဆင်မှု",
+  "rv.start": "ပြန်လေ့ကျင့်မှု စတင်ရန်"
 };

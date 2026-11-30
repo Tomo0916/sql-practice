@@ -1062,7 +1062,6 @@ function rankBoard(rows, by) {
   list.forEach((r, i) => { rank = i && same(list[i - 1], r) ? rank : i + 1; r.rank = rank; });
   return list;
 }
-const MEDAL = ['🥇', '🥈', '🥉'];
 function agoHTML(t) {
   if (!t) return '—';
   const min = Math.floor((Date.now() - t) / 60000);
@@ -1074,7 +1073,7 @@ function boardListHTML(list, by, big) {
   return `<ol class="board ${big ? 'big' : ''}">${list.map(r => {
     const pct = r.total ? Math.round(r.solved / r.total * 100) : 0;
     return `<li class="${r.rank <= 3 && r[by] > 0 ? 'top top' + r.rank : ''}">
-      <span class="bd-rank">${r.rank <= 3 && r[by] > 0 ? MEDAL[r.rank - 1] : r.rank}</span>
+      <span class="bd-rank">${r.rank <= 3 && r[by] > 0 ? `<span class="place p${r.rank}">${r.rank}</span>` : r.rank}</span>
       <span class="bd-name">${r.active ? '<i class="live-dot"></i>' : ''}${big ? esc(shownName(r.m.nickname, big)) : `<button class="who-btn" data-act="openStudent" data-u="${esc(r.m.user_id)}">${esc(r.m.nickname)}</button>${r.idle != null && r.idle >= 5 && r.idle < 90 ? `<span class="idle-b" title="${esc(T('tc.idleTip'))}">⏸ ${H('tc.idle', { n: r.idle })}</span>` : ''}`}</span>
       <span class="bd-bar" title="${r.solved}/${r.total}"><i style="width:${pct}%"></i><b>${r.solved}/${r.total}</b></span>
       <span class="bd-v ${by === 'solved' ? 'on' : ''}"><b>${r.solved}</b><small>${H('tc.rkBySolved')}</small></span>

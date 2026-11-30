@@ -2884,5 +2884,8 @@ export default {
   "qs.col": "HackerRank · paiza",
   "qs.mock": "mock {n}/4",
   "qs.pzLv": "Lv.{n} cleared",
-  "qs.pzN": "{n} solved"
+  "qs.pzN": "{n} solved",
+  "nav.ref": "Reference",
+  "nav.exam": "Test prep",
+  "rv.start": "Start review"
 };

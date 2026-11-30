@@ -2883,5 +2883,8 @@ export default {
   "qs.col": "HackerRank · paiza",
   "qs.mock": "नमुना परीक्षा {n}/4",
   "qs.pzLv": "Lv.{n} पास",
-  "qs.pzN": "{n} प्रश्न"
+  "qs.pzN": "{n} प्रश्न",
+  "nav.ref": "सन्दर्भ",
+  "nav.exam": "परीक्षा तयारी",
+  "rv.start": "दोहोर्‍याउन सुरु गर्नुहोस्"
 };

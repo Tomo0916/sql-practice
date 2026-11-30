@@ -2883,5 +2883,8 @@ export default {
   "qs.col": "HackerRank · paiza",
   "qs.mock": "thi thử {n}/4",
   "qs.pzLv": "Đã qua Lv.{n}",
-  "qs.pzN": "{n} bài"
+  "qs.pzN": "{n} bài",
+  "nav.ref": "Tra cứu",
+  "nav.exam": "Luyện thi",
+  "rv.start": "Bắt đầu ôn tập"
 };

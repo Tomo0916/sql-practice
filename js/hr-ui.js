@@ -142,7 +142,7 @@ function hubHTML() {
   return `<main class="wrap narrow hr-page">
     <section class="card hr-hero"><div class="hr-logo" aria-hidden="true">HR</div><div>
       <h1>${H('hr.title')}</h1><p class="muted">${H('hr.sub')}</p>
-      <ul class="hr-facts"><li>⏱ ${H('hr.fact1')}</li><li>✍️ ${H('hr.fact2')}</li><li>🔒 ${H('hr.fact3')}</li><li>🇬🇧 ${H('hr.fact4')}</li></ul>
+      <ul class="hr-facts"><li>⏱ ${H('hr.fact1')}</li><li>✍️ ${H('hr.fact2')}</li><li>🔒 ${H('hr.fact3')}</li><li>🌐 ${H('hr.fact4')}</li></ul>
       <a class="small" href="https://www.hackerrank.com/skills-verification/sql_basic" target="_blank" rel="noopener">${H('hr.official')} ↗</a></div></section>
     <h2 class="home-h">${H('hr.drillH')}</h2><p class="muted small">${H('hr.drillSub')}</p>
     ${HR_AREAS.map(card).join('')}
