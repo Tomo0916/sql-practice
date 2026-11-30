@@ -2978,5 +2978,7 @@ export default {
   "hero.tr.map4.n": "Bốn vùng",
   "hero.tr.map4.d": "Chinh phục 4 vùng trên bản đồ",
   "hero.tr.mapAll.n": "Chinh phục thế giới",
-  "hero.tr.mapAll.d": "Chinh phục cả 9 vùng trên bản đồ"
+  "hero.tr.mapAll.d": "Chinh phục cả 9 vùng trên bản đồ",
+  "ex.tc.demo": "Mở ví dụ cỡ lớn",
+  "ex.tc.demoTip": "Mở ví dụ của bài này trong tab mới, giống màn hình học sinh, chữ lớn. Dùng “Từng bước” để dựng SQL trước cả lớp."
 };

@@ -2979,5 +2979,7 @@ export default {
   "hero.tr.map4.n": "4つの地域を制覇",
   "hero.tr.map4.d": "地図の地域を4つ制覇する",
   "hero.tr.mapAll.n": "世界を制覇",
-  "hero.tr.mapAll.d": "地図の9つの地域をすべて制覇する"
+  "hero.tr.mapAll.d": "地図の9つの地域をすべて制覇する",
+  "ex.tc.demo": "例題を大きく見せる",
+  "ex.tc.demoTip": "この講座の例題を、生徒の画面と同じ形で、大きな文字で新しいタブに開きます。「ステップで解説」で、みんなの前でSQLを組み立てられます。"
 };

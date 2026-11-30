@@ -77,7 +77,7 @@ export function explainTcHTML() {
         <ul class="ex-cat">${list.map(l => `<li><button type="button" class="linkbtn" data-act="exAdd" data-k="${esc(l.key)}">＋ ${exTitleHTML(l.key, L())}</button></li>`).join('') || `<li class="muted small">${H('ex.tc.noHit')}</li>`}</ul>
       </aside>
       <div class="ex-stage" id="ex-stage">${key && st ? `
-        <div class="ex-stage-top"><b>${exTitleHTML(key, L())}</b><span class="muted small" id="ex-pos">${H('ex.tc.pos', { a: x.qi + 1, b: x.queue.length })} · ${x.i + 1} / ${steps.length}</span></div>
+        <div class="ex-stage-top"><b>${exTitleHTML(key, L())}</b><span class="muted small" id="ex-pos">${H('ex.tc.pos', { a: x.qi + 1, b: x.queue.length })} · ${x.i + 1} / ${steps.length}</span>${demoLinkHTML(key)}</div>
         <div class="lec-dots">${lectureOf(key).slides.map((s, n) => `<button class="${n === st.slide ? 'on' : n < st.slide ? 'done' : ''}" data-act="exSlide" data-s="${n}" aria-label="${n + 1}"></button>`).join('')}</div>
         <div id="ex-box" class="lec-box">${lectureStepHTML(exLesson(key), st, C.S.engine, L())}</div>
         <div class="lec-ctl"><button type="button" class="btn btn-ghost" data-act="exPrev">← ${H('lec.prev')}</button>
@@ -87,6 +87,13 @@ export function explainTcHTML() {
     </div></section>`;
 }
 const redraw = () => { const el = document.querySelector('.ex-tc'); if (el) el.outerHTML = explainTcHTML(); };
+/** a SQL lecture's examples, big, in a new tab (the students' screen at the projector size: 「ステップで解説」 builds the SQL in
+ *  front of everyone). This was the separate 「授業で見せる」 page: now one place for everything shown in class. */
+function demoLinkHTML(key) {
+  const l = exLesson(key); if (!l || l.py) return '';
+  const code = (C.S.klass && C.S.klass.set_code) || '';
+  return `<a class="btn btn-ghost btn-sm ex-demo" target="_blank" rel="noopener" title="${esc(T('ex.tc.demoTip'))}" href="../?present=1${code ? '&set=' + encodeURIComponent(code) : ''}#/l/${encodeURIComponent(l.key)}/0">${H('ex.tc.demo')} ↗</a>`;
+}
 
 /** to step i of the current lecture; past its end → the next lecture in the flow */
 function move(i) {

@@ -127,7 +127,6 @@ function headerHTML() {
       ${item('#/', v === 'home', I.users, 'tc.classes')}
       ${c ? `<div class="side-sub"><b>${esc(c.name)}</b>${CLASS_TABS.map(([k, ic, lab]) => item(`#/c/${c.id}/${k}`, S.route.tab === k, ic, lab)).join('')}</div>` : ''}
       <hr>
-      ${item('#/present', v === 'present', I.screen, 'tc.present')}
       ${item('#/test', v === 'test', I.paper, 'tc.test')}
       ${item('#/book', v === 'book', I.words, 'book.nav')}
       ${item('#/tables', v === 'tables', I.table, 'nav.tables')}
