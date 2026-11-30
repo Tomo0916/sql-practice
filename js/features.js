@@ -6,7 +6,11 @@
  *   and the hints. false = hidden from the app (their pages and the records stay, so
  *   a class task or a link from a teacher still opens them).
  *   To bring the practice corner back: change false to true and publish.
+ *
+ * hero: the adventure (冒険): the 冒険 page and its menu item, the avatars, the "you got …!" notes and the
+ *   adventure look (冒険モード). false = all of it hidden and the normal look only (the records stay).
  * ========================================================= */
 export const FEATURES = {
   practice: false,
+  hero: true,
 };

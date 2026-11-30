@@ -108,6 +108,23 @@ export async function saveHero(classId, hero) {
   const { error } = await sb.from('members').update({ hero }).eq('class_id', classId).eq('user_id', data.session.user.id);
   return !error;
 }
+/** this student's own members.hero (the look the class sees), or null */
+export async function myHero(classId) {
+  if (!enabled) return null;
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return null;
+  const { data: row, error } = await sb.from('members').select('hero').eq('class_id', classId).eq('user_id', data.session.user.id).maybeSingle();
+  return error || !row ? null : row.hero || null;
+}
+/** the teacher puts a student's avatar back to the first one (a drawing the class should not see); false if the database is older */
+export async function teacherResetHero(classId, userId) {
+  const sb = await client();
+  const { error } = await sb.rpc('teacher_reset_hero', { p_class: classId, p_user: userId });
+  if (error && /teacher_reset_hero|function|schema cache/i.test(error.message || '')) return false;
+  if (error) throw new Error(error.message);
+  return true;
+}
 /** the class's heroes: [{ nickname, hero }]; null if the database has no class_heroes yet */
 export async function classHeroes(classId) {
   if (!enabled) return null;

@@ -2630,7 +2630,7 @@ export default {
   "hero.equip": "Perlengkapan",
   "hero.equipTip": "Hasil tes peringkat membuat senjata tiap sintaks makin kuat.",
   "hero.noWeapon": "{w} (belum ada)",
-  "hero.next": "Berikutnya: peringkat {rank} atau lebih di {tier} → {w}",
+  "hero.next": "Berikutnya: peringkat {rank} atau lebih (tanpa lewati) di {tier} → {w}",
   "hero.max": "Senjata terkuat!",
   "hero.toRank": "Tes peringkat",
   "hero.wname": "{w} {g}",
@@ -2763,5 +2763,15 @@ export default {
   "hero.aiTip": "Tulis 16 nilai per baris, dipisahkan koma, dan total 16 baris. Nilai berupa #RRGGBB (RGB heksadesimal); kotak transparan ditulis \"-\". Warna spesial bisa ditulis dengan namanya: {names}",
   "hero.csvOut": "Simpan sebagai CSV",
   "hero.csvCopy": "Salin CSV",
-  "hero.csvCopied": "CSV tersalin."
+  "hero.csvCopied": "CSV tersalin.",
+  "hero.draft": "Ini gambar Anda yang belum disimpan.",
+  "hero.draftDrop": "Kembali ke yang disimpan",
+  "hero.cancelConfirm": "Buang perubahan yang belum disimpan?",
+  "hero.tc.avatar": "Avatar",
+  "hero.tc.reset": "Atur ulang",
+  "hero.tc.resetTip": "Mengembalikan avatar siswa ini ke ksatria awal (untuk gambar yang tidak pantas dilihat kelas).",
+  "hero.tc.resetConfirm": "Kembalikan avatar {n} ke ksatria awal? Perangkatnya akan menampilkannya saat aplikasi dibuka lagi.",
+  "hero.tc.resetDone": "Avatar {n} sudah dikembalikan.",
+  "hero.tc.needDb": "Fitur ini perlu pembaruan basis data (jalankan lagi supabase/schema.sql).",
+  "list.sep": ", "
 };

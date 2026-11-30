@@ -797,6 +797,51 @@ console.log('15c. Shorter joins');
   console.log(`   rank tests: ${RK.RK_CHAPTERS.length} subjects × ${RK.RK_TIERS.length} tiers, problems until the time is up`);
 }
 
+/* ---------- 15e. the adventure (冒険): weapons, the class's data made safe, the look between devices ---------- */
+{
+  const HE = await import('../js/hero.js'), RK = await import('../js/rank.js');
+  const rec = (...hs) => ({ best: Math.max(...hs.map(h => h.s)), hist: hs });
+  // weapons open like the tiers: B or better without passes (C, or B with passes, gives nothing)
+  if (HE.weaponGrade({ 'basics-beginner': rec({ s: 45, r: 'C', pass: 0 }) }, 'basics') !== 0) err('hero: C gives a weapon');
+  if (HE.weaponGrade({ 'basics-beginner': rec({ s: 70, r: 'B', pass: 1 }) }, 'basics') !== 0) err('hero: B with passes gives a weapon');
+  if (HE.weaponGrade({ 'basics-beginner': rec({ s: 70, r: 'B', pass: 1 }, { s: 62, r: 'B', pass: 0 }) }, 'basics') !== 1) err('hero: B without passes gives no weapon');
+  if (HE.weaponGrade({ 'basics-advanced': rec({ s: 120, r: 'S', pass: 0 }) }, 'basics') !== 4 || HE.weaponGrade({ 'basics-advanced': rec({ s: 120, r: 'S', pass: 2 }, { s: 60, r: 'B', pass: 0 }) }, 'basics') !== 3) err('hero: the legendary weapon is wrong');
+  if (HE.weaponNext(0).rank !== 'B' || HE.weaponNext(3).rank !== 'S' || HE.weaponNext(4) !== null) err('hero: what the next weapon needs is wrong');
+  // a classmate's data is shown only after it is checked: nothing of it can become HTML
+  const bad = HE.heroClean({ a: 'x', t: '<img src=x onerror=alert(1)>', lv: '<b>9</b>', w: '9<9', tr: '<i>', h: 'constructor', at: 'soon' });
+  if (!bad || bad.t !== 'novice' || bad.lv !== 0 || bad.w !== '00000000' || bad.tr !== 0 || bad.h !== null || bad.at !== 0 || bad.a !== HE.AV_TEMPLATES.knight) err('hero: a classmate\'s data is not made safe');
+  if (HE.heroClean('x') !== null || HE.heroClean(null) !== null || HE.heroClean([1]) !== null) err('hero: something that is not a hero is shown');
+  const good = HE.heroClean({ a: HE.AV_TEMPLATES.mage, t: 'use_join', lv: 4, w: '1234', tr: 7, h: 'join', at: 5 });
+  if (good.w !== '12340000' || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 6) err('hero: a good hero is changed');
+  // the look between devices: the newer one wins; a device never drawn on takes the class's drawing; the teacher's reset comes through
+  const p1 = { hero: { a: '', t: 'novice', at: 0 } };
+  if (!HE.heroAdopt(p1, { a: HE.AV_TEMPLATES.mage, t: 'lv3', h: 'sort', at: 0 }) || p1.hero.a !== HE.AV_TEMPLATES.mage || p1.hero.h !== 'sort') err('hero: a new device does not take the class\'s drawing');
+  const p2 = { hero: { a: HE.AV_TEMPLATES.ranger, at: 2000 } };
+  if (HE.heroAdopt(p2, { a: HE.AV_TEMPLATES.mage, at: 1000 }) || p2.hero.a !== HE.AV_TEMPLATES.ranger) err('hero: an older look comes over a newer one');
+  if (!HE.heroAdopt(p2, { a: '', at: 3000 }) || p2.hero.a !== '' || HE.heroPublic(p2).a !== HE.AV_TEMPLATES.knight || HE.heroPublic(p2).at !== 3000) err('hero: the teacher\'s reset does not come through');
+  if (HE.heroAdopt(p2, { a: '', at: 3000 })) err('hero: the same look is taken again');
+  // rank tests from another device: the history of a test never taken here, and what opens tiers / gives weapons
+  const row = (test, s, r, pass, t) => ({ problem_id: `rk:${test}:${s}:${r}`, sql: JSON.stringify({ t: test, ok: 1, pass, miss: 0 }), created_at: new Date(t).toISOString() });
+  const R = { 'basics-beginner': { best: 30, bestP: 0, hist: [{ s: 30, r: 'D', pass: 0, at: 5 }] } };
+  const old = Array.from({ length: 12 }, (_, i) => row('basics-beginner', 20, 'D', 0, 2e12 + i));
+  if (!RK.mergeRankRows(R, [row('filter-beginner', 70, 'B', 0, 1e12), row('basics-beginner', 65, 'B', 0, 1e12), ...old, { problem_id: 'where:0', sql: '' }])) err('rank: nothing merged');
+  if (!R['filter-beginner'] || R['filter-beginner'].best !== 70 || HE.weaponGrade(R, 'filter') !== 1) err('rank: a test from another device is missing');
+  if (R['basics-beginner'].best !== 65 || R['basics-beginner'].hist.length > 10 || HE.weaponGrade(R, 'basics') !== 1) err('rank: an old clear from another device is lost');
+  if (RK.mergeRankRows(R, [row('filter-beginner', 70, 'B', 0, 1e12)])) err('rank: the same rows merged twice');
+  // a SELECT list of three more columns: all three are in the problem text (they were cut at two)
+  // ui.js is a page script: give it a stand-in document while it loads (nothing is drawn here)
+  const stub = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => '' : k in t ? t[k] : stub), apply: () => stub });
+  const hadDoc = 'document' in globalThis, hadWin = 'window' in globalThis;
+  if (!hadDoc) globalThis.document = stub; if (!hadWin) globalThis.window = stub;
+  const { problemHTML } = await import('../js/ui.js'), I18 = await import('../js/i18n.js');
+  if (!hadDoc) delete globalThis.document; if (!hadWin) delete globalThis.window;
+  for (const l of ['ja', 'en', 'my']) await I18.loadLang(l);
+  const three = RK.rankProblems(eng, 'basics', 'advanced', 'A1', 12).filter(p => p.p.more && p.p.more.length === 3);
+  if (!three.length) err('rank: no SELECT problem with three more columns to check');
+  three.forEach(p => ['ja', 'en', 'my'].forEach(l => { const h = problemHTML(p, l); p.p.more.forEach(c => { if (!h.includes(`<code>${c}</code>`)) err(`problem text (${l}) does not ask for ${c}: ${p.sql}`); }); }));
+  console.log(`   adventure: weapons, safe class data, the look between devices; ${three.length} problems with 3 more columns`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

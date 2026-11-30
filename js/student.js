@@ -15,15 +15,15 @@ import { ALL_TABLES, JOIN_DATASETS } from './datasets.js';
 import { diagnose, findFix } from './diagnose.js';
 import { Store, KEYS, loadSettings, saveSettings, loadProgress, saveProgress, mergeProgress, lessonState, markLessonDone, bumpStreak, today } from './store.js';
 import * as backend from './backend.js';
-import { RK_TIERS, RK_CHAPTERS, RK_SEC, rankKey, rankParse } from './rank.js';
+import { RK_TIERS, RK_CHAPTERS, RK_SEC, rankKey, rankParse, isRankRow, mergeRankRows } from './rank.js';
 import { FEATURES } from './features.js';
 import { exOf, exLesson, exTitleHTML } from './explain.js';
 import { asgReadUrl, asgHrIds } from './assign.js';
 import { hrRec } from './hr.js';
-import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext } from './assign.js';
+import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext, isAsRow } from './assign.js';
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
-import { installHero, heroHTML, editHTML, editLeave, heroNews, heroSync, classHeroMap } from './hero-ui.js';
+import { installHero, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
@@ -161,7 +161,7 @@ function parseRoute() {
   if (h[0] === 'clauses') return { view: 'clauses', set: CQ_SETS.includes(h[1]) ? h[1] : null };
   if (h[0] === 'tables') return { view: 'tables' };
   if (h[0] === 'dialects') return { view: 'dialects' };
-  if (h[0] === 'hero') return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : null };
+  if (h[0] === 'hero' && heroOn()) return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : null };
   if (h[0] === 'check') return { view: 'session', kind: 'check', code: h.slice(1).join('/') || null };
   if (h[0] === 'lecture' && hasLecture(h[1])) return { view: 'lecture', key: h[1] };
   if (h[0] === 'explain') return { view: 'explain' };
@@ -266,7 +266,7 @@ function render() {
   mountWorkspace();
   if (!(r.view === 'hero' && r.sub === 'edit')) editLeave();
   if (S.klass) heroSync();
-  if (!S.session && !rkTicking() && !(S.asgRun && ASG_TEST.has(S.asgRun.type)) && !(r.view === 'hero' && r.sub === 'edit')) { const old = document.querySelector('[data-hero-news]'); if (old) old.remove(); const n = heroNews(); if (n) document.body.insertAdjacentHTML('beforeend', n); }
+  if (!S.session && !rkTicking() && !(S.asgRun && ASG_TEST.has(S.asgRun.type)) && !(r.view === 'hero' && r.sub === 'edit')) { const old = document.querySelector('[data-hero-news]'); if (old) old.remove(); const n = heroNews(); if (n) { document.body.insertAdjacentHTML('beforeend', n); heroNewsFocus(); } }
   pyMount();
   hrMount();
   pzMount();
@@ -284,7 +284,7 @@ function navOf(r) {
 function navItems() {
   const due = S.engine ? reviewCount() : 0, cls = S.klass && ((S.klass.lessons || []).length || asgList(S.klass).length), todo = asgTodo().length;
   return [
-    ['home', '#/', I.home, 'nav.dash'], ['hero', '#/hero', I.sword, 'nav.hero'], ['learn', '#/learn', I.layers, 'hm.learn'], ['rank', '#/rank', I.medal, 'rk.title'], ['py', '#/py', I.code, 'nav.python'],
+    ['home', '#/', I.home, 'nav.dash'], heroOn() ? ['hero', '#/hero', I.sword, 'nav.hero'] : null, ['learn', '#/learn', I.layers, 'hm.learn'], ['rank', '#/rank', I.medal, 'rk.title'], ['py', '#/py', I.code, 'nav.python'],
     cls ? ['live', '#/live', liveOn(S.klass) ? '<i class="live-dot"></i>' : I.inbox, 'nav.assign', todo] : null,
     EX.on ? ['explain', '#/explain', '<i class="live-dot"></i>', 'ex.title'] : null,
     '-', ['review', '#/review', I.repeat, 'nav.review', due], ['mastery', '#/mastery', I.map, 'rv.map'], ['words', '#/words', I.words, 'nav.words'], ['tables', '#/tables', I.table, 'nav.tables'], ['dialects', '#/dialects', I.dialect, 'nav.dialects'],
@@ -448,10 +448,10 @@ function homeHTML() {
     </div></section>
     ` : ''}
     <section class="home-group"><h2 class="home-h">${H('hm.test')}</h2><div class="home-grid">
-    <section class="card mixcard drillcard herocard">
+    ${heroOn() ? `<section class="card mixcard drillcard herocard">
       <div><span class="drill-ic hero-ic">${heroSVG(heroPublic(S.progress), 48)}</span><div><b>${H('nav.hero')} <span class="tag">Lv ${heroOf(S.progress).lv}</span></b><p class="muted">${H('hero.homeSub')}</p></div></div>
       <a class="btn btn-ghost" href="#/hero">${H('hero.open')}</a>
-    </section>
+    </section>` : ''}
     <section class="card mixcard drillcard rkcard">
       <div><span class="drill-ic">🏅</span><div><b>${H('rk.title')}${(n => (n ? ` <span class="tag">${H('rk.taken', { n, m: RK_CHAPTERS.length * RK_TIERS.length })}</span>` : ''))(Object.entries(S.progress.rank || {}).filter(([k, r]) => rankParse(k) && r.hist && r.hist.length).length)}</b><p class="muted">${H('rk.homeSub')}</p></div></div>
       <a class="btn btn-ghost" href="#/rank">${H('rk.open')}</a>
@@ -2778,6 +2778,22 @@ async function doSetPin(f) {
   catch (e) { err.textContent = T(e.message === 'pin_missing' ? 'pin.notReady' : 'class.netError'); }
 }
 /** bring back this student's record from the class's server log (solved problems and the answers that were right) */
+/** rows of the class log that are not answers to problems: the level, the rank tests, the class tasks, the quiz battles */
+const isMetaRow = a => isLevelRow(a) || isRankRow(a) || isAsRow(a) || /^qb:/.test((a && a.problem_id) || '');
+let rankRestored = false;
+/** once the log is read: the class's copy of the adventure look (another device, or reset by the teacher), then saving starts */
+async function heroRestore() {
+  let srv = null;
+  if (S.klass && backend.enabled && heroOn()) { try { srv = await backend.myHero(S.klass.id); } catch (e) { srv = null; } }
+  const changed = heroReady(srv, rankRestored); rankRestored = false;
+  if (changed && !(S.route.view === 'lesson' && S.editor)) render();
+}
+/** answers saved by an older version under rank-test and class-task names are not problems: they are taken out of "solved" */
+function cleanSolved() {
+  let n = 0;
+  [S.progress.solved, S.progress.answers].forEach(o => Object.keys(o || {}).forEach(k => { if (/^(rk|as|qb):/.test(k)) { delete o[k]; n++; } }));
+  if (n) save();
+}
 async function restoreFromServer() {
   if (!S.klass || !backend.enabled) return;
   let rows;
@@ -2787,12 +2803,13 @@ async function restoreFromServer() {
   rows.filter(a => a.ok && qpre && a.problem_id.startsWith(qpre)).forEach(a => { if (qMark(+a.problem_id.slice(qpre.length))) changed = true; });
   const tk = taskOf(), tpre = tk ? `task:${tk.id}:` : null;   // the shape-mix assignment solved on another device
   rows.filter(a => a.ok && tpre && a.problem_id.startsWith(tpre)).forEach(a => { const n = +a.problem_id.slice(tpre.length), had = taskSolved(tk); taskMark(tk.id, n); if (taskSolved(tk) !== had) changed = true; });
+  if (mergeRankRows(S.progress.rank = S.progress.rank || {}, rows)) { changed = true; rankRestored = true; }   // rank tests taken on another device
   const mine = new Set(assignedSeq().map(p => p.id));   // this class's problems now: solved in this class counts for the assignment
   if (!lvState()) {   // the level from another device (the latest row the student's pages wrote)
     const x = [...levelsFromLog(rows).values()][0];
     if (x) { const at = new Date(x.at).getTime(); S.progress.level = { lv: x.lv, prof: LV_CHAPTERS.map((c, i) => (x.prof[i] === undefined ? null : x.prof[i])), fmt: 0, streak: 0, ptr: 0, at, upd: at, rounds: 0 }; Store.set('sqln.levelSent', `${S.klass.id}|${levelTag(S.progress.level)}|${at}`); changed = true; }
   }
-  rows.filter(a => a.ok && !isLevelRow(a)).forEach(a => {
+  rows.filter(a => a.ok && !isMetaRow(a)).forEach(a => {
     if (mine.has(a.problem_id) && markRound(a.problem_id, new Date(a.created_at).getTime())) changed = true;
     if (!S.progress.solved[a.problem_id]) { S.progress.solved[a.problem_id] = new Date(a.created_at).getTime(); changed = true; }
     if (!S.progress.answers[a.problem_id] && a.sql) { S.progress.answers[a.problem_id] = { sql: a.sql, at: new Date(a.created_at).getTime() }; changed = true; }
@@ -2832,7 +2849,7 @@ async function watchKlass() {
     const c = await backend.getClass(S.klass.id);
     if (!c) { S.klass = null; Store.del(KEYS.klass); render(); toast(T('class.removed')); return; }
     applyClassRow(c, false);
-    restoreFromServer().then(() => { if (S.route.view !== 'lesson' || !S.editor) render(); });
+    restoreFromServer().then(() => { if (S.route.view !== 'lesson' || !S.editor) render(); }).finally(heroRestore);
     backend.myPinSet(S.klass.id).then(v => { const need = v === false; if (need !== S.pinNeeded) { S.pinNeeded = need; if (S.route.view !== 'lesson') render(); } }).catch(() => {});
     if (unwatch) unwatch();
     unwatch = await backend.watchClass(S.klass.id, row => applyClassRow(row, true), () => pulseClass());
@@ -2931,6 +2948,7 @@ function updateBanner() {
   installHr({ S, L, save, render, asgHr: asgHrCheck });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null) });
   installHero({ S, render, save, backend, toast });
+  cleanSolved();
   installRank({ S, render, save, avatar: nick => { const x = classHeroMap().get(nick); return x ? heroSVG(x, 28, esc(nick)) : ''; }, chName, workspaceHTML, asgHit, ruCleared: (ch, tier) => !!S.klass && asgList(S.klass).some(it => it.type === 'rankup' && it.ref === ch && ((((asgRec(it.id) || {}).t) || {})[tier] || {}).clear) });
   installPy({ S, L, save, render, asgHit,
     // a Python problem of a quick test: recorded like the SQL ones (false = it did not count: the time is over)

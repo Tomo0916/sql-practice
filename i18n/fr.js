@@ -2630,7 +2630,7 @@ export default {
   "hero.equip": "Équipement",
   "hero.equipTip": "Vos résultats aux tests de rang renforcent l’arme de chaque syntaxe.",
   "hero.noWeapon": "{w} (pas encore)",
-  "hero.next": "Suivant : rang {rank} ou mieux en {tier} → {w}",
+  "hero.next": "Suivant : rang {rank} ou mieux (sans passe) en {tier} → {w}",
   "hero.max": "L’arme la plus forte !",
   "hero.toRank": "Tests de rang",
   "hero.wname": "{w} {g}",
@@ -2763,5 +2763,15 @@ export default {
   "hero.aiTip": "Écris 16 valeurs par ligne, séparées par des virgules, et 16 lignes en tout. Une valeur est #RRGGBB (RGB en hexadécimal) ; une case transparente est « - ». Les couleurs spéciales s'écrivent par leur nom : {names}",
   "hero.csvOut": "Enregistrer en CSV",
   "hero.csvCopy": "Copier le CSV",
-  "hero.csvCopied": "CSV copié."
+  "hero.csvCopied": "CSV copié.",
+  "hero.draft": "Voici votre dessin pas encore enregistré.",
+  "hero.draftDrop": "Revenir au dessin enregistré",
+  "hero.cancelConfirm": "Abandonner les modifications non enregistrées ?",
+  "hero.tc.avatar": "Avatar",
+  "hero.tc.reset": "Réinitialiser",
+  "hero.tc.resetTip": "Remet l’avatar de cet élève au premier chevalier (pour un dessin que la classe ne doit pas voir).",
+  "hero.tc.resetConfirm": "Remettre l’avatar de {n} au premier chevalier ? Son appareil l’affichera à la prochaine ouverture de l’application.",
+  "hero.tc.resetDone": "L’avatar de {n} est revenu au premier chevalier.",
+  "hero.tc.needDb": "Cela nécessite la mise à jour de la base (relancer supabase/schema.sql).",
+  "list.sep": ", "
 };

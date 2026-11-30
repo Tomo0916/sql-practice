@@ -476,3 +476,10 @@ details.rank .rk-head { justify-content: flex-end; }
 .snd-closed summary { cursor: pointer; font-weight: 700; color: var(--muted, inherit); }
 .snd-tbl tfoot td, .snd-tbl td.sum { text-align: center; }
 .snd-ckbar { display: grid; gap: 8px; } .snd-ckbar .fld { margin: 0; } .snd-ckbar input { width: 100%; box-sizing: border-box; }
+
+/* the students list: each one's avatar (冒険), and putting it back */
+.tc-av { display: inline-flex; align-items: center; gap: 6px; }
+.tc-av .hero-svg { image-rendering: pixelated; background: radial-gradient(circle at 50% 45%, #2a3080 0, #171b52 70%); border-radius: 6px; }
+/* a printed sheet keeps the plain font, whatever the look of the page */
+[data-mode] .sheet :is(h1, h2, h3, h4, .tag), [data-mode] .bpage :is(h1, h2, h3, h4, .tag) { font-family: var(--sans); letter-spacing: normal; text-shadow: none; }
+[data-mode] .sheet :is(h1, h2, h3)::before, [data-mode] .bpage :is(h1, h2, h3)::before { content: none; }

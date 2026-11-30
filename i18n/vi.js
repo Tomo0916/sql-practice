@@ -2630,7 +2630,7 @@ export default {
   "hero.equip": "Trang bị",
   "hero.equipTip": "Kết quả kiểm tra xếp hạng làm vũ khí của từng cú pháp mạnh hơn.",
   "hero.noWeapon": "{w} (chưa có)",
-  "hero.next": "Tiếp theo: hạng {rank} trở lên ở {tier} → {w}",
+  "hero.next": "Tiếp theo: hạng {rank} trở lên (không bỏ qua) ở {tier} → {w}",
   "hero.max": "Vũ khí mạnh nhất!",
   "hero.toRank": "Kiểm tra xếp hạng",
   "hero.wname": "{w} {g}",
@@ -2763,5 +2763,15 @@ export default {
   "hero.aiTip": "Mỗi dòng viết 16 giá trị cách nhau bằng dấu phẩy, tổng cộng 16 dòng. Giá trị là #RRGGBB (RGB hệ thập lục phân); ô trong suốt là \"-\". Màu đặc biệt có thể viết bằng tên: {names}",
   "hero.csvOut": "Lưu thành CSV",
   "hero.csvCopy": "Sao chép CSV",
-  "hero.csvCopied": "Đã sao chép CSV."
+  "hero.csvCopied": "Đã sao chép CSV.",
+  "hero.draft": "Đây là hình vẽ chưa được lưu của bạn.",
+  "hero.draftDrop": "Quay về hình đã lưu",
+  "hero.cancelConfirm": "Bỏ các thay đổi chưa lưu?",
+  "hero.tc.avatar": "Ảnh đại diện",
+  "hero.tc.reset": "Đặt lại",
+  "hero.tc.resetTip": "Đưa ảnh đại diện của học sinh này về hiệp sĩ ban đầu (khi hình vẽ không nên cho lớp xem).",
+  "hero.tc.resetConfirm": "Đưa ảnh đại diện của {n} về hiệp sĩ ban đầu? Thiết bị của em ấy sẽ thấy khi mở ứng dụng lần sau.",
+  "hero.tc.resetDone": "Đã đưa ảnh đại diện của {n} về ban đầu.",
+  "hero.tc.needDb": "Cần cập nhật cơ sở dữ liệu (chạy lại supabase/schema.sql).",
+  "list.sep": ", "
 };

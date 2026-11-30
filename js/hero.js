@@ -2,14 +2,15 @@
  * hero.js — the adventure (冒険): a pixel avatar, a level, weapons, trophies and titles.
  * Nothing here is earned by playing more: everything comes from what the student can do.
  *   Lv (0–6)      the level test (レベルテスト): one level for each chapter passed
- *   weapons       the rank tests: one weapon for each of the 8 subjects; its grade
- *                   1 = 初級 rank C or better, 2 = 中級 C+, 3 = 上級 C+, 4 (legend) = 上級 S or better
+ *   weapons       the rank tests: one weapon for each of the 8 subjects; its grade, as the tiers open
+ *                   (B or better without passes, the same as 段階アップ): 1 = 初級 B+, 2 = 中級 B+, 3 = 上級 B+,
+ *                   4 (legend) = 上級 S or better (all without passes)
  *   quests        the HackerRank and paiza practice; the HackerRank mock test is the boss
  *   trophies      milestones of the above; titles are chosen by the student from the ones earned
  * Looks only: nothing changes how a problem is checked.
  * Pure functions (check.mjs tests them); the screens are in hero-ui.js.
  * ========================================================= */
-import { RK_CHAPTERS, RK_TIERS, rankKey, rankOf, RK_RANKS } from './rank.js';
+import { RK_CHAPTERS, RK_TIERS, rankKey, RK_RANKS } from './rank.js';
 import { HR_PROBLEMS, HR_AREAS } from './hr.js';
 import { PZ_LEVELS, pzCleared, pzReached } from './pz.js';
 
@@ -202,20 +203,21 @@ export function avFromCSV(text, open = () => true) {
 export const WEAPON_OF = { basics: 'sword', filter: 'shield', sort: 'bow', change: 'hammer', agg: 'axe', func: 'staff', sub: 'boomerang', join: 'whip' };
 export const SYNTAX_OF = { basics: 'SELECT', filter: 'WHERE', sort: 'ORDER BY', change: 'UPDATE', agg: 'GROUP BY', func: 'CASE', sub: 'WITH', join: 'JOIN' };
 export const GRADE_COLOR = ['#c9ccd1', '#b9824a', '#9fa9b5', '#5ab0e6', '#f2c230'];   // none, wood, iron, steel, legend
-const C_RANK = RK_RANKS.indexOf('C'), S_RANK = RK_RANKS.indexOf('S');
+const B_RANK = RK_RANKS.indexOf('B'), S_RANK = RK_RANKS.indexOf('S');
+/** the best rank (index) of a test without passes: a result with passes is not complete, so it gives nothing */
+const topNoPass = (rank, ch, t) => { const r = (rank || {})[rankKey(ch, t)]; return Math.max(-1, ...((r && r.hist) || []).filter(h => h && !h.pass).map(h => RK_RANKS.indexOf(h.r))); };
 /** the grade (0–4) of a subject's weapon, from S.progress.rank */
 export function weaponGrade(rank, ch) {
-  const best = t => { const r = (rank || {})[rankKey(ch, t)]; return r && r.hist && r.hist.length ? RK_RANKS.indexOf(rankOf(r.best || 0)) : -1; };
-  const [b, i, a] = RK_TIERS.map(best);
+  const [b, i, a] = RK_TIERS.map(t => topNoPass(rank, ch, t));
   if (a >= S_RANK) return 4;
-  if (a >= C_RANK) return 3;
-  if (i >= C_RANK) return 2;
-  if (b >= C_RANK) return 1;
+  if (a >= B_RANK) return 3;
+  if (i >= B_RANK) return 2;
+  if (b >= B_RANK) return 1;
   return 0;
 }
 export const weapons = rank => Object.fromEntries(RK_CHAPTERS.map(ch => [ch, weaponGrade(rank, ch)]));
 /** what the next grade needs: { tier, rank } or null at the top */
-export function weaponNext(g) { return [{ tier: 'beginner', rank: 'C' }, { tier: 'intermediate', rank: 'C' }, { tier: 'advanced', rank: 'C' }, { tier: 'advanced', rank: 'S' }][g] || null; }
+export function weaponNext(g) { return [{ tier: 'beginner', rank: 'B' }, { tier: 'intermediate', rank: 'B' }, { tier: 'advanced', rank: 'B' }, { tier: 'advanced', rank: 'S' }][g] || null; }
 
 /* the weapons' pictures: 12 × 12, M = the blade (grade colour), H = handle, D = outline, G = gem */
 const ICON = {
@@ -293,12 +295,35 @@ export function earnedIds(h) {
   const tr = trophiesOf(h).length;
   return [...COLOR_NEED.map((n, i) => (n && tr >= n ? `c:${i}` : null)).filter(Boolean), ...RK_CHAPTERS.flatMap(ch => Array.from({ length: h.w[ch] }, (_, i) => `w:${ch}:${i + 1}`)), ...Array.from({ length: h.lv }, (_, i) => `lv:${i + 1}`), ...trophiesOf(h).map(id => 't:' + id)];
 }
-/** the part the class sees (members.hero): avatar, title, level, weapon grades (8 digits), trophies */
+/** the part the class sees (members.hero): avatar, title, level, weapon grades (8 digits), trophies, the weapon in hand,
+ *  and at = when the student last changed the look (avatar, title, weapon in hand): the newer look wins between devices */
 export function heroPublic(progress) {
   const me = progress.hero || {}, h = heroOf(progress), titles = titlesOf(h).map(x => x.id);
-  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, w: RK_CHAPTERS.map(ch => h.w[ch]).join(''), tr: trophiesOf(h).length, h: heldOf(h.w, me.h) };
+  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, w: RK_CHAPTERS.map(ch => h.w[ch]).join(''), tr: trophiesOf(h).length, h: heldOf(h.w, me.h), at: num(me.at, 0, 9e15) };
 }
-export const heroPublicOk = x => !!x && typeof x === 'object' && avOk(x.a);
+const num = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
+/** someone's members.hero, made safe to show: every field checked and turned into what it should be (numbers are numbers,
+ *  the title a short id, the weapon in hand one of the 8 subjects); an avatar that is not one (e.g. reset by the teacher) is the knight.
+ *  null if it is not a hero at all. The class's data is written by the students themselves, so nothing is shown as it came. */
+export function heroClean(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const w = typeof x.w === 'string' && /^[0-4]{1,8}$/.test(x.w) ? x.w.padEnd(8, '0') : '00000000';
+  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, 6), w, tr: num(x.tr, 0, 999),
+    h: RK_CHAPTERS.includes(x.h) ? x.h : null, at: num(x.at, 0, 9e15) };
+}
+export const heroPublicOk = x => !!heroClean(x);
+/** the look saved in the class (srv = members.hero) onto this device, when it is newer than this device's: another device,
+ *  or the teacher reset the avatar. A device that has never been drawn on takes the class's drawing. true if anything changed. */
+export function heroAdopt(progress, srv) {
+  if (!srv || typeof srv !== 'object') return false;
+  const me = progress.hero = Object.assign({ a: '', t: 'novice', seen: null, at: 0 }, progress.hero);
+  const sAt = num(srv.at, 0, 9e15), mAt = num(me.at, 0, 9e15);
+  if (!(sAt > mAt || (!avOk(me.a) && avOk(srv.a) && srv.a !== AV_TEMPLATES.knight))) return false;
+  const a = avOk(srv.a) ? srv.a : '', t = typeof srv.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(srv.t) ? srv.t : me.t, h = RK_CHAPTERS.includes(srv.h) ? srv.h : me.h;
+  const changed = me.a !== a || me.t !== t || me.h !== h || mAt !== sAt;
+  Object.assign(me, { a, t, h, at: Math.max(sAt, mAt) });
+  return changed;
+}
 
 /* ---------- how strong the hero looks: the 16 × 16 drawing stays the student's own; around it (24 × 24)
  *   the weapon in hand (the chosen one, else the strongest), a frame and a stand by Lv,
