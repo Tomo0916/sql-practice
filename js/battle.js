@@ -162,6 +162,40 @@ export function qbPublish(res) {
   const p = x => ({ nick: x.nick, pts: x.pts, ok: x.ok });
   return { at: Date.now(), teams: res.teams.map(tm => ({ t: tm.t, n: tm.n, avg: tm.avg, mvp: tm.mvp, members: tm.members.slice(0, 40).map(p) })), people: res.people.slice(0, 40).map(x => Object.assign(p(x), { t: x.t })) };
 }
+/* ---------- the adventure: what the battles gave each student (trophies and titles) ---------- */
+/** a student's outcome of a finished battle, from its published result: { top: 1st (with points), mvp } — null if not in it */
+export function qbOutcome(b, nick) {
+  const res = b && b.result; if (!res || !nick) return null;
+  if (b.mode === 'team' && Array.isArray(res.teams)) {
+    const pl = places(res.teams, x => x.avg), i = res.teams.findIndex(tm => (tm.members || []).some(m => m.nick === nick));
+    return i < 0 ? null : { top: pl[i] === 1 && res.teams[i].avg > 0, mvp: res.teams[i].mvp === nick };
+  }
+  if (!Array.isArray(res.people)) return null;
+  const pl = places(res.people, x => x.pts), i = res.people.findIndex(x => x.nick === nick);
+  return i < 0 ? null : { top: pl[i] === 1 && res.people[i].pts > 0, mvp: false };
+}
+/** the outcome in the class log (for the student's other devices): no points, ignored by qbScores */
+export const qbResRow = (bid, o) => ({ problem_id: `qb:${bid}:res`, lesson: 'battle', stage: 'review', ok: true, reason: [o.top ? 'top' : '', o.mvp ? 'mvp' : ''].filter(Boolean).join(',') || 'took', sql: null });
+const QB_ACH_MAX = 200;
+/** the student's battles from their class log rows (qb:<id>:join / qb:<id>:res) into ach = { joined, top, mvp, done }: true if anything was added */
+export function qbAchFromRows(ach, rows) {
+  let changed = false;
+  ['joined', 'top', 'mvp', 'done'].forEach(k => { if (!Array.isArray(ach[k])) ach[k] = []; });
+  const add = (k, id) => { if (!ach[k].includes(id)) { ach[k].push(id); if (ach[k].length > QB_ACH_MAX) ach[k].shift(); changed = true; } };
+  (rows || []).forEach(a => { const m = /^qb:([a-z0-9]{1,12}):(join|res)$/.exec((a && a.problem_id) || ''); if (!m) return;
+    add('joined', m[1]);
+    if (m[2] === 'res') { add('done', m[1]); const f = String(a.reason || '').split(','); if (f.includes('top')) add('top', m[1]); if (f.includes('mvp')) add('mvp', m[1]); } });
+  return changed;
+}
+/** a finished battle the student took part in, seen once: into ach; the row to log (null if nothing new) */
+export function qbAchieve(ach, b, nick, tookPart) {
+  ['joined', 'top', 'mvp', 'done'].forEach(k => { if (!Array.isArray(ach[k])) ach[k] = []; });
+  if (!b || !b.result || !(tookPart || ach.joined.includes(b.id)) || ach.done.includes(b.id)) return null;
+  const o = qbOutcome(b, nick); if (!o) return null;
+  [['joined', true], ['done', true], ['top', o.top], ['mvp', o.mvp]].forEach(([k, yes]) => { if (yes && !ach[k].includes(b.id)) { ach[k].push(b.id); if (ach[k].length > QB_ACH_MAX) ach[k].shift(); } });
+  return qbResRow(b.id, o);
+}
+
 /* ---------- the live board on the students' screens (sent by the teacher's page every few seconds) ---------- */
 export const QB_HIDE_MS = 60000;   // "the last minute is a secret": the board is hidden for the last 60 s, until the results
 export const qbHidden = (b, now) => !!(b && b.hideLast && b.state === 'run' && now >= b.end - QB_HIDE_MS);

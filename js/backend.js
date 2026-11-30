@@ -65,6 +65,14 @@ export async function myAttempts(classId) {
   return check(await sb.from('attempts').select('problem_id, lesson, stage, ok, sql, created_at').eq('class_id', classId).eq('user_id', data.session.user.id).order('id'));
 }
 /** the student's own HackerRank / paiza rows in the class log (hr:, hrm:, pz:): asked apart, so a long class log cannot cut them off */
+/** this student's quiz battles in the class log: taking part (qb:<id>:join) and the outcomes seen (qb:<id>:res) */
+export async function myBattleRows(classId) {
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return [];
+  const q = pat => sb.from('attempts').select('problem_id, ok, reason, created_at').eq('class_id', classId).eq('user_id', data.session.user.id).like('problem_id', pat).order('id');
+  const [a, b] = await Promise.all([q('qb:%:join'), q('qb:%:res')]); return [...check(a), ...check(b)];
+}
 export async function myQuestRows(classId) {
   const sb = await client();
   const { data } = await sb.auth.getSession();

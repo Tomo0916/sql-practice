@@ -1,12 +1,14 @@
 /* =========================================================
  * hero.js — the adventure (冒険): a pixel avatar, a level, weapons, trophies and titles.
  * Nothing here is earned by playing more: everything comes from what the student can do.
- *   Lv (0–6)      the level test (レベルテスト): one level for each chapter passed
- *   weapons       the rank tests: one weapon for each of the 8 subjects; its grade, as the tiers open
- *                   (B or better without passes, the same as 段階アップ): 1 = 初級 B+, 2 = 中級 B+, 3 = 上級 B+,
- *                   4 (legend) = 上級 S or better (all without passes)
+ *   weapons       the rank tests: one kind of weapon for each of the 8 subjects, growing two ways
+ *                   (B or better without passes, the same as 段階アップ):
+ *                   the form (種類) = the tier passed: 初級 → 短剣, 中級 → 剣, 上級 → 大剣 (each kind its own 3),
+ *                   the material (素材) = the best rank in that tier: B 鉄, A はがね, S ミスリル, SS 伝説
+ *   Lv (0–24)     every form won (8 subjects × 3 tiers): the bosses beaten
  *   quests        the HackerRank and paiza practice; the HackerRank mock test is the boss
- *   trophies      milestones of the above; titles are chosen by the student from the ones earned
+ *   battles       the quiz battles taken part in, won, and MVP (from the class log)
+ *   trophies      milestones of the above, in 4 groups; titles are chosen by the student from the ones earned
  * Looks only: nothing changes how a problem is checked.
  * Pure functions (check.mjs tests them); the screens are in hero-ui.js.
  * ========================================================= */
@@ -199,41 +201,82 @@ export function avFromCSV(text, open = () => true) {
   return Object.assign(res, { cells: red.cells, colored: red.cells.filter(Boolean).length, colors: red.from > red.to ? red.to : 0 });
 }
 
-/* ---------- weapons: one for each rank-test subject ---------- */
+/* ---------- weapons: one kind for each rank-test subject; the form by the tier, the material by the rank ---------- */
 export const WEAPON_OF = { basics: 'sword', filter: 'shield', sort: 'bow', change: 'hammer', agg: 'axe', func: 'staff', sub: 'boomerang', join: 'whip' };
 export const SYNTAX_OF = { basics: 'SELECT', filter: 'WHERE', sort: 'ORDER BY', change: 'UPDATE', agg: 'GROUP BY', func: 'CASE', sub: 'WITH', join: 'JOIN' };
-export const GRADE_COLOR = ['#c9ccd1', '#b9824a', '#9fa9b5', '#5ab0e6', '#f2c230'];   // none, wood, iron, steel, legend
-const B_RANK = RK_RANKS.indexOf('B'), S_RANK = RK_RANKS.indexOf('S');
+export const MAT_COLOR = ['#c9ccd1', '#9fa9b5', '#5ab0e6', '#5fd3b8', '#f2c230'];   // none, 鉄, はがね, ミスリル, 伝説
+export const MAT_RANKS = ['B', 'A', 'S', 'SS'];   // the rank that gives material 1–4
+export const W_FORMS = 3;
+const B_RANK = RK_RANKS.indexOf('B');
 /** the best rank (index) of a test without passes: a result with passes is not complete, so it gives nothing */
 const topNoPass = (rank, ch, t) => { const r = (rank || {})[rankKey(ch, t)]; return Math.max(-1, ...((r && r.hist) || []).filter(h => h && !h.pass).map(h => RK_RANKS.indexOf(h.r))); };
-/** the grade (0–4) of a subject's weapon, from S.progress.rank */
-export function weaponGrade(rank, ch) {
-  const [b, i, a] = RK_TIERS.map(t => topNoPass(rank, ch, t));
-  if (a >= S_RANK) return 4;
-  if (a >= B_RANK) return 3;
-  if (i >= B_RANK) return 2;
-  if (b >= B_RANK) return 1;
-  return 0;
+/** the material (0–4) of one test: 0 = not passed yet, then B / A / S / SS */
+export const matOf = (rank, ch, tier) => { const r = topNoPass(rank, ch, tier); return r < B_RANK ? 0 : Math.min(4, r - B_RANK + 1); };
+/** a subject's weapons: mats = the material of each form (one per tier), form = the highest one won (0–3), mat = its material */
+export function weaponOf(rank, ch) {
+  const mats = RK_TIERS.map(t => matOf(rank, ch, t)), form = mats.reduce((f, m, i) => (m ? i + 1 : f), 0);
+  return { mats, form, mat: form ? mats[form - 1] : 0 };
 }
-export const weapons = rank => Object.fromEntries(RK_CHAPTERS.map(ch => [ch, weaponGrade(rank, ch)]));
-/** what the next grade needs: { tier, rank } or null at the top */
-export function weaponNext(g) { return [{ tier: 'beginner', rank: 'B' }, { tier: 'intermediate', rank: 'B' }, { tier: 'advanced', rank: 'B' }, { tier: 'advanced', rank: 'S' }][g] || null; }
+export const weapons = rank => Object.fromEntries(RK_CHAPTERS.map(ch => [ch, weaponOf(rank, ch)]));
+/** attack (shown to the student only): the form counts most, so any bigger form beats every material of a smaller one */
+export const ATK = [[10, 12, 15, 20], [25, 30, 38, 50], [60, 72, 90, 120]];
+export const atkOf = w => (w && w.form && w.mat ? ATK[w.form - 1][w.mat - 1] : 0);
+/** the two ways up from a weapon: { mat: a better material (the same tier, the next rank), form: the next form (the next tier, B) } */
+export function weaponNext(w) {
+  return { mat: w.form && w.mat < 4 ? { tier: RK_TIERS[w.form - 1], rank: MAT_RANKS[w.mat], form: w.form, m: w.mat + 1 } : null,
+    form: w.form < W_FORMS ? { tier: RK_TIERS[w.form], rank: 'B', form: w.form + 1, m: 1 } : null };
+}
+/** the 24 digits the class sees (3 per subject: the material of each form) and back */
+export const weaponsCode = w => RK_CHAPTERS.map(ch => w[ch].mats.join('')).join('');
+export function weaponsFromCode(code) {
+  const d = typeof code === 'string' && /^[0-4]{24}$/.test(code) ? code : '0'.repeat(24);
+  return Object.fromEntries(RK_CHAPTERS.map((ch, i) => { const mats = [0, 1, 2].map(j => +d[i * 3 + j]), form = mats.reduce((f, m, k) => (m ? k + 1 : f), 0); return [ch, { mats, form, mat: form ? mats[form - 1] : 0 }]; }));
+}
+/** the one-step grade (0–4) that apps before the two ways read (members.hero.w, 8 digits), and its weapons */
+const legacyGrade = w => (w.mats[2] >= 3 ? 4 : w.mats[2] ? 3 : w.mats[1] ? 2 : w.mats[0] ? 1 : 0);
+const LEGACY_MATS = ['000', '100', '110', '111', '113'];
 
-/* the weapons' pictures: 12 × 12, M = the blade (grade colour), H = handle, D = outline, G = gem */
+/* the weapons' pictures: 12 × 12, three forms of each kind; M = the material, H = handle, D = outline, G = gem */
 const ICON = {
-  sword: ['..........DD', '.........DMD', '........DMD.', '.......DMD..', '......DMD...', '.....DMD....', '..D.DMD.....', '...DMD......', '...GD.......', '..HDGD......', '.HH..D......', 'HH..........'],
-  shield: ['..DDDDDDDD..', '.DMMMMMMMMD.', '.DMMMGGMMMD.', '.DMMGGGGMMD.', '.DMMMGGMMMD.', '.DMMMMMMMMD.', '.DMMMMMMMMD.', '..DMMMMMMD..', '..DMMMMMMD..', '...DMMMMD...', '....DMMD....', '.....DD.....'],
-  bow: ['....DD......', '...DMH......', '..DM.H......', '..DM..H.....', '.DM...H.....', '.DM....DDDDG', '.DM....DDDDG', '.DM...H.....', '..DM..H.....', '..DM.H......', '...DMH......', '....DD......'],
-  hammer: ['.DDDDDDDD...', '.DMMMMMMD...', '.DMMMMMMD...', '.DMMMMMMD...', '.DDDDHDDD...', '.....H......', '.....H......', '.....H......', '.....H......', '.....H......', '....GHG.....', '.....D......'],
-  axe: ['....DDD.....', '...DMMMD....', '..DMMMMMD...', '..DMMMMMDH..', '..DMMMMMDH..', '...DMMMDH...', '....DDDH....', '.......H....', '......H.....', '.....H......', '....H.......', '...G........'],
-  staff: ['....DGGD....', '...DGMMGD...', '...DGMMGD...', '....DGGD....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....DD.....'],
-  boomerang: ['DDDD........', 'DMMMD.......', 'DMMMMD......', '.DMMMMD.....', '..DMMMMD....', '...DMMMMDDDD', '....DMMMMMMD', '.....DMMMMMD', '......DGGMMD', '.......DDDD.', '............', '............'],
-  whip: ['HHH.........', 'HGH.........', 'HHH.........', '..DM........', '...MM.......', '....M...MM..', '....M..M..M.', '.....MM...M.', '..........M.', '.........M..', '.......MM...', '......M.....']
+  sword: [
+    ['............', '............', '............', '............', '.......DD...', '......DMD...', '.....DMD....', '..D.DMD.....', '...DMD......', '...GD.......', '..HDGD......', '.HH..D......'],
+    ['..........DD', '.........DMD', '........DMD.', '.......DMD..', '......DMD...', '.....DMD....', '..D.DMD.....', '...DMD......', '...GD.......', '..HDGD......', '.HH..D......', 'HH..........'],
+    ['.........DDD', '........DMMD', '.......DMMD.', '......DMMD..', '.....DMMD...', '....DMMD....', '.D.DMMD.....', '.DDMMD......', '..DMD.......', '.HDDGD......', 'HH...D......', 'H...........']],
+  shield: [
+    ['............', '............', '....DDDD....', '...DMMMMD...', '..DMMMMMMD..', '..DMMGGMMD..', '..DMMGGMMD..', '..DMMMMMMD..', '...DMMMMD...', '....DDDD....', '............', '............'],
+    ['..DDDDDDDD..', '.DMMMMMMMMD.', '.DMMMGGMMMD.', '.DMMGGGGMMD.', '.DMMMGGMMMD.', '.DMMMMMMMMD.', '.DMMMMMMMMD.', '..DMMMMMMD..', '..DMMMMMMD..', '...DMMMMD...', '....DMMD....', '.....DD.....'],
+    ['.DDDDDDDDDD.', '.DMMMMMMMMD.', '.DMHHHHHHMD.', '.DMHMMMMHMD.', '.DMHMGGMHMD.', '.DMHMGGMHMD.', '.DMHMMMMHMD.', '.DMHMMMMHMD.', '.DMHHHHHHMD.', '.DMMMMMMMMD.', '.DMMMMMMMMD.', '.DDDDDDDDDD.']],
+  bow: [
+    ['............', '............', '.....DD.....', '....DMH.....', '...DM.H.....', '...DM..DDDG.', '...DM..DDDG.', '...DM.H.....', '....DMH.....', '.....DD.....', '............', '............'],
+    ['....DD......', '...DMH......', '..DM.H......', '..DM..H.....', '.DM...H.....', '.DM....DDDDG', '.DM....DDDDG', '.DM...H.....', '..DM..H.....', '..DM.H......', '...DMH......', '....DD......'],
+    ['...DDD......', '..DMMH......', '.DMM.H......', '.DMM..H.....', 'DMM...H.....', 'DMM....DDDDG', 'DMM....DDDDG', 'DMM...H.....', '.DMM..H.....', '.DMM.H......', '..DMMH......', '...DDD......']],
+  hammer: [
+    ['............', '............', '...DDDDD....', '...DMMMD....', '...DMMMD....', '...DDHDD....', '.....H......', '.....H......', '.....H......', '....GHG.....', '.....D......', '............'],
+    ['.DDDDDDDD...', '.DMMMMMMD...', '.DMMMMMMD...', '.DMMMMMMD...', '.DDDDHDDD...', '.....H......', '.....H......', '.....H......', '.....H......', '.....H......', '....GHG.....', '.....D......'],
+    ['DDDDDDDDDDD.', 'DMMMMMMMMMD.', 'DMMGMMMGMMD.', 'DMMMMMMMMMD.', 'DMMMMMMMMMD.', 'DDDDDHDDDDD.', '.....H......', '.....H......', '.....H......', '.....H......', '....GHG.....', '.....D......']],
+  axe: [
+    ['............', '............', '....DDD.....', '...DMMMD....', '...DMMMDH...', '....DMDH....', '.....DH.....', '......H.....', '.....H......', '....H.......', '...G........', '............'],
+    ['....DDD.....', '...DMMMD....', '..DMMMMMD...', '..DMMMMMDH..', '..DMMMMMDH..', '...DMMMDH...', '....DDDH....', '.......H....', '......H.....', '.....H......', '....H.......', '...G........'],
+    ['.DDD....DDD.', 'DMMMD..DMMMD', 'DMMMMDDMMMMD', 'DMMMMMHMMMMD', 'DMMMMDHDMMMD', '.DMMD.H.DMD.', '..DD..H..D..', '......H.....', '......H.....', '......H.....', '.....GHG....', '......D.....']],
+  staff: [
+    ['............', '............', '............', '.....DD.....', '....DMMD....', '....DMMD....', '.....DD.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....DD.....', '............'],
+    ['....DGGD....', '...DGMMGD...', '...DGMMGD...', '....DGGD....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....DD.....'],
+    ['...DGGGGD...', '..DGMMMMGD..', '.DGMMMMMMGD.', '.DGMMMMMMGD.', '..DGMMMMGD..', '...DGHHGD...', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....HH.....', '.....DD.....']],
+  boomerang: [
+    ['............', '............', '..DDD.......', '..DMMD......', '...DMMD.....', '....DMMDDD..', '.....DMMMD..', '......DGMD..', '.......DD...', '............', '............', '............'],
+    ['DDDD........', 'DMMMD.......', 'DMMMMD......', '.DMMMMD.....', '..DMMMMD....', '...DMMMMDDDD', '....DMMMMMMD', '.....DMMMMMD', '......DGGMMD', '.......DDDD.', '............', '............'],
+    ['DDDDD.......', 'DMMMMD......', 'DMMMMMD.....', 'DMMMMMMD....', '.DMMMMMMD...', '..DMMMMMMDDD', '...DMMMMMMMD', '....DMMMMMMD', '.....DMMMMMD', '......DGGMMD', '.......DGGMD', '........DDDD']],
+  whip: [
+    ['............', '............', 'HHH.........', 'HGH.........', 'HHH.........', '..DM........', '...MM.......', '....M..MM...', '.....MM..M..', '.........M..', '........M...', '............'],
+    ['HHH.........', 'HGH.........', 'HHH.........', '..DM........', '...MM.......', '....M...MM..', '....M..M..M.', '.....MM...M.', '..........M.', '.........M..', '.......MM...', '......M.....'],
+    ['HHH.........', 'HGH.........', 'HHH.........', '..DM........', '...MD.......', '....M..MDM..', '....D.M...D.', '.....MD...M.', '..........D.', '.....DM..M..', '....M..DM...', '...DM.......']]
 };
-export function weaponSVG(kind, grade, size = 36) {
-  const m = ICON[kind] || ICON.sword, col = { M: GRADE_COLOR[grade], H: grade ? '#7a4a26' : '#c9ccd1', D: grade ? '#1b1b25' : '#c9ccd1', G: grade >= 4 ? '#e23b3b' : grade ? '#f6d23c' : '#c9ccd1' }, out = [];
+/** a weapon as a picture: the kind, its form (1–3; 0 = not won, drawn grey as the first form) and material (1–4) */
+export function weaponSVG(kind, form, mat, size = 36) {
+  const on = form > 0 && mat > 0, m = (ICON[kind] || ICON.sword)[Math.max(1, Math.min(W_FORMS, form || 1)) - 1], out = [];
+  const col = { M: MAT_COLOR[on ? mat : 0], H: on ? '#7a4a26' : '#c9ccd1', D: on ? '#1b1b25' : '#c9ccd1', G: on ? (mat >= 4 ? '#e23b3b' : '#f6d23c') : '#c9ccd1' };
   m.forEach((row, y) => [...row].forEach((ch, x) => { if (col[ch]) out.push(`<rect x="${x}" y="${y}" width="1" height="1" fill="${col[ch]}"/>`); }));
-  return `<svg class="wp g${grade}" viewBox="0 0 12 12" width="${size}" height="${size}" style="width:${size}px;height:${size}px" shape-rendering="crispEdges" aria-hidden="true">${out.join('')}</svg>`;
+  return `<svg class="wp f${on ? form : 0} m${on ? mat : 0}" viewBox="0 0 12 12" width="${size}" height="${size}" style="width:${size}px;height:${size}px" shape-rendering="crispEdges" aria-hidden="true">${out.join('')}</svg>`;
 }
 
 /* ---------- quests (HackerRank, paiza) ---------- */
@@ -247,68 +290,90 @@ export function quests(progress) {
 }
 
 /* ---------- the whole hero, worked out from the progress ---------- */
+export const LV_TOP = RK_CHAPTERS.length * W_FORMS;   // 24: every form of every subject
+/** the battles taken part in (progress.qbAch, from the class log): how many, won (1st), MVP */
+export const battlesOf = progress => { const a = progress.qbAch || {}, n = k => (Array.isArray(a[k]) ? a[k].length : 0); return { joined: n('joined'), top: n('top'), mvp: n('mvp') }; };
 export function heroOf(progress) {
-  const w = weapons(progress.rank), lv = (progress.level && Number.isInteger(progress.level.lv)) ? progress.level.lv : 0, q = quests(progress);
-  return { lv, w, q };
+  const w = weapons(progress.rank), q = quests(progress), bt = battlesOf(progress);
+  return { lv: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0) };
 }
-const gs = h => Object.values(h.w);
-/** trophies: [id, tier (1 bronze, 2 silver, 3 gold), earned?] */
+const ws = h => Object.values(h.w);
+/** trophies: [id, tier (1 bronze, 2 silver, 3 gold), group, earned?] — the groups: grow (Lv), weapon, quest, battle */
+export const TROPHY_GROUPS = ['grow', 'weapon', 'quest', 'battle'];
 export const TROPHIES = [
-  ['firstQuest', 1, h => h.q.hrN + h.q.pzN > 0],
-  ['hr_sel', 2, h => h.q.areas.sel.n >= h.q.areas.sel.m],
-  ['hr_rel', 2, h => h.q.areas.rel.n >= h.q.areas.rel.m],
-  ['hr_agg', 2, h => h.q.areas.agg.n >= h.q.areas.agg.m],
-  ['boss', 2, h => h.q.mockBest !== null && h.q.mockBest >= 2],
-  ['bossPerfect', 3, h => h.q.mockBest === 4],
-  ...PZ_LEVELS.map(lv => [`pz${lv}`, lv <= 2 ? 1 : lv <= 4 ? 2 : 3, h => h.q.pzCleared.includes(lv)]),
-  ['firstWeapon', 1, h => gs(h).some(g => g >= 1)],
-  ['allWeapons', 2, h => gs(h).every(g => g >= 1)],
-  ['firstLegend', 3, h => gs(h).some(g => g >= 4)],
-  ['allLegend', 3, h => gs(h).every(g => g >= 4)],
-  ['lv3', 1, h => h.lv >= 3],
-  ['lvMax', 3, h => h.lv >= 6]
+  ['lv8', 1, 'grow', h => h.lv >= 8],
+  ['lv16', 2, 'grow', h => h.lv >= 16],
+  ['lvMax', 3, 'grow', h => h.lv >= LV_TOP],
+  ['firstWeapon', 1, 'weapon', h => ws(h).some(w => w.form >= 1)],
+  ['firstMid', 1, 'weapon', h => ws(h).some(w => w.form >= 2)],
+  ['allWeapons', 2, 'weapon', h => ws(h).every(w => w.form >= 1)],
+  ['firstGreat', 2, 'weapon', h => ws(h).some(w => w.form >= 3)],
+  ['firstMythril', 2, 'weapon', h => ws(h).some(w => w.mats.some(m => m >= 3))],
+  ['allMid', 2, 'weapon', h => ws(h).every(w => w.form >= 2)],
+  ['allGreat', 3, 'weapon', h => ws(h).every(w => w.form >= 3)],
+  ['firstLegend', 3, 'weapon', h => ws(h).some(w => w.mats.some(m => m >= 4))],
+  ['allLegend', 3, 'weapon', h => ws(h).every(w => w.mats[2] >= 4)],
+  ['firstQuest', 1, 'quest', h => h.q.hrN + h.q.pzN > 0],
+  ['hr_sel', 2, 'quest', h => h.q.areas.sel.n >= h.q.areas.sel.m],
+  ['hr_rel', 2, 'quest', h => h.q.areas.rel.n >= h.q.areas.rel.m],
+  ['hr_agg', 2, 'quest', h => h.q.areas.agg.n >= h.q.areas.agg.m],
+  ['boss', 2, 'quest', h => h.q.mockBest !== null && h.q.mockBest >= 2],
+  ['bossPerfect', 3, 'quest', h => h.q.mockBest === 4],
+  ...PZ_LEVELS.map(lv => [`pz${lv}`, lv <= 2 ? 1 : lv <= 4 ? 2 : 3, 'quest', h => h.q.pzCleared.includes(lv)]),
+  ['qbJoin', 1, 'battle', h => h.bt.joined >= 1],
+  ['qbVeteran', 2, 'battle', h => h.bt.joined >= 5],
+  ['qbTop', 2, 'battle', h => h.bt.top >= 1],
+  ['qbMvp', 2, 'battle', h => h.bt.mvp >= 1]
 ];
-export const trophiesOf = h => TROPHIES.filter(([, , ok]) => ok(h)).map(([id]) => id);
+export const trophiesOf = h => TROPHIES.filter(([, , , ok]) => ok(h)).map(([id]) => id);
 /** titles the student can choose: { id, key, vars } — 'novice' always */
 export function titlesOf(h) {
   const out = [{ id: 'novice', key: 'hero.t.novice' }];
-  if (h.lv >= 3) out.push({ id: 'lv3', key: 'hero.t.lv3' });
-  if (h.lv >= 6) out.push({ id: 'lv6', key: 'hero.t.lv6' });
-  RK_CHAPTERS.forEach(ch => { const g = h.w[ch];
-    if (g >= 3) out.push({ id: 'use_' + ch, key: 'hero.t.user', vars: { x: SYNTAX_OF[ch] } });
-    if (g >= 4) out.push({ id: 'mas_' + ch, key: 'hero.t.master', vars: { x: SYNTAX_OF[ch] } }); });
-  if (gs(h).every(g => g >= 1)) out.push({ id: 'collector', key: 'hero.t.collector' });
-  if (gs(h).every(g => g >= 4)) out.push({ id: 'sage', key: 'hero.t.sage' });
+  if (h.lv >= 8) out.push({ id: 'lv3', key: 'hero.t.lv3' });
+  if (h.lv >= LV_TOP) out.push({ id: 'lv6', key: 'hero.t.lv6' });
+  RK_CHAPTERS.forEach(ch => { const w = h.w[ch];
+    if (w.form >= 3) out.push({ id: 'use_' + ch, key: 'hero.t.user', vars: { x: SYNTAX_OF[ch] } });
+    if (w.mats[2] >= 3) out.push({ id: 'mas_' + ch, key: 'hero.t.master', vars: { x: SYNTAX_OF[ch] } }); });
+  if (ws(h).every(w => w.form >= 1)) out.push({ id: 'collector', key: 'hero.t.collector' });
+  if (ws(h).every(w => w.mats[2] >= 3)) out.push({ id: 'sage', key: 'hero.t.sage' });
   if (h.q.hrN >= h.q.hrM) out.push({ id: 'hrHunter', key: 'hero.t.hrHunter' });
   if (h.q.mockBest === 4) out.push({ id: 'bossSlayer', key: 'hero.t.bossSlayer' });
   if (h.q.pzLv >= 5) out.push({ id: 'pzKing', key: 'hero.t.pzKing' });
+  if (h.bt.top >= 1) out.push({ id: 'champ', key: 'hero.t.champ' });
+  if (h.bt.mvp >= 1) out.push({ id: 'mvp', key: 'hero.t.mvp' });
   return out;
 }
+const TITLE_IDS = ['novice', 'lv3', 'lv6', 'collector', 'sage', 'hrHunter', 'bossSlayer', 'pzKing', 'champ', 'mvp'];
 /** a title id → { key, vars } (for showing someone else's title) */
 export function titleKey(id) {
   const m = /^(use|mas)_([a-z]+)$/.exec(id || '');
   if (m && SYNTAX_OF[m[2]]) return { key: m[1] === 'use' ? 'hero.t.user' : 'hero.t.master', vars: { x: SYNTAX_OF[m[2]] } };
-  return { key: 'hero.t.' + (['novice', 'lv3', 'lv6', 'collector', 'sage', 'hrHunter', 'bossSlayer', 'pzKing'].includes(id) ? id : 'novice') };
+  return { key: 'hero.t.' + (TITLE_IDS.includes(id) ? id : 'novice') };
 }
-/** what the student has earned, as ids: for the "you got …!" messages */
+/** what the student has earned, as ids: for the "you got …!" messages (a weapon: w:subject:form:material) */
 export function earnedIds(h) {
-  const tr = trophiesOf(h).length;
-  return [...COLOR_NEED.map((n, i) => (n && tr >= n ? `c:${i}` : null)).filter(Boolean), ...RK_CHAPTERS.flatMap(ch => Array.from({ length: h.w[ch] }, (_, i) => `w:${ch}:${i + 1}`)), ...Array.from({ length: h.lv }, (_, i) => `lv:${i + 1}`), ...trophiesOf(h).map(id => 't:' + id)];
+  const tr = trophiesOf(h);
+  return [...COLOR_NEED.map((n, i) => (n && tr.length >= n ? `c:${i}` : null)).filter(Boolean),
+    ...RK_CHAPTERS.flatMap(ch => h.w[ch].mats.flatMap((m, f) => Array.from({ length: m }, (_, j) => `w:${ch}:${f + 1}:${j + 1}`))),
+    ...Array.from({ length: h.lv }, (_, i) => `lv:${i + 1}`), ...tr.map(id => 't:' + id)];
 }
-/** the part the class sees (members.hero): avatar, title, level, weapon grades (8 digits), trophies, the weapon in hand,
- *  and at = when the student last changed the look (avatar, title, weapon in hand): the newer look wins between devices */
+/** the part the class sees (members.hero): avatar, title, level, weapons (w3: 24 digits; w: the old 8 digits for older apps),
+ *  trophies, the weapon in hand, and at = when the student last changed the look: the newer look wins between devices */
 export function heroPublic(progress) {
   const me = progress.hero || {}, h = heroOf(progress), titles = titlesOf(h).map(x => x.id);
-  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, w: RK_CHAPTERS.map(ch => h.w[ch]).join(''), tr: trophiesOf(h).length, h: heldOf(h.w, me.h), at: num(me.at, 0, 9e15) };
+  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, w: RK_CHAPTERS.map(ch => legacyGrade(h.w[ch])).join(''), w3: weaponsCode(h.w),
+    tr: trophiesOf(h).length, h: heldOf(h.w, me.h), at: num(me.at, 0, 9e15) };
 }
 const num = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
 /** someone's members.hero, made safe to show: every field checked and turned into what it should be (numbers are numbers,
- *  the title a short id, the weapon in hand one of the 8 subjects); an avatar that is not one (e.g. reset by the teacher) is the knight.
+ *  the title a short id, the weapons 24 digits, the weapon in hand one of the 8 subjects); an avatar that is not one (e.g. reset by the teacher) is the knight.
+ *  From an app before the two ways (only w, 8 digits): the weapons as near as they can be told.
  *  null if it is not a hero at all. The class's data is written by the students themselves, so nothing is shown as it came. */
 export function heroClean(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
-  const w = typeof x.w === 'string' && /^[0-4]{1,8}$/.test(x.w) ? x.w.padEnd(8, '0') : '00000000';
-  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, 6), w, tr: num(x.tr, 0, 999),
+  const old = typeof x.w === 'string' && /^[0-4]{1,8}$/.test(x.w) ? x.w.padEnd(8, '0') : '00000000';
+  const w3 = typeof x.w3 === 'string' && /^[0-4]{24}$/.test(x.w3) ? x.w3 : [...old].map(g => LEGACY_MATS[+g]).join('');
+  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, LV_TOP), w3, tr: num(x.tr, 0, 999),
     h: RK_CHAPTERS.includes(x.h) ? x.h : null, at: num(x.at, 0, 9e15) };
 }
 export const heroPublicOk = x => !!heroClean(x);
@@ -330,11 +395,12 @@ export function heroAdopt(progress, srv) {
  *   sparkles for legendary weapons, something on the head for some titles ---------- */
 /** the chapter whose weapon is held: the chosen one if earned, else the strongest (the first of the best) */
 export function heldOf(w, want) {
-  if (want && w[want] > 0) return want;
-  let best = null; RK_CHAPTERS.forEach(ch => { if (w[ch] > 0 && (!best || w[ch] > w[best])) best = ch; });
+  if (want && w[want] && w[want].form > 0) return want;
+  let best = null; RK_CHAPTERS.forEach(ch => { if (w[ch].form > 0 && (!best || atkOf(w[ch]) > atkOf(w[best]))) best = ch; });
   return best;
 }
-const LV_FRAME = [null, null, null, '#c07a3e', '#c07a3e', '#c9d1dc', '#ffc61a'];   // bronze from Lv3, silver Lv5, gold Lv6
+/** the frame by Lv: bronze from Lv 8, silver from 16, gold at the top (24) */
+const lvFrame = lv => (lv >= LV_TOP ? '#ffc61a' : lv >= 16 ? '#c9d1dc' : lv >= 8 ? '#c07a3e' : null);
 const HEAD = {   // 8 × 4, drawn above the drawing
   crown: ['.y.y.y.y', '.yyyyyy.', '.yryyry.', '.yyyyyy.'],
   sagecrown: ['...p....', '.y.p.y..', '.yyyyy..', '.ypyyp..'],
@@ -342,25 +408,27 @@ const HEAD = {   // 8 × 4, drawn above the drawing
   band: ['........', '........', 'rrrrrrrr', '.......r']
 };
 const HEAD_COL = { y: '#ffc61a', r: '#e23b3b', p: '#8a4fd1', a: '#9aa0a8', w: '#ffffff' };
-const headOf = t => (t === 'lv6' || t === 'pzKing') ? 'crown' : t === 'sage' ? 'sagecrown' : t === 'bossSlayer' ? 'helm' : (/^(use|mas)_/.test(t || '') || t === 'hrHunter') ? 'band' : null;
+const headOf = t => (t === 'lv6' || t === 'pzKing' || t === 'champ') ? 'crown' : t === 'sage' ? 'sagecrown' : t === 'bossSlayer' ? 'helm' : (/^(use|mas)_/.test(t || '') || t === 'hrHunter' || t === 'mvp') ? 'band' : null;
 /** the whole hero as an SVG: pub = heroPublic(…) or a classmate's members.hero */
 export function heroSVG(pub, size = 96, label = '', still = false) {
-  const x = pub || {}, lv = +x.lv || 0, grades = String(x.w || '').split('').map(Number), legend = grades.filter(g => g >= 4).length, out = [];
+  const x = pub || {}, lv = +x.lv || 0, out = [];
+  const w = weaponsFromCode(typeof x.w3 === 'string' ? x.w3 : [...String(x.w || '').padEnd(8, '0').slice(0, 8)].map(g => LEGACY_MATS[+g] || '000').join(''));
+  const legend = RK_CHAPTERS.filter(ch => w[ch].mats.some(m => m >= 4)).length;
   // sparkles (legendary weapons): more weapons, more sparkles
   if (legend) {
     const spots = [[1, 3], [21, 2], [2, 13], [22, 11], [5, 1], [19, 19], [1, 20], [12, 0], [22, 17], [3, 8], [20, 6], [8, 22], [16, 22], [0, 16], [23, 5], [10, 1]];
     spots.slice(0, Math.min(spots.length, legend * 2)).forEach(([sx, sy], i) => out.push(`<rect class="${still ? '' : 'av-sp'}" style="animation-delay:${(i * 0.37) % 2}s" x="${sx}" y="${sy}" width="1" height="1" fill="${i % 3 ? '#ffe680' : '#ffffff'}"/>`));
   }
   // the stand (Lv), under the feet
-  if (lv >= 1) out.push(`<rect x="6" y="20" width="12" height="1" fill="${lv >= 6 ? '#ffc61a' : 'rgba(0,0,0,.28)'}"/>`, lv >= 6 ? '<rect x="7" y="21" width="10" height="1" fill="#c48a00"/>' : '');
+  if (lv >= 1) out.push(`<rect x="6" y="20" width="12" height="1" fill="${lv >= LV_TOP ? '#ffc61a' : 'rgba(0,0,0,.28)'}"/>`, lv >= LV_TOP ? '<rect x="7" y="21" width="10" height="1" fill="#c48a00"/>' : '');
   // the frame (Lv)
-  const fc = LV_FRAME[Math.min(lv, 6)];
-  if (fc) { out.push(`<rect x=".5" y=".5" width="23" height="23" fill="none" stroke="${fc}" stroke-width="1"/>`); if (lv >= 6) [[0, 0], [23, 0], [0, 23], [23, 23]].forEach(([cx, cy]) => out.push(`<rect x="${cx}" y="${cy}" width="1" height="1" fill="#e23b3b"/>`)); }
+  const fc = lvFrame(lv);
+  if (fc) { out.push(`<rect x=".5" y=".5" width="23" height="23" fill="none" stroke="${fc}" stroke-width="1"/>`); if (lv >= LV_TOP) [[0, 0], [23, 0], [0, 23], [23, 23]].forEach(([cx, cy]) => out.push(`<rect x="${cx}" y="${cy}" width="1" height="1" fill="#e23b3b"/>`)); }
   // the drawing
   out.push(`<svg x="4" y="4" width="16" height="16" viewBox="0 0 16 16">${avatarSVG(x.a, 16).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`);
   // the weapon in hand
-  const held = x.h && WEAPON_OF[x.h] ? x.h : null, gi = held ? RK_CHAPTERS.indexOf(held) : -1;
-  if (held && grades[gi] > 0) out.push(`<svg x="15" y="9" width="9" height="9" viewBox="0 0 12 12">${weaponSVG(WEAPON_OF[held], grades[gi], 9).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`);
+  const held = x.h && WEAPON_OF[x.h] ? x.h : null;
+  if (held && w[held].form > 0) out.push(`<svg x="15" y="9" width="9" height="9" viewBox="0 0 12 12">${weaponSVG(WEAPON_OF[held], w[held].form, w[held].mat, 9).replace(/^<svg[^>]*>|<\/svg>$/g, '')}</svg>`);
   // on the head (title)
   const hd = HEAD[headOf(x.t)];
   if (hd) hd.forEach((row, y) => [...row].forEach((ch, xx) => { if (HEAD_COL[ch]) out.push(`<rect x="${8 + xx}" y="${y + 1}" width="1" height="1" fill="${HEAD_COL[ch]}"/>`); }));

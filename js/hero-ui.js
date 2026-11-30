@@ -4,8 +4,7 @@ import { t, th, esc } from './i18n.js';
 import { getMode, modeBtnHTML, copyText, I } from './ui.js';
 import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
-import { LV_CHAPTERS } from './level.js';
-import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, heroOf, TROPHIES, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt } from './hero.js';
+import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt } from './hero.js';
 
 let C = null;   // { S, render, save, backend, toast }
 export function installHero(ctx) { C = ctx; }
@@ -21,27 +20,31 @@ const ic = k => `<span class="ic" aria-hidden="true">${I[k]}</span>`;
 const cupHTML = tier => `<span class="cup t${tier}" aria-hidden="true">${I.trophy}</span>`;
 
 /* ---------- names ---------- */
-export const weaponName = (ch, g) => g ? T('hero.wname', { g: T(`hero.g${g}`), w: T(`hero.w.${WEAPON_OF[ch]}`) }) : T(`hero.w.${WEAPON_OF[ch]}`);
+/** a weapon's name: 「はがねの剣」 (the material, then the form of the subject's kind); the kind alone when not won yet */
+export const weaponName = (ch, form, mat) => (form && mat ? T('hero.wname', { g: T(`hero.g${mat}`), w: T(`hero.f.${WEAPON_OF[ch]}.${form}`) }) : T(`hero.w.${WEAPON_OF[ch]}`));
+const tierName = tier => T('rk.tier.' + tier).replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
+/** the collection of one subject: 3 forms (rows) × 4 materials; a cell is lit when won */
+const gridHTML = (ch, w) => `<span class="wp-grid" role="img" aria-label="${esc(w.mats.map((m, f) => `${T(`hero.f.${WEAPON_OF[ch]}.${f + 1}`)} ${m ? MAT_RANKS[m - 1] : '—'}`).join(' / '))}">${[1, 2, 3].map(f => `<span>${[1, 2, 3, 4].map(m => `<i class="${w.mats[f - 1] >= m ? 'm' + m : ''}${w.form === f && w.mat === m ? ' cur' : ''}"></i>`).join('')}</span>`).join('')}</span>`;
 export const titleName = id => { const k = titleKey(id); return T(k.key, k.vars); };
 
 /* ---------- the status page ---------- */
 function win(title, body, cls = '') { return `<section class="rpg-win ${cls}"><h2 class="rpg-h">${title}</h2>${body}</section>`; }
 export function heroHTML() {
   const h = heroOf(C.S.progress), me = rec(), titles = titlesOf(h), tr = trophiesOf(h), cur = titles.some(x => x.id === me.t) ? me.t : 'novice';
-  const nextCh = h.lv < LV_CHAPTERS.length ? LV_CHAPTERS[h.lv] : null;
   const status = win(H('hero.status'), `<div class="hero-top">
       <div class="hero-av">${heroSVG(heroPublic(C.S.progress), 168, esc(myName()))}<a class="btn btn-ghost btn-sm" href="#/hero/edit">${I.palette}${H('hero.draw')}</a></div>
       <div class="hero-st"><p class="hero-name">${esc(myName())}</p>
         <p class="hero-title">〈${esc(titleName(cur))}〉</p>
-        <p class="hero-lv">Lv <b>${h.lv}</b></p>
-        <p class="small">${nextCh ? H('hero.lvNext', { ch: T('ch.' + nextCh) }) : H('hero.lvTop')} <a href="#/level">${H('hero.toLevel')} →</a></p>
+        <p class="hero-lv">Lv <b>${h.lv}</b> <small>/ ${LV_TOP}</small><span class="hero-atk">${ic('sword')} ${H('hero.atk')} <b>${h.atk}</b></span></p>
+        <p class="small">${h.lv < LV_TOP ? H('hero.lvNext') : H('hero.lvTop')} <a href="#/rank">${H('hero.toRank')} →</a></p>
         <label class="fld hero-tsel"><span>${H('hero.titleSel')}</span><select data-hero-title>${titles.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(T(x.key, x.vars))}</option>`).join('')}</select></label>
         <p class="muted small">${H('hero.titleTip', { n: titles.length })}</p></div></div>
       <p class="muted small hero-look">${ic('sparkle')} ${H('hero.lookTip')}</p>`);
   const held = heroPublic(C.S.progress).h;
-  const equip = win(H('hero.equip'), `<p class="muted small">${H('hero.equipTip')}</p><ul class="hero-weapons">${RK_CHAPTERS.map(ch => { const g = h.w[ch], nx = weaponNext(g);
-      return `<li class="g${g}">${weaponSVG(WEAPON_OF[ch], g, 40)}<div><b>${g ? esc(weaponName(ch, g)) : `<span class="muted">${H('hero.noWeapon', { w: T(`hero.w.${WEAPON_OF[ch]}`) })}</span>`}</b>
-        <small class="mono">${esc(SYNTAX_OF[ch])}</small><small class="muted">${nx ? H('hero.next', { tier: T('rk.tier.' + nx.tier).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'), rank: nx.rank, w: weaponName(ch, g + 1) }) : H('hero.max')}</small></div>${g ? (held === ch ? `<span class="hero-held">${ic('hand')} ${H('hero.holding')}</span>` : `<button type="button" class="btn btn-ghost btn-xs hero-hold" data-hero-hold="${ch}">${I.hand}${H('hero.hold')}</button>`) : ''}</li>`; }).join('')}</ul>
+  const equip = win(H('hero.equip'), `<p class="muted small">${H('hero.equipTip')}</p><ul class="hero-weapons">${RK_CHAPTERS.map(ch => { const w = h.w[ch], nx = weaponNext(w), on = w.form > 0;
+      const up = (k, x) => x ? `<small class="hero-up ${k}">${ic(k === 'mat' ? 'sparkle' : 'up')} ${H(k === 'mat' ? 'hero.nextMat' : 'hero.nextForm', { tier: tierName(x.tier), rank: x.rank, w: weaponName(ch, x.form, x.m) })}</small>` : '';
+      return `<li class="${on ? 'f' + w.form + ' m' + w.mat : 'none'}">${weaponSVG(WEAPON_OF[ch], w.form, w.mat, 40)}<div><b>${on ? esc(weaponName(ch, w.form, w.mat)) : `<span class="muted">${H('hero.noWeapon', { w: T(`hero.w.${WEAPON_OF[ch]}`) })}</span>`}</b>
+        <small class="mono">${esc(SYNTAX_OF[ch])}${on ? ` · ${esc(T('hero.atk'))} ${atkOf(w)}` : ''}</small>${nx.mat || nx.form ? up('mat', nx.mat) + up('form', nx.form) : `<small class="muted">${H('hero.max')}</small>`}${gridHTML(ch, w)}</div>${on ? (held === ch ? `<span class="hero-held">${ic('hand')} ${H('hero.holding')}</span>` : `<button type="button" class="btn btn-ghost btn-xs hero-hold" data-hero-hold="${ch}">${I.hand}${H('hero.hold')}</button>`) : ''}</li>`; }).join('')}</ul>
     <p class="small"><a href="#/rank">${H('hero.toRank')} →</a></p>`);
   const q = h.q, bar = (n, m) => `<span class="hero-bar"><i style="width:${m ? Math.round(n / m * 100) : 0}%"></i></span><b>${n} / ${m}</b>`;
   const quest = win(H('hero.quest'), `<div class="hero-q">
@@ -49,11 +52,12 @@ export function heroHTML() {
         <p class="hero-qrow boss"><span>${ic('skull')} ${H('hero.boss')}</span><b>${q.mockBest === null ? H('hero.notYet') : H('hero.bossBest', { n: q.mockBest })}</b></p><a class="btn btn-ghost btn-sm" href="#/hr">${H('hero.go')}</a></div>
       <div><h3>paiza</h3><p class="hero-pz">${[1, 2, 3, 4, 5].map(lv => `<span class="${q.pzCleared.includes(lv) ? 'on' : ''}">Lv${lv}</span>`).join('')}</p>
         <p class="small">${q.pzLv ? H('hero.pzLv', { n: q.pzLv }) : H('hero.notYet')}</p><a class="btn btn-ghost btn-sm" href="#/pz">${H('hero.go')}</a></div></div>`);
-  const shelf = win(`${H('hero.trophies')} <small>${tr.length} / ${TROPHIES.length}</small>`, `<ul class="hero-tr">${TROPHIES.map(([id, tier]) => { const ok = tr.includes(id);
-      return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`);
+  const shelf = win(`${H('hero.trophies')} <small>${tr.length} / ${TROPHIES.length}</small>`, TROPHY_GROUPS.map(g => { const list = TROPHIES.filter(x => x[2] === g);
+      return `<h3 class="hero-trg">${H('hero.grp.' + g)} <small>${list.filter(([id]) => tr.includes(id)).length} / ${list.length}</small></h3><ul class="hero-tr">${list.map(([id, tier]) => { const ok = tr.includes(id);
+      return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
   return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
       <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p></header>
-    <div class="hero-grid">${status}${equip}</div>${quest}${shelf}${partyHTML()}</div>`;
+    <div class="hero-grid">${status}${quest}</div>${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
 }
 
 /* ---------- the party: the class's avatars (Supabase class_heroes) ---------- */
@@ -85,7 +89,7 @@ function partyHTML() {
   const body = party.rows === 'loading' || party.rows === undefined ? `<p class="muted small">${H('rk.loading')}</p>`
     : party.rows === null ? `<p class="muted small">${H('hero.partyDb')}</p>`
       : `<ul class="hero-party">${rows.map(([n, x]) => `<li class="${n === C.S.klass.nickname ? 'me' : ''}">${heroSVG(x, 84, esc(n))}<b>${esc(n)}</b><small>〈${esc(titleName(x.t))}〉</small><small>Lv ${+x.lv || 0} · ${ic('trophy')} ${+x.tr || 0}</small>
-          <span class="hero-mini">${RK_CHAPTERS.map((ch, i) => weaponSVG(WEAPON_OF[ch], +String(x.w || '')[i] || 0, 16)).join('')}</span></li>`).join('')}</ul>`;
+          <span class="hero-mini">${(w => RK_CHAPTERS.map(ch => weaponSVG(WEAPON_OF[ch], w[ch].form, w[ch].mat, 16)).join(''))(weaponsFromCode(x.w3))}</span></li>`).join('')}</ul>`;
   return win(`${H('hero.party')} <small>${C.S.klass ? esc(C.S.klass.name) : ''}</small>`, `<p class="muted small">${H('hero.partyLead')}</p>${body}`);
 }
 
@@ -204,19 +208,20 @@ function download(name, text) {
 export function heroNews() {
   if (!heroOn()) return '';
   const me = rec(), ids = earnedIds(heroOf(C.S.progress));
-  if (!Array.isArray(me.seen)) { me.seen = ids; C.save(); return ''; }   // the first time: what was there already is not news
+  if (!Array.isArray(me.seen) || me.seenV !== 2) { me.seen = ids; me.seenV = 2; C.save(); return ''; }   // the first time (or the first time with the two-way weapons): what was there already is not news
   const fresh = ids.filter(id => !me.seen.includes(id));
   if (!fresh.length) return '';
   const line = id => {
     const [k, a, b] = id.split(':');
-    if (k === 'w') return `${weaponSVG(WEAPON_OF[a], +b, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b) })}`;
+    if (k === 'w') { const m = +id.split(':')[3]; return `${weaponSVG(WEAPON_OF[a], +b, m, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b, m) })}`; }
     if (k === 'lv') return `${ic('up')} ${H('hero.gotLv', { who: myName(), n: a })}`;
     if (k === 'c') return `<span class="hero-sw" style="background:${avCss((+a).toString(36))}"></span> ${H('hero.gotColor')}`;
     return `${cupHTML((TROPHIES.find(x => x[0] === a) || [])[1] || 1)} ${H('hero.gotTrophy', { what: T(`hero.tr.${a}.n`) })}`;
   };
-  // the best of each weapon only (getting 鉄 also passes 木)
-  const lastC = fresh.filter(id => id.startsWith('c:')).pop();
-  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d)$/.exec(id), l = /^lv:(\d)$/.exec(id); return m ? !fresh.includes(`w:${m[1]}:${+m[2] + 1}`) : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : true; });
+  // the best of each weapon only (an S also gives B and A), the last level and the last colour
+  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), best = {};
+  fresh.forEach(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id); if (m) { const v = +m[2] * 10 + +m[3]; if (!best[m[1]] || v > best[m[1]]) best[m[1]] = v; } });
+  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : true; });
   const adv = getMode() === 'adv', here = C.S.route.view === 'hero' && !C.S.route.sub;
   return `<div class="rpg-msg ${adv ? '' : 'soft'}" ${adv ? 'role="dialog" aria-modal="true"' : 'role="status"'} aria-label="${esc(T('nav.hero'))}" data-hero-news><div class="rpg-win">${heroSVG(heroPublic(C.S.progress), adv ? 84 : 56)}<div>${shown.map(id => `<p>${line(id)}</p>`).join('')}</div>
     <div class="row-btns">${here ? '' : `<a class="btn btn-ghost btn-sm" href="#/hero" data-hero-do="newsOk">${H('hero.see')}</a>`}<button type="button" class="btn btn-primary btn-sm" data-hero-do="newsOk" autofocus>${adv ? '▼ ' : ''}${H('hero.ok')}</button></div></div></div>`;

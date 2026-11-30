@@ -28,6 +28,7 @@ import { installHero, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, he
 import { heroSVG, heroPublic, heroOf } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
 import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive } from './battle-ui.js';
+import { qbAchFromRows } from './battle.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
 import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js';
 /* the code editor (CodeMirror, ~420 KB) is loaded when a page needs it, not on the home page */
@@ -2819,6 +2820,12 @@ async function questSync() {
   questRowsMissing(S.progress, rows).forEach(row => backend.logAttempt(Object.assign({ class_id: S.klass.id }, row)));   // solved before this was sent (once), or offline
   return changed;
 }
+/** the quiz battles from the class log (taken part in on any device, and the outcomes seen there) */
+async function battleSync() {
+  let rows;
+  try { rows = await backend.myBattleRows(S.klass.id); } catch (e) { return false; }
+  return qbAchFromRows(S.progress.qbAch = S.progress.qbAch || {}, rows);
+}
 const logQuest = row => { if (S.klass && backend.enabled) backend.logAttempt(Object.assign({ class_id: S.klass.id }, row)); };
 let rankRestored = false;
 /** once the log is read: the class's copy of the adventure look (another device, or reset by the teacher), then saving starts */
@@ -2845,6 +2852,7 @@ async function restoreFromServer() {
   rows.filter(a => a.ok && tpre && a.problem_id.startsWith(tpre)).forEach(a => { const n = +a.problem_id.slice(tpre.length), had = taskSolved(tk); taskMark(tk.id, n); if (taskSolved(tk) !== had) changed = true; });
   if (mergeRankRows(S.progress.rank = S.progress.rank || {}, rows)) { changed = true; rankRestored = true; }   // rank tests taken on another device
   if (await questSync()) { changed = true; rankRestored = true; }   // HackerRank / paiza on another device (the adventure's quests and trophies)
+  if (await battleSync()) { changed = true; rankRestored = true; }   // the quiz battles taken part in, won, MVP (the adventure's trophies and titles)
   const mine = new Set(assignedSeq().map(p => p.id));   // this class's problems now: solved in this class counts for the assignment
   if (!lvState()) {   // the level from another device (the latest row the student's pages wrote)
     const x = [...levelsFromLog(rows).values()][0];
