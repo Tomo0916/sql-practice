@@ -813,6 +813,37 @@ console.log('15c. Shorter joins');
   console.log(`   rank tests: ${RK.RK_CHAPTERS.length} subjects × ${RK.RK_TIERS.length} tiers, problems until the time is up; most pieces ${JSON.stringify(Object.fromEntries(Object.entries(maxPieces).map(([k, v]) => [k, `${v.beginner}/${v.intermediate}`])))}`);
 }
 
+/* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
+{
+  const MP = await import('../js/map.js'), LS = await import('../js/lessons.js'), HE = await import('../js/hero.js');
+  const keys = ch => LS.LESSONS.filter(l => l.ch === ch).map(l => l.key);
+  const done = new Set([...keys('basics'), ...keys('analysis'), keys('filter')[0]]);
+  const info = k => ({ done: done.has(k), started: k === keys('filter')[1], due: k === keys('basics')[1] });
+  const beat = { 'basics-beginner': { best: 70, hist: [{ s: 70, r: 'B', pass: 0 }] } };
+  const m = MP.mapModel(LS.LESSONS, info, new Set([keys('filter')[2], keys('basics')[0]]), beat, null);
+  if (m.regions.length !== 9 || m.regions.map(g => g.ch).join() !== MP.MAP_CHAPTERS.join()) err('map: the regions are wrong');
+  if (m.regions.some(g => g.total !== keys(g.ch).length || g.spots.length !== g.total + (g.ch === 'analysis' ? 0 : 1))) err('map: a region has the wrong spots (a boss for each SQL region, none for analysis)');
+  if (!m.regions[0].conquered || !m.regions[8].conquered || m.regions[1].conquered) err('map: conquering is wrong');
+  if (MP.mapModel(LS.LESSONS, info, new Set(), {}, null).regions[0].conquered) err('map: a region is conquered with its boss not beaten');
+  const f = m.regions[1].spots;
+  if (m.cur.join() !== '1,1' || !f[1].started || f[2].assigned !== true || m.regions[0].spots[0].assigned || !m.regions[0].spots[1].due) err('map: the states or where the hero stands are wrong (' + m.cur + ')');
+  if (MP.mapModel(LS.LESSONS, info, new Set(), {}, keys('sort')[2]).cur.join() !== '2,2') err('map: the hero is not at the lesson last opened');
+  for (const dir of ['h', 'v']) {
+    const L = MP.mapLayout(m, dir), all = L.pos.flat();
+    if ((dir === 'h' ? L.H !== MP.MAP_H : L.W !== MP.MAP_W) || all.length !== m.regions.reduce((n, g) => n + g.spots.length, 0)) err('map: the ' + dir + ' layout is the wrong size');
+    if (all.some(([x, y]) => x < 30 || y < 100 || x > L.W - 30 || y > L.H - 40)) err('map: a spot is off the ' + dir + ' map');
+    if (all.some((p, i) => all.some((q, j) => j > i && Math.hypot(p[0] - q[0], p[1] - q[1]) < 60))) err('map: two spots are on top of each other (' + dir + ')');
+    if (all.some((p, i) => i && Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) > 240)) err('map: the road jumps (' + dir + ')');
+    if (L.pos.some((ps, r) => ps.some(([x, y]) => { const b = L.boxes[r]; return x < b.x || x > b.x + b.w || y < b.y || y > b.y + b.h; }))) err('map: a spot is outside its region (' + dir + ')');
+    const svg = MP.mapSVG(m, dir, { region: () => '<b>x</b>', status: () => '1 / 2', spot: () => 'a"b' }, '<rect/>');
+    if ((svg.match(/class="mp-me"/g) || []).length !== 1 || (svg.match(/data-spot=/g) || []).length !== all.length || /<b>x/.test(svg) || /a"b/.test(svg)) err('map: the picture is wrong (' + dir + ')');
+  }
+  const prog = { lessons: Object.fromEntries(keys('basics').map(k => [k, { done: 1 }])), rank: beat };
+  const h = HE.heroOf(prog);
+  if (h.map !== 1 || !HE.trophiesOf(h).includes('map1') || HE.heroOf({ lessons: prog.lessons }).map !== 0) err('map: the conquering trophy is wrong');
+  console.log(`   map: ${m.regions.length} regions, ${m.regions.reduce((n, g) => n + g.spots.length, 0)} spots; ${['h', 'v'].map(d => { const L = MP.mapLayout(m, d); return `${d} ${L.W}×${L.H}`; }).join(', ')}`);
+}
+
 /* ---------- 15e. the adventure (冒険): weapons, the class's data made safe, the look between devices ---------- */
 {
   const HE = await import('../js/hero.js'), RK = await import('../js/rank.js');

@@ -51,6 +51,7 @@ import { checkSetupHTML, installCheckUI } from './check-ui.js';
 import { ORD_GROUPS, ordContext, pieceGroup } from './ordgroup.js';
 import { installHr, hrRoute, hrHTML, hrMount, hrActions } from './hr-ui.js';
 import { installPz, pzRoute, pzHTML, pzMount, pzActions } from './pz-ui.js';
+import { installMap, learnView, learnViewSegHTML, mapPageHTML, mapMount, mapActions } from './map-ui.js';
 import { pzRec, pzCheckIds } from './pz.js';
 import { installPy, pyRoute, pyHTML, pyMount, pyActions, pyQuickHTML, pyPrepare } from './py-ui.js';
 import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
@@ -281,6 +282,7 @@ function render() {
   pyMount();
   hrMount();
   pzMount();
+  mapMount();
   drawJoinLines(app);
 }
 
@@ -348,8 +350,9 @@ function footerHTML() {
 /* ---------- 学ぶ (#/learn): every chapter and lesson; #/learn/<chapter> opens that chapter ---------- */
 function learnHTML() {
   document.title = `${T('hm.learn')} · SQL Practice`;
+  if (learnView() === 'map') return mapPageHTML();   // the lessons as a map (the adventure look's first choice)
   if (S.route.ch) setTimeout(() => { const el = document.querySelector(`.chapter[data-ch="${S.route.ch}"]`); if (el) { el.classList.add('open'); el.scrollIntoView({ block: 'start', behavior: 'smooth' }); } }, 0);
-  return `<main class="wrap"><header class="page-head"><h1>${H('hm.learn')}</h1><p class="muted">${H('hm.learnSub')}</p></header>${chaptersHTML()}</main>`;
+  return `<main class="wrap"><header class="page-head map-head"><div><h1>${H('hm.learn')}</h1><p class="muted">${H('hm.learnSub')}</p></div>${learnViewSegHTML('list')}</header>${chaptersHTML()}</main>`;
 }
 
 /* ---------- home ---------- */
@@ -2398,6 +2401,7 @@ const actions = {
   ...pyActions,
   ...hrActions,
   ...pzActions,
+  ...mapActions,
   lang: null,
   settings() { openSettings(); },
   classInfo() { openClassInfo(); },
@@ -2996,6 +3000,7 @@ function updateBanner() {
 (async function start() {
   installTables(); setTablesLang(L);
   installHr({ S, L, save, render, asgHr: asgHrCheck, logQuest });
+  installMap({ S, L, render, stateOf });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
   installHero({ S, render, save, backend, toast });
   installBattle({ S, render, save, backend, toast, workspaceHTML });
