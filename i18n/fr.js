@@ -740,7 +740,7 @@ export default {
   "tc.rkTopN": "Top {n}",
   "tc.rkHide": "Masquer les noms",
   "tc.rankCount": "{n} problèmes",
-  "tc.tabBoard": "Classement",
+  "tc.tabBoard": "Classement de progression",
   "tc.rkTitle": "Classement de progression",
   "tc.rkSub": "Élèves classés selon le nombre de problèmes assignés résolus. À égalité, celui qui y est arrivé le premier passe devant.",
   "tc.rkBySolved": "Résolus",
@@ -1197,7 +1197,7 @@ export default {
   "lv.fmtDown": "La prochaine fois, le format sera un peu plus facile.",
   "lv.again": "3 réponses justes pour avancer. Essayez encore.",
   "lv.notTaken": "Pas encore",
-  "lv.teacherNote": "Quand les élèves passent le test dans « Niveau SQL » sur leur page d'accueil, leur niveau apparaît ici.",
+  "lv.teacherNote": "Quand les élèves passent le test de niveau, leur niveau apparaît ici (envoyez-le avec « Test de niveau » dans Envois).",
   "tc.quick.goal": "Que envoyer",
   "tc.quick.lvChapters": "Unités (chapitres) à mesurer",
   "tc.quick.lvAll": "Toutes",
@@ -2886,5 +2886,7 @@ export default {
   "qs.pzN": "{n} résolus",
   "nav.ref": "Références",
   "nav.exam": "Préparation aux tests",
-  "rv.start": "Commencer la révision"
+  "rv.start": "Commencer la révision",
+  "tc.orderFree": "Au choix des élèves",
+  "tc.orderTip": "L'ordre des chapitres sur la page Apprendre des élèves. Avec « Au choix des élèves », chacun peut le changer."
 };

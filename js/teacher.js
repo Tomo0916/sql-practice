@@ -129,7 +129,6 @@ function headerHTML() {
       <hr>
       ${item('#/present', v === 'present', I.screen, 'tc.present')}
       ${item('#/test', v === 'test', I.paper, 'tc.test')}
-      ${item('#/check', v === 'check', I.clip, 'ck.title')}
       ${item('#/book', v === 'book', I.words, 'book.nav')}
       ${item('#/tables', v === 'tables', I.table, 'nav.tables')}
     </nav>
@@ -616,6 +615,8 @@ function tickTeacherTimer() {
 }
 setInterval(tickTeacherTimer, 250);
 
+/** the class's order of the lessons: 'app' / 'book', or 'free' = each student chooses (kept in classes.tasks.order) */
+const orderOf = c => (['app', 'book'].includes(((c && c.tasks) || {}).order) ? c.tasks.order : 'free');
 function assignHTML(c) {
   const sel = new Set(c.lessons || []);
   const pol = c.answer_policy;
@@ -628,6 +629,9 @@ function assignHTML(c) {
     <div class="fld"><span>${H('tc.policy')}</span>
       ${['after2', 'solved', 'always', 'never'].map(p => `<label class="chk"><input type="radio" name="policy" value="${p}" ${pol === p ? 'checked' : ''}><span><b>${H('tc.policy.' + p)}</b> <small class="muted">${H('tc.policyTip.' + p)}</small></span></label>`).join('')}</div>
     ${formatFieldHTML(c)}
+    <div class="fld"><span>${H('home.orderLabel')}</span>
+      ${['free', 'app', 'book'].map(v => `<label class="chk"><input type="radio" name="order" value="${v}" ${orderOf(c) === v ? 'checked' : ''}><span><b>${H(v === 'free' ? 'tc.orderFree' : 'home.order.' + v)}</b></span></label>`).join('')}
+      <small class="muted">${H('tc.orderTip')}</small></div>
     <div class="actions"><button class="btn btn-primary">${I.check}${H('tc.saveAssign')}</button><span class="muted small">${H('tc.liveTip')}</span></div>
     <hr>
     <div class="fld"><span>${H('tc.previewTitle')}</span><small class="muted">${H('tc.previewTip')}</small>
@@ -640,7 +644,9 @@ function assignHTML(c) {
 
 /* ---------- 配信: everything sent to the class in one place: the live lessons, the shape mix, tests, practice,
  * documents and certification practice; who has done what in one table ---------- */
-const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['rankup', 'rank', 'check', 'level']], ['g.cert', ['hr', 'pz']]];
+const PRACTICE_TYPES = new Set(['basics', 'clauses', 'drill', 'practice', 'table']);   // the practice corner (features.js)
+const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['rankup', 'rank', 'check', 'level']], ['g.cert', ['hr', 'pz']]]
+  .map(([g, ts]) => [g, FEATURES.practice ? ts : ts.filter(t => !PRACTICE_TYPES.has(t))]);   // hidden from the students: not offered (items sent before still open)
 const SEND_ICON = Object.assign({ lessons: '📚', mix: '🧱' }, ASG_ICON);
 const typeName = t => plainT(t === 'lessons' ? 'tc.send.lessons' : t === 'mix' ? 'tc.task.title' : 'as.type.' + t);
 function sendTypeHTML() {
@@ -1216,7 +1222,7 @@ function membersHTML(c) {
   const solved = {};
   S.attempts.filter(a => a.ok).forEach(a => { (solved[a.user_id] = solved[a.user_id] || new Set()).add(a.problem_id); });
   const last = {};
-  S.attempts.forEach(a => { last[a.user_id] = a.created_at; });
+  [S.attempts, S.qAtt, S.lvAtt, S.tAtt, S.rkAtt, S.asAtt, S.qbAtt, S.qsAtt].forEach(list => (list || []).forEach(a => { if (!last[a.user_id] || a.created_at > last[a.user_id]) last[a.user_id] = a.created_at; }));
   const lv = levelsFromLog(S.lvAtt || []), counts = Array.from({ length: LV_MAX + 1 }, (_, i) => S.members.filter(m => lv.has(m.user_id) && lv.get(m.user_id).lv === i).length);
   const lvCell = m => { const x = lv.get(m.user_id); if (!x) return '<span class="muted">—</span>';
     return `<span class="lv-chip">Lv.${x.lv}</span><span class="lv-dots" title="${esc(LV_CHAPTERS.map((k, i) => `${T('ch.' + k).replace(/\{([^|}]+)\|[^}]+\}/g, '$1')}: ${x.prof[i] === null || x.prof[i] === undefined ? '–' : Math.min(LV_PER, x.prof[i]) + '/' + LV_PER}`).join('\n'))}">${LV_CHAPTERS.map((k, i) => `<i class="${i < x.lv || passed(x.prof[i]) ? 'ok' : x.prof[i] === null || x.prof[i] === undefined ? '' : 'bad'}"></i>`).join('')}</span>`; };
@@ -1864,6 +1870,8 @@ document.addEventListener('submit', async e => {
       const removed = (S.klass.lessons || []).some(k => !patch.lessons.includes(k));
       if (liveOn(S.klass) && (patch.set_code !== S.klass.set_code || formatKey(fmt) !== formatKey(S.klass.format) || removed) && !confirm(T('tc.live.changeConfirm'))) { if (btn) btn.disabled = false; return; }
       if (fmt || S.klass.format) patch.format = fmt;   // old databases without the column keep working with the usual set
+      const ord = fd.get('order');
+      if (ord && ord !== orderOf(S.klass)) { const tasks = Object.assign({}, S.klass.tasks || {}); if (ord === 'free') delete tasks.order; else tasks.order = ord; patch.tasks = Object.keys(tasks).length ? tasks : null; }
       S.klass = await backend.updateClass(S.klass.id, patch);
       toast(T('tc.saved')); render();
     }

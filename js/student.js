@@ -368,8 +368,9 @@ function lessonLinkHTML(l) {
 /** phones show a chapter's lessons only when it is open: the chapter of the last lesson, or the first one */
 const chOpen = ls => { const k = (S.progress.last && S.progress.last.key) || LESSONS[0].key; return ls.some(l => l.key === k); };
 function chaptersHTML() {
-  const book = S.settings.order === 'book';
-  const toggle = `<div class="order-bar"><span class="muted">${H('home.orderLabel')}</span><div class="seg">${['app', 'book'].map(v => `<button class="${(v === 'book') === book ? 'on' : ''}" data-act="homeOrder" data-v="${v}" aria-pressed="${(v === 'book') === book}">${H('home.order.' + v)}</button>`).join('')}</div></div>`;
+  const clsOrder = S.klass && S.klass.tasks && ['app', 'book'].includes(S.klass.tasks.order) ? S.klass.tasks.order : null;   // the teacher decided for the class
+  const book = (clsOrder || S.settings.order) === 'book';
+  const toggle = clsOrder ? '' : `<div class="order-bar"><span class="muted">${H('home.orderLabel')}</span><div class="seg">${['app', 'book'].map(v => `<button class="${(v === 'book') === book ? 'on' : ''}" data-act="homeOrder" data-v="${v}" aria-pressed="${(v === 'book') === book}">${H('home.order.' + v)}</button>`).join('')}</div></div>`;
   if (!book) return `${toggle}<section class="chapters">
       ${CHAPTERS.map((ch, ci) => {
         const ls = LESSONS.filter(l => l.ch === ch.key);
