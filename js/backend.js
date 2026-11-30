@@ -64,6 +64,15 @@ export async function myAttempts(classId) {
   if (!data.session) return [];
   return check(await sb.from('attempts').select('problem_id, lesson, stage, ok, sql, created_at').eq('class_id', classId).eq('user_id', data.session.user.id).order('id'));
 }
+/** the student's own HackerRank / paiza rows in the class log (hr:, hrm:, pz:): asked apart, so a long class log cannot cut them off */
+export async function myQuestRows(classId) {
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return [];
+  const q = pat => sb.from('attempts').select('problem_id, ok, sql, created_at').eq('class_id', classId).eq('user_id', data.session.user.id).like('problem_id', pat).order('id');
+  const [a, b] = await Promise.all([q('hr%'), q('pz:%')]);
+  return [...check(a), ...check(b)];
+}
 /** the student's own records of the class's sent items (as:<id>:start|done): a test started on another device counts */
 export async function myAsgRows(classId) {
   const sb = await client();
@@ -166,18 +175,20 @@ export async function flushAttempts() {
   const q = Store.get(QKEY, []);
   if (!q.length) return;
   flushing = true;
+  let sent = false;
   try {
     const sb = await client();
     await ensureSession(sb);
     const { error } = await sb.from('attempts').insert(q);
-    if (!error) Store.set(QKEY, Store.get(QKEY, []).slice(q.length));
+    if (!error) { Store.set(QKEY, Store.get(QKEY, []).slice(q.length)); sent = true; }
     else if (/check constraint/i.test(error.message)) {   // one row the database does not accept yet (e.g. schema.sql not run again): send the others one by one
       for (const row of q) { const r = await sb.from('attempts').insert(row); if (r.error && !/check constraint|row-level security|violates/i.test(r.error.message)) throw r.error; }
-      Store.set(QKEY, Store.get(QKEY, []).slice(q.length));
+      Store.set(QKEY, Store.get(QKEY, []).slice(q.length)); sent = true;
     }
     else if (/row-level security|violates/i.test(error.message)) Store.set(QKEY, []); // no longer a member: drop
   } catch (e) { /* offline: keep queue */ }
   finally { flushing = false; }
+  if (sent && Store.get(QKEY, []).length) flushAttempts();   // rows that came while these were being sent (an answer right after another) go at once, not with the next one
 }
 if (typeof window !== 'undefined') window.addEventListener('online', () => flushAttempts());
 

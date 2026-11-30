@@ -910,6 +910,24 @@ console.log('15c. Shorter joins');
   console.log(`   quiz battle: ${keys.length} lessons × ${QB.QB_TYPES.length} kinds = ${n} problems; teams, points, results and the live board`);
 }
 
+/* ---------- 15g. HackerRank / paiza in the class log: sent, back on another device, seen by the teacher ---------- */
+{
+  const QL = await import('../js/questlog.js'), HR = await import('../js/hr.js'), PZ = await import('../js/pz.js');
+  const hrIds = HR.HR_PROBLEMS.filter(p => !p.mock && !p.ex).slice(0, 3).map(p => p.id), pzIds = PZ.PZ_PROBLEMS.slice(0, 4).map(p => p.id);
+  const one = { hr: { ok: [...hrIds, 'nonsense'], mock: [{ at: 1700000000000, ids: ['x'], pts: 3, ms: 900000 }, { at: 1700000500000, ids: [], pts: 4, ms: 1000 }] }, pz: { ok: pzIds } };
+  const rows = QL.questRowsMissing(one, []);
+  if (rows.length !== hrIds.length + 2 + pzIds.length || rows.some(r => !QL.isQuestRow(r) || r.problem_id.length > 80 || (r.reason && r.reason.length > 40))) err('quests: the rows to send are wrong');
+  if (QL.questRowsMissing(one, rows).length) err('quests: rows the class log has are sent again');
+  const two = {};
+  if (!QL.questsFromRows(two, rows.map(r => Object.assign({ created_at: '' }, r)))) err('quests: nothing came back');
+  if (two.hr.ok.join() !== hrIds.join() || two.pz.ok.join() !== pzIds.join() || two.hr.mock.length !== 2 || two.hr.mock[1].pts !== 4 || two.hr.mock[0].ids.length) err(`quests: what came back is wrong ${JSON.stringify(two)}`);
+  if (QL.questsFromRows(two, rows)) err('quests: the same rows were taken twice');
+  if (QL.questsFromRows({}, [{ problem_id: 'hrm:5', ok: true, sql: '{bad' }, { problem_id: 'hr:nope', ok: true }, { problem_id: 'pz:' + pzIds[0], ok: false }])) err('quests: bad rows were taken');
+  const by = QL.questsByUser(rows.map(r => Object.assign({ user_id: 'u1' }, r))).get('u1');
+  if (!by || by.hr !== hrIds.length || by.mock !== 4 || by.pzN !== pzIds.length) err(`quests: the teacher's view is wrong ${JSON.stringify(by)}`);
+  console.log('   HackerRank / paiza: rows to send, back on another device, the teacher\'s view');
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

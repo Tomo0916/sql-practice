@@ -2879,5 +2879,9 @@ export default {
   "qb.tc.live": "Classement en direct",
   "qb.tc.liveShow": "Toujours afficher",
   "qb.tc.liveLast": "Cacher la dernière minute",
-  "qb.tc.hidden": "Le classement reste secret jusqu’aux résultats (aussi sur les écrans des élèves)."
+  "qb.tc.hidden": "Le classement reste secret jusqu’aux résultats (aussi sur les écrans des élèves).",
+  "qs.col": "HackerRank · paiza",
+  "qs.mock": "examen blanc {n}/4",
+  "qs.pzLv": "Lv.{n} validé",
+  "qs.pzN": "{n} résolus"
 };

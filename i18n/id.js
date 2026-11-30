@@ -2879,5 +2879,9 @@ export default {
   "qb.tc.live": "Papan sementara",
   "qb.tc.liveShow": "Tampilkan terus",
   "qb.tc.liveLast": "Sembunyikan menit terakhir",
-  "qb.tc.hidden": "Peringkat dirahasiakan sampai hasil (juga di layar siswa)."
+  "qb.tc.hidden": "Peringkat dirahasiakan sampai hasil (juga di layar siswa).",
+  "qs.col": "HackerRank · paiza",
+  "qs.mock": "simulasi {n}/4",
+  "qs.pzLv": "Lv.{n} lulus",
+  "qs.pzN": "{n} soal"
 };

@@ -2880,5 +2880,9 @@ export default {
   "qb.tc.live": "途中経過",
   "qb.tc.liveShow": "ずっと見せる",
   "qb.tc.liveLast": "最後の1分は隠す",
-  "qb.tc.hidden": "順位は結果発表まで秘密です（生徒の画面も同じ）。"
+  "qb.tc.hidden": "順位は結果発表まで秘密です（生徒の画面も同じ）。",
+  "qs.col": "HackerRank・paiza",
+  "qs.mock": "模試 {n}/4",
+  "qs.pzLv": "Lv.{n} クリア",
+  "qs.pzN": "{n}問"
 };

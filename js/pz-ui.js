@@ -8,6 +8,7 @@
 import { th, t, esc, rubyHTML, raw, hasLang, loadLang } from './i18n.js';
 import { gridHTML, highlightSQL } from './ui.js';
 import { PZ_LEVELS, PZ_BY_ID, pzLevel, pzCheckIds, pzRec, pzCleared, pzReached, pzSchema, pzExpected, pzCase, pzSubmit } from './pz.js';
+import { pzRow } from './questlog.js';
 
 let C = null;   // { S, L, save, render, asgPz }
 let createEditor = null, ed = null;
@@ -64,7 +65,7 @@ function submit() {
   if (!prob || !ed || !out) return;
   const cases = pzSubmit(SQL(), prob, ed.get()), n = cases.filter(x => x.ok).length;
   let newly = null;
-  if (n === 2) { const r = rec(); if (!r.ok.includes(prob.id)) { const before = pzCleared(r.ok, prob.lv); r.ok.push(prob.id); C.save(); if (!before && pzCleared(r.ok, prob.lv)) newly = prob.lv; if (C.asgPz) C.asgPz(); } }
+  if (n === 2) { const r = rec(); if (!r.ok.includes(prob.id)) { const before = pzCleared(r.ok, prob.lv); r.ok.push(prob.id); C.save(); if (C.logQuest) C.logQuest(pzRow(prob.id)); if (!before && pzCleared(r.ok, prob.lv)) newly = prob.lv; if (C.asgPz) C.asgPz(); } }
   const row = (x, i) => `<li class="${x.ok ? 'ok' : 'bad'}"><span>${x.ok ? '✓' : '✗'}</span><span>${H('pz.case', { n: i + 1 })}</span><span class="muted small">${H(i ? 'hr.hidden' : 'hr.sample')}</span></li>`;
   const msg = cases[0].err ? errHTML(cases[0].err) : n === 2 ? `<b>🎉 ${H('hr.allOk')}</b>` : cases[0].ok ? H('hr.hiddenNg') : reasonHTML(cases[0].grade);
   const d = pzLevel(prob.lv), next = n === 2 ? d[d.indexOf(prob) + 1] || null : null;

@@ -20,6 +20,7 @@ class Query {
   delete() { this.op = 'delete'; return this; }
   eq(c, v) { this.filters.push(r => r[c] === v); return this; }
   gte(c, v) { this.filters.push(r => r[c] >= v); return this; }
+  like(c, pat) { const re = new RegExp('^' + String(pat).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.') + '$', 's'); this.filters.push(r => re.test(String(r[c]))); return this; }
   order(c, o) { this.ord = [c, o && o.ascending === false ? -1 : 1]; return this; }
   range(a, b) { this.rng = [a, b]; return this; }
   maybeSingle() { this.maybe = true; return this; }

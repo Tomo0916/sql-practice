@@ -78,6 +78,9 @@ td.rate span { display: block; font-weight: 700; background: linear-gradient(90d
 .mk-why { margin: 6px 0 0; font-size: .9rem; color: var(--ink-2); }
 .mk-why code { background: var(--code-bg); padding: 0 5px; border-radius: 5px; }
 .members { padding: 16px; overflow-x: auto; }
+/* many columns: headings break only between words (not 「クリア/した問/題」), a little less room between columns */
+.members .wtable thead th { word-break: keep-all; }
+.members .wtable th, .members .wtable td { padding-left: 7px; padding-right: 7px; }
 .wtable td.n, .wtable th.n { text-align: right; }
 .danger-zone { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .danger-zone b { color: var(--bad); font-size: .86rem; margin-right: auto; }
@@ -483,3 +486,4 @@ details.rank .rk-head { justify-content: flex-end; }
 /* a printed sheet keeps the plain font, whatever the look of the page */
 [data-mode] .sheet :is(h1, h2, h3, h4, .tag), [data-mode] .bpage :is(h1, h2, h3, h4, .tag) { font-family: var(--sans); letter-spacing: normal; text-shadow: none; }
 [data-mode] .sheet :is(h1, h2, h3)::before, [data-mode] .bpage :is(h1, h2, h3)::before { content: none; }
+.qs-chip { display: inline-block; white-space: nowrap; margin: 1px 6px 1px 0; }
