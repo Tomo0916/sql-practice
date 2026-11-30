@@ -15,6 +15,7 @@
 import { RK_CHAPTERS, RK_TIERS, rankKey, RK_RANKS } from './rank.js';
 import { HR_PROBLEMS, HR_AREAS } from './hr.js';
 import { PZ_LEVELS, pzCleared, pzReached } from './pz.js';
+import { LESSONS } from './lessons.js';
 
 /* ---------- the avatar: 16 × 16 dots, a palette of 16 (0 = no colour), saved as 256 hex digits ---------- */
 export const AV = 16;
@@ -291,11 +292,16 @@ export function quests(progress) {
 
 /* ---------- the whole hero, worked out from the progress ---------- */
 export const LV_TOP = RK_CHAPTERS.length * W_FORMS;   // 24: every form of every subject
+/** the regions of the lessons' map (map.js): a region is conquered when its lessons are all cleared and its boss
+ *  (the subject's rank test, B or better in 初級) is beaten; the data-analysis region has no boss */
+export const MAP_CHAPTERS = ['basics', 'filter', 'sort', 'change', 'agg', 'func', 'sub', 'join', 'analysis'];
+const KEYS_OF = {}; LESSONS.forEach(l => { (KEYS_OF[l.ch] = KEYS_OF[l.ch] || []).push(l.key); });
+export const conqueredOf = (progress, w) => MAP_CHAPTERS.filter(ch => (KEYS_OF[ch] || []).length > 0 && KEYS_OF[ch].every(k => ((progress.lessons || {})[k] || {}).done) && (!w[ch] || w[ch].form > 0)).length;
 /** the battles taken part in (progress.qbAch, from the class log): how many, won (1st), MVP */
 export const battlesOf = progress => { const a = progress.qbAch || {}, n = k => (Array.isArray(a[k]) ? a[k].length : 0); return { joined: n('joined'), top: n('top'), mvp: n('mvp') }; };
 export function heroOf(progress) {
   const w = weapons(progress.rank), q = quests(progress), bt = battlesOf(progress);
-  return { lv: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0) };
+  return { lv: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
 }
 const ws = h => Object.values(h.w);
 /** trophies: [id, tier (1 bronze, 2 silver, 3 gold), group, earned?] — the groups: grow (Lv), weapon, quest, battle */
@@ -304,6 +310,9 @@ export const TROPHIES = [
   ['lv8', 1, 'grow', h => h.lv >= 8],
   ['lv16', 2, 'grow', h => h.lv >= 16],
   ['lvMax', 3, 'grow', h => h.lv >= LV_TOP],
+  ['map1', 1, 'grow', h => h.map >= 1],
+  ['map4', 2, 'grow', h => h.map >= 4],
+  ['mapAll', 3, 'grow', h => h.map >= MAP_CHAPTERS.length],
   ['firstWeapon', 1, 'weapon', h => ws(h).some(w => w.form >= 1)],
   ['firstMid', 1, 'weapon', h => ws(h).some(w => w.form >= 2)],
   ['allWeapons', 2, 'weapon', h => ws(h).every(w => w.form >= 1)],

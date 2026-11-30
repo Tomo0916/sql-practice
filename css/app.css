@@ -2388,12 +2388,45 @@ body.qs-dragging, body.qs-dragging * { cursor: grabbing !important; user-select:
 
 /* 調べる・試験対策: one item in the menu, its pages as tabs at the top of each page */
 .subtabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; margin: 0 0 18px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; }
-.subtabs a { flex: 1 1 auto; text-align: center; padding: 8px 14px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
-.subtabs a:hover { color: var(--text); }
-.subtabs a.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.subtabs a { flex: 1 1 auto; text-align: center; padding: 8px 14px; border-radius: 8px; color: var(--ink-3); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.subtabs a:hover { color: var(--ink); }
+.subtabs a.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .subtabs .ext { font-size: .85em; opacity: .7; }
 /* places 1–3 in a ranking: a coloured number (no medal emoji) */
 .place { display: inline-grid; place-items: center; min-width: 1.8em; height: 1.8em; padding: 0 .35em; border-radius: 99px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
 .place.p1 { background: #f6c945; color: #4d3800; }
 .place.p2 { background: #d3dae3; color: #353d48; }
 .place.p3 { background: #e2a477; color: #4f270b; }
+
+/* ---------- 学ぶ: the lessons' map (map.js / map-ui.js) ---------- */
+.map-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; justify-content: space-between; }
+.map-head > div { min-width: 0; flex: 1 1 320px; }
+.learn-view { flex: none; }
+.learn-view button { display: inline-flex; gap: 6px; align-items: center; }
+.map-bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+.map-dir { display: inline-flex; align-items: center; gap: 2px; }
+.map-dir > .muted { margin-right: 6px; }
+.map-wrap { position: relative; border-radius: 14px; overflow: hidden; background: #0c1224; box-shadow: 0 0 0 1px var(--line); }
+.map-wrap.v { max-width: 640px; margin: 0 auto; }
+.map-wrap.v .map-svg { display: block; width: 100%; height: auto; }
+.map-wrap.h { height: clamp(380px, 64vh, 620px); overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; cursor: grab; }
+.map-wrap.h .map-svg { display: block; max-width: none; }
+.map-svg text { font-family: var(--pix, system-ui), system-ui, sans-serif; font-weight: 700; pointer-events: none; }
+.mp-spot { cursor: pointer; outline: none; }
+.mp-spot:focus-visible circle, .mp-spot.sel circle { stroke: #3463d6; stroke-width: 5px; }
+.map-card { position: fixed; left: 50%; transform: translateX(-50%); bottom: 24px; width: min(520px, calc(100% - 24px)); z-index: 70; background: var(--surface); color: var(--ink); border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 30px rgba(0,0,0,.28), 0 0 0 1px var(--line); }
+.map-card[hidden] { display: none; }
+.map-card h3 { margin: 2px 0 4px; font-size: 1.05rem; }
+.map-card p { margin: 2px 0; }
+.map-card-k { font-size: .78rem; color: var(--ink-3); }
+.map-card-st.done { color: var(--ok); font-weight: 700; } .map-card-st.started { color: var(--warn); font-weight: 700; }
+.map-card .row-btns { margin-top: 10px; }
+@media (max-width: 860px) { .map-card { bottom: 84px; } }
+/* a phone held sideways: the map over the whole screen (no menus), with a small bar of its own */
+body.map-full .m-top, body.map-full .tabbar, body.map-full .foot { display: none !important; }
+.map-wrap.full { position: fixed; inset: 0; z-index: 60; height: 100vh; height: 100dvh; border-radius: 0; padding-top: 46px; }   /* the bar above the map, not over its names */
+.map-float { position: fixed; top: 6px; left: 8px; right: 8px; z-index: 61; display: flex; flex-wrap: nowrap; gap: 6px; align-items: center; overflow-x: auto; pointer-events: none; }
+.map-float > * { pointer-events: auto; background: rgba(12,18,36,.82); color: #fff; border-color: rgba(255,255,255,.25); }
+.map-float .seg button { color: #fff; }
+.map-float .seg button.on { background: rgba(255,255,255,.2); }
+body.map-full .map-card { bottom: 12px; }
