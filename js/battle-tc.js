@@ -2,7 +2,8 @@
  * battle-tc.js — SQLクイズバトル on the teacher page (the class's バトル tab), made to be shown on a projector.
  *   1. 準備: team or everyone for themselves, how many teams, the time, the lessons it asks
  *   2. チーム: the class split at random (again if wanted); the students see their team
- *   3. バトル中: the time and each team's average, live from the class log
+ *   3. バトル中: the time and each team's average, live from the class log; the same board goes to the students'
+ *      screens every few seconds (a broadcast), and can be kept secret for the last minute
  *   4. 結果: teams by average, each team's MVP (活躍者), everyone's points; shown to the students too
  * The battle is saved in classes.tasks.battle; the answers are the class log's qb: rows (S.qbAtt).
  * ========================================================= */
@@ -11,7 +12,7 @@ import { I, lessonPickHTML, lessonGroups } from './ui.js';
 import { LESSONS } from './lessons.js';
 import { nowMs } from './timer.js';
 import * as backend from './backend.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload } from './battle.js';
 
 /** from teacher.js: { S, toast, refreshTab } */
 let C = null;
@@ -35,7 +36,8 @@ const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Mat
 const KEY = id => 'sqln.tcBattle.' + id;
 function draft(c) {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY(c.id))); } catch (e) { d = null; }
-  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null }, d || {});
+  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, live: 'show' }, d || {});
+  if (!['show', 'last'].includes(d.live)) d.live = 'show';
   if (!QB_SECS.includes(d.sec)) d.sec = 300;
   d.teams = Math.max(2, Math.min(QB_MAX_TEAMS, parseInt(d.teams, 10) || 4));
   if (!Array.isArray(d.lessons)) d.lessons = qbDefaultLessons(c.lessons);
@@ -67,22 +69,33 @@ function syncAssign(b) {
   setTimeout(() => put(Object.assign({}, b, { assign: qbAssign(nicks(), b.teams, `${b.id}|late|${miss.join(',')}`, b.assign || {}) })), 0);
 }
 
-/* ---------- the timer: on screen, and the results when the time is up ---------- */
-let tick = null, finishing = null;
+/* ---------- the timer: on screen, the board for the students, and the results when the time is up.
+ * It runs while a battle runs in the open class, whichever tab the teacher is on. ---------- */
+let tick = null, finishing = null, sent = { sig: '', at: 0 };
+/** from teacher.js too (a class opened, the class log changed): make sure the timer runs */
+export function battleEnsure() { const b = qbOf(C && C.S.klass); if (b && b.state === 'run') ensureTick(); }
 function ensureTick() {
   if (tick) return;
   tick = setInterval(() => {
-    const b = qbOf(C.S.klass);
-    if (!b || C.S.route.tab !== 'battle' || b.state !== 'run') { clearInterval(tick); tick = null; return; }
-    const ph = qbPhase(b), el = document.getElementById('qbt-time');
+    const c = C.S.klass, b = qbOf(c);
+    if (!b || b.state !== 'run' || C.S.route.view !== 'class') { clearInterval(tick); tick = null; return; }
+    const ph = qbPhase(b), now = nowMs(), onTab = C.S.route.tab === 'battle', el = onTab && document.getElementById('qbt-time');
     if (el) {
-      const left = ph === 'count' ? b.start - nowMs() : b.end - nowMs();
+      const left = ph === 'count' ? b.start - now : b.end - now, w = el.closest('.qbt-time');
       el.textContent = ph === 'count' ? T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) }) : clock(left);
-      const w = el.closest('.qbt-time'); if (w) w.classList.toggle('low', ph === 'run' && left <= 30000);
-      if ((ph === 'run') !== (w && w.dataset.ph === 'run')) C.refreshTab();
+      if (w) w.classList.toggle('low', ph === 'run' && left <= 30000);
+      if ((ph === 'run') !== (w && w.dataset.ph === 'run') || qbHidden(b, now) !== !!document.querySelector('.qbt-secret')) C.refreshTab();
     }
-    if (nowMs() >= b.end + 3000 && finishing !== b.id) { finishing = b.id; finish(b); }   // a few seconds for the last answers to arrive
+    if (ph === 'run') sendBoard(c, b, now);
+    if (now >= b.end + 3000 && finishing !== b.id) { finishing = b.id; finish(b); }   // a few seconds for the last answers to arrive
   }, 500);
+}
+/** the board for the students' screens: when it changes (at most every 3 s), and every 15 s anyway (for a page opened late) */
+function sendBoard(c, b, now) {
+  const p = qbLivePayload(b, qbResults(b, C.S.qbAtt || [], C.S.members), now), sig = JSON.stringify(p);
+  if (!((sig !== sent.sig && now - sent.at >= 3000) || now - sent.at >= 15000)) return;
+  sent = { sig, at: now };
+  backend.battleBroadcast(c.id, p);
 }
 function finish(b) {
   const res = qbResults(b, C.S.qbAtt || [], C.S.members);
@@ -95,7 +108,7 @@ export function battleTcHTML() {
   if (!b) return setupHTML(c, draft(c));
   syncAssign(b);
   const ph = qbPhase(b);
-  if (b.state === 'run') ensureTick();
+  if (b.state === 'run') ensureTick();   // (teacher.js also starts it when the class opens)
   if (ph === 'ready') return readyHTML(b);
   if (ph === 'count' || ph === 'run') return runHTML(b, ph);
   return doneHTML(b);
@@ -109,6 +122,7 @@ function setupHTML(c, d) {
         <div class="fld"><span>${H('qb.tc.mode')}</span>${seg('mode', ['team', 'solo'], d.mode, v => H(v === 'team' ? 'qb.tc.team' : 'qb.tc.solo'))}</div>
         ${d.mode === 'team' ? `<div class="fld"><span>${H('qb.tc.teams')}</span>${seg('teams', [2, 3, 4, 5, 6], d.teams, v => esc(String(v)))}</div>` : ''}
         <div class="fld"><span>${H('qb.tc.time')}</span>${seg('sec', QB_SECS, d.sec, v => H('qb.tc.min', { n: v / 60 }))}</div>
+        <div class="fld"><span>${H('qb.tc.live')}</span>${seg('live', ['show', 'last'], d.live, v => H(v === 'show' ? 'qb.tc.liveShow' : 'qb.tc.liveLast'))}</div>
       </div>
       <div class="fld"><span>${H('qb.tc.scope')}</span>${lessonPickHTML({ id: 'qb', lang: L(), chosen: d.lessons, groups })}</div>
       <h3 class="qb-h3">${H('qb.tc.points')}</h3>${rulesHTML()}
@@ -123,7 +137,7 @@ function teamsHTML(b, score) {
       <ul>${ms.sort((x, y) => x.localeCompare(y)).map(n => `<li>${esc(n)}${score ? ` <b>${esc(String(score(n)))}</b>` : ''}</li>`).join('')}</ul></div>`).join('')}</div>`;
 }
 function readyHTML(b) {
-  return `<section class="card qb-stage"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : 'qb.tc.solo', { n: b.teams })}</span><span class="tag">${H('qb.tc.min', { n: Math.round(b.sec / 60) })}</span><span class="tag">${H('qb.tc.lessonsN', { n: (b.lessons || []).length })}</span></div>
+  return `<section class="card qb-stage"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : 'qb.tc.solo', { n: b.teams })}</span><span class="tag">${H('qb.tc.min', { n: Math.round(b.sec / 60) })}</span><span class="tag">${H('qb.tc.lessonsN', { n: (b.lessons || []).length })}</span>${b.hideLast ? `<span class="tag">${H('qb.tc.liveLast')}</span>` : ''}</div>
       <p class="muted">${H(b.mode === 'team' ? 'qb.tc.waiting' : 'qb.tc.waitingSolo')}</p>
       ${b.mode === 'team' ? teamsHTML(b) : `<p>${H('qb.tc.membersN', { n: nicks().length })}</p>`}
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="start">${I.play}${H('qb.tc.start')}</button>
@@ -132,7 +146,7 @@ function readyHTML(b) {
 }
 /** live: the time, each team's average (or the best students), what was just solved */
 function runHTML(b, ph) {
-  const res = qbResults(b, C.S.qbAtt || [], C.S.members), left = ph === 'count' ? b.start - nowMs() : b.end - nowMs();
+  const res = qbResults(b, C.S.qbAtt || [], C.S.members), left = ph === 'count' ? b.start - nowMs() : b.end - nowMs(), secret = qbHidden(b, nowMs());
   const joined = res.people.length, top = Math.max(1, ...res.teams.map(x => x.avg), ...res.people.slice(0, 1).map(x => x.pts));
   const board = b.mode === 'team'
     ? `<ol class="qbt-bars">${res.teams.map((x, i) => `<li style="--tc:${QB_TEAM_COLORS[x.t]}"><span class="qb-place">${places(res.teams, y => y.avg)[i]}</span>${teamTag(x.t)}<span class="qbt-bar"><i style="width:${Math.round(x.avg / top * 100)}%"></i></span><b>${H('qb.avg', { n: x.avg })}</b><small class="muted">${H('qb.members', { n: x.n })}</small></li>`).join('')}</ol>`
@@ -143,8 +157,7 @@ function runHTML(b, ph) {
   return `<section class="card qb-stage run"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2>
         <span class="qbt-time${ph === 'run' && left <= 30000 ? ' low' : ''}" data-ph="${ph}">${I.timer}<b id="qbt-time">${ph === 'count' ? esc(T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) })) : clock(left)}</b></span>
         <span class="muted">${H('qb.tc.joined', { n: joined })}</span></div>
-      ${board}
-      ${recent ? `<ul class="qbt-recent">${recent}</ul>` : ''}
+      ${secret ? `<div class="qbt-secret"><b>${H('qb.live.hiddenBig')}</b><p class="muted">${H('qb.tc.hidden')}</p></div>` : `${board}${recent ? `<ul class="qbt-recent">${recent}</ul>` : ''}`}
       <div class="row-btns"><button class="btn btn-ghost" data-qbt-do="full">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost" data-qbt-do="more">${I.plus}${H('qb.tc.more')}</button><button class="btn btn-ghost" data-qbt-do="stop">${I.x}${H('qb.tc.stop')}</button></div></section>`;
 }
 function doneHTML(b) {
@@ -175,16 +188,16 @@ function act(what) {
   if (what === 'make') {
     if (!d.lessons.length || !nicks().length) return;
     const id = qbNewId();
-    put({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, state: 'ready', start: 0, end: 0, assign: d.mode === 'team' ? qbAssign(nicks(), d.teams, id) : {}, result: null });
+    put({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, hideLast: d.live === 'last', state: 'ready', start: 0, end: 0, assign: d.mode === 'team' ? qbAssign(nicks(), d.teams, id) : {}, result: null });
     return;
   }
   if (!b) return;
   if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(nicks(), b.teams, qbNewId()) }));
-  else if (what === 'start') { const start = nowMs() + 4000; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 })); }
+  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 })).then(() => ensureTick()); }
   else if (what === 'more') put(Object.assign({}, b, { end: Math.max(b.end, nowMs()) + 60000 }));
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') put(Object.assign({}, b, { state: 'done', result: qbPublish(qbResults(b, C.S.qbAtt || [], C.S.members)) }));
-  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons })); const id = qbNewId(); put({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, state: 'ready', start: 0, end: 0, assign: b.mode === 'team' ? qbAssign(nicks(), b.teams, id) : {}, result: null }); }
+  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons, live: b.hideLast ? 'last' : 'show' })); const id = qbNewId(); put({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: b.mode === 'team' ? qbAssign(nicks(), b.teams, id) : {}, result: null }); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }
 if (typeof document !== 'undefined') {
@@ -195,6 +208,7 @@ if (typeof document !== 'undefined') {
     if (k === 'mode') d.mode = v === 'solo' ? 'solo' : 'team';
     else if (k === 'teams') d.teams = parseInt(v, 10);
     else if (k === 'sec') d.sec = parseInt(v, 10);
+    else if (k === 'live') d.live = v === 'last' ? 'last' : 'show';
     keepDraft(c, d); C.refreshTab();
   });
   document.addEventListener('lpchange', e => {

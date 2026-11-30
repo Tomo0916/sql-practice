@@ -2354,3 +2354,16 @@ body.qs-dragging, body.qs-dragging * { cursor: grabbing !important; user-select:
 #tab-body:fullscreen { overflow: auto; padding: 40px 56px; font-size: 1.3rem; background: var(--bg); }
 #tab-body:fullscreen .qbt-bars li { font-size: 1.6rem; } #tab-body:fullscreen .qbt-bar { height: 34px; } #tab-body:fullscreen .qb-stage.run .qbt-time b { font-size: 4rem; }
 @media (max-width: 640px) { .qb-setup, .qb-stage, .qb-wait, .qb-count, .qb-mine, .qb-pick, .qb-result, .qb-choices { padding: 14px; } .qb-types { grid-template-columns: 1fr 1fr; } .qb-type { padding: 12px; } .qb-type .qb-p { font-size: 1.3rem; } }
+/* the quiz battle: the live board on the students' screens, and the secret last minute */
+.qb-live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
+.qb-live-h { font-size: .8rem; font-weight: 700; color: var(--ink-3); }
+.qb-live-me { color: var(--accent); }
+.qb-live-teams { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.qb-live-teams li { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
+.qb-live-teams li.me { font-weight: 800; }
+.qb-live-teams .qb-place { min-width: 1.6em; height: 1.6em; font-size: .78rem; }
+.qb-live.secret, .qbt-secret { justify-content: center; text-align: center; background: color-mix(in srgb, #e0a800 12%, var(--surface)); border-color: color-mix(in srgb, #e0a800 45%, var(--line)); }
+.qb-live.secret svg { width: 18px; height: 18px; color: #e0a800; }
+.qbt-secret { margin: 16px 0; padding: 28px 16px; border-width: 1px; border-style: solid; border-radius: 14px; }
+.qbt-secret b { display: block; font-size: 2.4rem; letter-spacing: .04em; }
+#tab-body:fullscreen .qbt-secret b { font-size: 4rem; }

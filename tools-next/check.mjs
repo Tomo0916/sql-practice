@@ -898,7 +898,16 @@ console.log('15c. Shorter joins');
   const pub = QB.qbPublish(res); if (JSON.stringify(pub).length > 4000 || pub.people.some(p => 'user' in p)) err('battle: the published results are too big or carry user ids');
   if (QB.places([{ v: 5 }, { v: 5 }, { v: 3 }], x => x.v).join() !== '1,1,3') err('battle: places are wrong');
   if (!QB.isQbRow({ problem_id: 'qb:x:1' }) || QB.isQbRow({ problem_id: 'rk:x' }) || QB.qbRow('abc', 12, 'write', true, 'wherehaving', 'x').problem_id.length > 80 || QB.qbRow('abc', 1, 'write', true, 'a'.repeat(60), '').reason.length > 40) err('battle: class log rows are wrong');
-  console.log(`   quiz battle: ${keys.length} lessons × ${QB.QB_TYPES.length} kinds = ${n} problems; teams, points and results`);
+  // the live board for the students: teams (or everyone), the secret last minute, and a board from the network checked
+  const bl = Object.assign({ state: 'run', end: 100000, hideLast: true }, b);
+  const pl = QB.qbLivePayload(bl, res, 10000), ph = QB.qbLivePayload(bl, res, 100000 - 30000);
+  if (!pl.teams || pl.teams.length !== 2 || pl.teams.some(x => 'members' in x) || !ph.hidden || ph.teams) err('battle: the live board is wrong');
+  if (QB.qbHidden(Object.assign({}, bl, { hideLast: false }), 99000) || !QB.qbHidden(bl, 99000) || QB.qbHidden(Object.assign({}, bl, { state: 'done' }), 99000)) err('battle: the secret last minute is wrong');
+  const solo = QB.qbLivePayload(Object.assign({}, bl, { mode: 'solo' }), res, 10000);
+  if (!solo.people || solo.people[0][0] !== 'cat' || solo.people[0][1] !== 50) err('battle: the live board of everyone is wrong');
+  const lc = QB.qbLiveClean({ bid: 'b1', teams: [{ t: 0, avg: '<b>', n: 2 }, { t: 9, avg: 1 }, 'x'] }, 'b1');
+  if (!lc || lc.teams.length !== 1 || lc.teams[0].avg !== 0 || QB.qbLiveClean({ bid: 'other', hidden: true }, 'b1') !== null || QB.qbLiveClean({ bid: 'b1', people: [['<i>', '5'], [3, 4]] }, 'b1').people.length !== 1) err('battle: a board from the network is not checked');
+  console.log(`   quiz battle: ${keys.length} lessons × ${QB.QB_TYPES.length} kinds = ${n} problems; teams, points, results and the live board`);
 }
 
 /* ---------- 16. the Python course (pandas) ---------- */

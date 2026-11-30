@@ -192,11 +192,13 @@ export function createClient() {
       }
       return fail('unknown rpc');
     },
-    channel() {
+    channel(topic) {
       const subs = [];
       const ch = {
-        on(_kind, opt, cb) { subs.push({ opt, cb }); return ch; },
-        subscribe(status) { if (status) setTimeout(() => status(window.__mockRtFail ? 'CHANNEL_ERROR' : 'SUBSCRIBED'), 50); ch.h = e => { for (const s of subs) { if (s.opt.table !== e.data.table) continue; if (s.opt.event !== '*' && s.opt.event !== e.data.type) continue; const [col, val] = (s.opt.filter || '=eq.').split('=eq.'); if (s.opt.filter && String(e.data.row[col]) !== val) continue; s.cb({ new: e.data.row }); } }; bc.addEventListener('message', ch.h); return ch; },
+        on(kind, opt, cb) { subs.push({ kind, opt, cb }); return ch; },
+        // broadcast (pingClass, the quiz battle's live board): to the other tabs listening on the same topic
+        async send(m) { bc.postMessage({ broadcast: true, topic, event: m.event, payload: m.payload }); return 'ok'; },
+        subscribe(status) { if (status) setTimeout(() => status(window.__mockRtFail ? 'CHANNEL_ERROR' : 'SUBSCRIBED'), 50); ch.h = e => { for (const s of subs) { if (s.kind === 'broadcast' || e.data.broadcast) { if (s.kind === 'broadcast' && e.data.broadcast && e.data.topic === topic && s.opt.event === e.data.event) s.cb({ payload: e.data.payload }); continue; } if (s.opt.table !== e.data.table) continue; if (s.opt.event !== '*' && s.opt.event !== e.data.type) continue; const [col, val] = (s.opt.filter || '=eq.').split('=eq.'); if (s.opt.filter && String(e.data.row[col]) !== val) continue; s.cb({ new: e.data.row }); } }; bc.addEventListener('message', ch.h); return ch; },
         unsubscribe() { bc.removeEventListener('message', ch.h); }
       };
       return ch;

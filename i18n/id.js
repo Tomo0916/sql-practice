@@ -2870,5 +2870,14 @@ export default {
   "qb.tc.publish": "Tampilkan hasil ke siswa",
   "qb.tc.again": "Lagi (tim baru)",
   "qb.tc.clear": "Tutup",
-  "qb.tc.full": "Layar penuh"
+  "qb.tc.full": "Layar penuh",
+  "qb.live.title": "Sementara",
+  "qb.live.rank": "Tim Anda di posisi {n}",
+  "qb.live.rankSolo": "Anda di posisi {n} dari {m}",
+  "qb.live.hiddenBig": "Satu menit terakhir!",
+  "qb.live.hidden": "Peringkat dirahasiakan sampai hasil diumumkan. Tetap semangat!",
+  "qb.tc.live": "Papan sementara",
+  "qb.tc.liveShow": "Tampilkan terus",
+  "qb.tc.liveLast": "Sembunyikan menit terakhir",
+  "qb.tc.hidden": "Peringkat dirahasiakan sampai hasil (juga di layar siswa)."
 };

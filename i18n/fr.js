@@ -2870,5 +2870,14 @@ export default {
   "qb.tc.publish": "Montrer les résultats aux élèves",
   "qb.tc.again": "Encore (nouvelles équipes)",
   "qb.tc.clear": "Ranger",
-  "qb.tc.full": "Plein écran"
+  "qb.tc.full": "Plein écran",
+  "qb.live.title": "En direct",
+  "qb.live.rank": "Votre équipe est {n}ᵉ",
+  "qb.live.rankSolo": "Vous êtes {n}ᵉ sur {m}",
+  "qb.live.hiddenBig": "Dernière minute !",
+  "qb.live.hidden": "Le classement reste secret jusqu’aux résultats. Courage !",
+  "qb.tc.live": "Classement en direct",
+  "qb.tc.liveShow": "Toujours afficher",
+  "qb.tc.liveLast": "Cacher la dernière minute",
+  "qb.tc.hidden": "Le classement reste secret jusqu’aux résultats (aussi sur les écrans des élèves)."
 };

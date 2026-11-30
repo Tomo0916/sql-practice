@@ -7,7 +7,7 @@ import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places, qbLiveClean } from './battle.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -37,6 +37,32 @@ function rec(b) {
   return all[b.id];
 }
 const log = row => { const k = C.S.klass; if (k && C.backend.enabled) C.backend.logAttempt(Object.assign({ class_id: k.id }, row)); };
+
+/* ---------- the live board: the teams' averages (or everyone's points) sent by the teacher's page every few seconds ---------- */
+let LIVE = null;   // { bid, hidden | teams | people, got }
+const LIVE_OLD = 40000;   // nothing for 40 s (the teacher's page closed): the board goes
+/** a board from the teacher's page (student.js watchClass): kept, and put on the page at once (nothing else is redrawn) */
+export function battleLive(p) {
+  const b = qbOf(C && C.S.klass), x = b && qbLiveClean(p, b.id);
+  if (!x) return;
+  LIVE = Object.assign(x, { got: Date.now() });
+  const el = document.getElementById('qb-live'); if (el) el.innerHTML = liveHTML(b);
+}
+function liveHTML(b) {
+  if (!LIVE || LIVE.bid !== b.id || Date.now() - LIVE.got > LIVE_OLD || qbPhase(b) !== 'run') return '';
+  if (LIVE.hidden) return `<div class="qb-live secret">${I.timer}<b>${H('qb.live.hiddenBig')}</b><span class="muted">${H('qb.live.hidden')}</span></div>`;
+  if (LIVE.teams) {
+    const tm = teamOf(b), pl = places(LIVE.teams, x => x.avg), mine = LIVE.teams.findIndex(x => x.t === tm);
+    return `<div class="qb-live"><span class="qb-live-h">${H('qb.live.title')}</span>${mine >= 0 ? `<b class="qb-live-me">${H('qb.live.rank', { n: pl[mine] })}</b>` : ''}
+      <ol class="qb-live-teams">${LIVE.teams.map((x, i) => `<li class="${x.t === tm ? 'me' : ''}" style="--tc:${QB_TEAM_COLORS[x.t]}"><span class="qb-place">${pl[i]}</span><span class="qb-team"><i></i>${esc(teamName(x.t))}</span><b>${H('qb.avg', { n: x.avg })}</b></li>`).join('')}</ol></div>`;
+  }
+  if (LIVE.people) {
+    const me = myNick(), pl = places(LIVE.people, x => x[1]), i = LIVE.people.findIndex(x => x[0] === me);
+    return `<div class="qb-live"><span class="qb-live-h">${H('qb.live.title')}</span>${i >= 0 ? `<b class="qb-live-me">${H('qb.live.rankSolo', { n: pl[i], m: LIVE.people.length })}</b>` : ''}
+      <ol class="qb-live-teams">${LIVE.people.slice(0, 3).map((x, k) => `<li class="${x[0] === me ? 'me' : ''}"><span class="qb-place">${pl[k]}</span><span>${esc(x[0])}</span><b>${H('qb.pts', { n: x[1] })}</b></li>`).join('')}</ol></div>`;
+  }
+  return '';
+}
 
 /* ---------- the session: the problems of this battle on this device ---------- */
 let Q = null;   // { kind: 'battle', bid, phase: 'pick' | 'solve', items, i, done, wrong, picked, flash }
@@ -97,6 +123,7 @@ function ensureTick() {
     if (ph !== lastPhase) { lastPhase = ph; C.render(); return; }
     const el = document.getElementById('qb-time');
     if (el) { const left = ph === 'count' ? b.start - nowMs() : b.end - nowMs(); el.textContent = ph === 'count' ? String(Math.max(1, Math.ceil(left / 1000))) : clock(left); const w = el.closest('.qb-time'); if (w) w.classList.toggle('low', ph === 'run' && left <= 30000); }
+    const lv = document.getElementById('qb-live'); if (lv && lv.innerHTML && LIVE && Date.now() - LIVE.got > LIVE_OLD) lv.innerHTML = '';   // the teacher's page stopped sending
   }, 250);
 }
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -120,10 +147,10 @@ export function battleHTML() {
     const dr = C.S.progress.drafts || {}, old = Object.keys(dr).filter(x => /^(o:|f:)?qb:/.test(x)); if (old.length) { old.forEach(x => delete dr[x]); C.save(); }   // what was typed or placed in the battle
     return `<main class="wrap qb-page">${head}${doneHTML(b, r, tm)}</main>`; }
   const s = session(b); C.S.session = s;
-  const prob = s.phase === 'solve' ? s.items[s.i] : null;
-  if (!prob) return `<main class="wrap qb-page">${head}${pickHTML(b, r)}</main>`;
+  const prob = s.phase === 'solve' ? s.items[s.i] : null, board = `<div id="qb-live">${liveHTML(b)}</div>`;
+  if (!prob) return `<main class="wrap qb-page">${head}${board}${pickHTML(b, r)}</main>`;
   const type = prob.qbType, lesson = LESSON_BY_KEY[prob.lesson];
-  return `<main class="wrap qb-page">${head}
+  return `<main class="wrap qb-page">${head}${board}
     <div class="session-layout">
       <aside class="card side-card qb-side" style="--cc:var(--c-${lesson.ch})"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: QB_PTS[type] })}</b></span>
         <h2>${esc(T('L.' + lesson.key + '.title').replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</h2>

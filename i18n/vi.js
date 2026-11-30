@@ -2870,5 +2870,14 @@ export default {
   "qb.tc.publish": "Cho học sinh xem kết quả",
   "qb.tc.again": "Chơi lại (đội mới)",
   "qb.tc.clear": "Dọn",
-  "qb.tc.full": "Toàn màn hình"
+  "qb.tc.full": "Toàn màn hình",
+  "qb.live.title": "Hiện tại",
+  "qb.live.rank": "Đội bạn đứng thứ {n}",
+  "qb.live.rankSolo": "Bạn đứng thứ {n}/{m}",
+  "qb.live.hiddenBig": "Phút cuối!",
+  "qb.live.hidden": "Thứ hạng giữ bí mật đến lúc công bố. Cố lên!",
+  "qb.tc.live": "Bảng hiện tại",
+  "qb.tc.liveShow": "Luôn hiện",
+  "qb.tc.liveLast": "Ẩn phút cuối",
+  "qb.tc.hidden": "Thứ hạng giữ bí mật đến khi công bố (cả trên màn hình học sinh)."
 };
