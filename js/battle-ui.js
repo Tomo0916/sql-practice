@@ -1,0 +1,215 @@
+/* =========================================================
+ * battle-ui.js — SQLクイズバトル on the student page (#/battle): waiting with the team, the countdown,
+ * picking the kind of problem again and again until the time is up, and the results the teacher shows.
+ * The rules and the problems: battle.js. The class log rows tell the teacher's page the points.
+ * ========================================================= */
+import { t, th, esc } from './i18n.js';
+import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
+import { nowMs } from './timer.js';
+import { LESSON_BY_KEY } from './engine.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places } from './battle.js';
+
+/** from student.js: { S, render, save, backend, toast, workspaceHTML } */
+let C = null;
+export function installBattle(ctx) { C = ctx; }
+const L = () => C.S.settings.lang;
+const T = (k, v) => t(k, L(), v);
+const H = (k, v) => `<span class="tx">${th(k, L(), v && Object.fromEntries(Object.entries(v).map(([a, b]) => [a, esc(b)])))}</span>`;
+
+/** the battle of this class (classes.tasks.battle), or null */
+export const qbOf = k => { const b = k && k.tasks && k.tasks.battle; return b && typeof b === 'object' && typeof b.id === 'string' && /^[a-z0-9]{1,12}$/.test(b.id) ? b : null; };
+/** 'ready' (teams shown, not started) · 'count' (starting in a moment) · 'run' · 'done' */
+export function qbPhase(b) {
+  if (!b) return null;
+  if (b.state === 'done') return 'done';
+  if (b.state !== 'run') return 'ready';
+  const now = nowMs();
+  return b.end && now >= b.end ? 'done' : now < b.start ? 'count' : 'run';
+}
+const myNick = () => (C.S.klass ? C.S.klass.nickname : '');
+const teamOf = b => (b && b.mode === 'team' && b.assign && Number.isInteger(b.assign[myNick()]) ? b.assign[myNick()] : null);
+const teamName = tm => T('qb.team.' + tm);
+const teamTag = tm => `<span class="qb-team" style="--tc:${QB_TEAM_COLORS[tm]}"><i></i>${esc(teamName(tm))}</span>`;
+/** this device's record of a battle: points, right answers by kind, how many problems were made */
+function rec(b) {
+  const all = C.S.progress.qb = C.S.progress.qb || {};
+  if (!all[b.id]) { all[b.id] = { score: 0, ok: 0, n: 0, by: {}, joined: false, at: Date.now() }; Object.keys(all).sort((x, y) => (all[y].at || 0) - (all[x].at || 0)).slice(5).forEach(k => delete all[k]); }
+  return all[b.id];
+}
+const log = row => { const k = C.S.klass; if (k && C.backend.enabled) C.backend.logAttempt(Object.assign({ class_id: k.id }, row)); };
+
+/* ---------- the session: the problems of this battle on this device ---------- */
+let Q = null;   // { kind: 'battle', bid, phase: 'pick' | 'solve', items, i, done, wrong, picked, flash }
+function session(b) {
+  if (!Q || Q.bid !== b.id) Q = { kind: 'battle', bid: b.id, phase: 'pick', items: [], i: 0, done: {}, wrong: {}, picked: {}, flash: null };
+  return Q;
+}
+/** for student.js current(): the problem on screen (not a 選択 one: that has its own buttons) */
+export function battleCurrent() {
+  const b = qbOf(C.S.klass);
+  if (!b || !Q || Q.bid !== b.id || qbPhase(b) !== 'run' || Q.phase !== 'solve') return null;
+  const prob = Q.items[Q.i];
+  return prob && prob.qbType !== 'choice' ? { lesson: LESSON_BY_KEY[prob.lesson], probs: Q.items, prob } : null;
+}
+/** a new problem of one kind */
+function pick(type) {
+  const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type]) return;
+  const r = rec(b), s = session(b);
+  const prob = qbProblem(C.S.engine, qbLessons(b.lessons), type, `${b.id}|${myNick()}`, r.n);
+  r.n++; C.save();
+  if (!prob) { C.toast(T('qb.noProblem')); return; }
+  s.items.push(prob); s.i = s.items.length - 1; s.phase = 'solve'; s.flash = null;
+  C.S.session = s; C.S.tab = 'user';
+  C.render(); window.scrollTo(0, 0);
+}
+function back() { if (Q) { Q.phase = 'pick'; } C.render(); window.scrollTo(0, 0); }
+/** a right or wrong answer (from student.js record() for 並べ替え, 穴埋め, 全部入力; from the buttons for 選択) */
+export function qbAnswer(prob, ok, run, sql) {
+  const b = qbOf(C.S.klass);
+  if (!b || !Q || Q.bid !== b.id || qbPhase(b) !== 'run' || Q.done[prob.id] !== undefined && Q.done[prob.id]) return;
+  const type = prob.qbType;
+  if (ok) {
+    Q.done[prob.id] = true;
+    const r = rec(b); r.score += QB_PTS[type]; r.ok++; r.by[type] = (r.by[type] || 0) + 1; C.save();
+    log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql));
+    Q.flash = { pts: QB_PTS[type] };
+    setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1100);
+    return;
+  }
+  if (prob.typed && run && run.error) return;   // 全部入力: an SQL that does not run (a typo) is not a wrong answer
+  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql)); }   // the first wrong answer only
+}
+/** the feedback under a problem of the battle (student.js feedbackHTML) */
+export function qbFeedbackHTML(prob, run) {
+  if (run.grade && run.grade.ok) return `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: QB_PTS[prob.qbType] })}</h3></div></div>`;
+  if (prob.typed && run.error) return `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`;
+  return `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p></div></div>`;
+}
+
+/* ---------- the page ---------- */
+let tick = null, lastPhase = null;
+function ensureTick() {
+  if (tick) return;
+  tick = setInterval(() => {
+    const b = qbOf(C.S.klass);
+    if (!(C.S.route.view === 'session' && C.S.route.kind === 'battle') || !b) { clearInterval(tick); tick = null; lastPhase = null; return; }
+    const ph = qbPhase(b);
+    if (ph !== lastPhase) { lastPhase = ph; C.render(); return; }
+    const el = document.getElementById('qb-time');
+    if (el) { const left = ph === 'count' ? b.start - nowMs() : b.end - nowMs(); el.textContent = ph === 'count' ? String(Math.max(1, Math.ceil(left / 1000))) : clock(left); const w = el.closest('.qb-time'); if (w) w.classList.toggle('low', ph === 'run' && left <= 30000); }
+  }, 250);
+}
+const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+export function battleHTML() {
+  const k = C.S.klass, b = qbOf(k);
+  if (!k || !b) return `<main class="wrap narrow"><section class="card empty"><div class="empty-icon">${I.trophy}</div><h1>${H('qb.title')}</h1><p class="muted">${H('qb.none')}</p><a class="btn btn-ghost" href="#/">${H('nav.dash')}</a></section></main>`;
+  const ph = qbPhase(b), r = rec(b), tm = teamOf(b);
+  lastPhase = lastPhase || ph; ensureTick();
+  if (!r.joined && ph !== 'done') { r.joined = true; C.save(); log(qbJoinRow(b.id)); }
+  const left = ph === 'run' ? b.end - nowMs() : 0;
+  const head = `<div class="qb-head"><h1>${I.trophy}${H('qb.title')}</h1>
+      ${b.mode === 'team' ? (tm !== null ? teamTag(tm) : `<span class="tag">${H('qb.noTeamShort')}</span>`) : `<span class="tag">${H('qb.solo')}</span>`}
+      <span class="qb-score">${H('qb.score')} <b>${r.score}</b></span>
+      ${ph === 'run' ? `<span class="qb-time${left <= 30000 ? ' low' : ''}">${I.timer}<b id="qb-time">${clock(left)}</b></span>` : ''}</div>`;
+  if (ph === 'ready') return `<main class="wrap narrow qb-page">${head}${waitHTML(b, tm)}</main>`;
+  if (ph === 'count') return `<main class="wrap narrow qb-page">${head}<section class="card qb-count"><p class="muted">${H('qb.soon')}</p><div class="rk-countdown" id="qb-time">${Math.max(1, Math.ceil((b.start - nowMs()) / 1000))}</div>${b.mode === 'team' && tm !== null ? `<p>${H('qb.youAre')} ${teamTag(tm)}</p>` : ''}</section></main>`;
+  if (ph === 'done') {
+    if (Q && Q.bid === b.id) Q.phase = 'pick';
+    if (b.result) battleSeen();
+    const dr = C.S.progress.drafts || {}, old = Object.keys(dr).filter(x => /^(o:|f:)?qb:/.test(x)); if (old.length) { old.forEach(x => delete dr[x]); C.save(); }   // what was typed or placed in the battle
+    return `<main class="wrap qb-page">${head}${doneHTML(b, r, tm)}</main>`; }
+  const s = session(b); C.S.session = s;
+  const prob = s.phase === 'solve' ? s.items[s.i] : null;
+  if (!prob) return `<main class="wrap qb-page">${head}${pickHTML(b, r)}</main>`;
+  const type = prob.qbType, lesson = LESSON_BY_KEY[prob.lesson];
+  return `<main class="wrap qb-page">${head}
+    <div class="session-layout">
+      <aside class="card side-card qb-side" style="--cc:var(--c-${lesson.ch})"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: QB_PTS[type] })}</b></span>
+        <h2>${esc(T('L.' + lesson.key + '.title').replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</h2>
+        ${s.flash ? `<p class="qb-plus">+${s.flash.pts}</p>` : ''}
+        <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>
+      <div class="main" id="ws">${type === 'choice' ? choiceHTML(prob) : C.workspaceHTML(prob)}</div>
+    </div></main>`;
+}
+function waitHTML(b, tm) {
+  const mates = tm === null ? [] : Object.keys(b.assign || {}).filter(n => b.assign[n] === tm && n !== myNick());
+  return `<section class="card qb-wait">
+      ${b.mode === 'team' ? (tm !== null ? `<p class="qb-you">${H('qb.youAre')} ${teamTag(tm)}</p>${mates.length ? `<p class="muted small">${H('qb.mates')}: ${mates.map(esc).join('、')}</p>` : ''}` : `<p>${H('qb.noTeam')}</p>`) : `<p class="qb-you">${H('qb.soloLead')}</p>`}
+      <p class="muted">${H('qb.wait', { m: Math.round((b.sec || 300) / 60) })}</p>
+      ${rulesHTML()}</section>`;
+}
+const rulesHTML = () => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: QB_PTS[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>
+    <p class="muted small">${H('qb.avgNote')}</p>`;
+function pickHTML(b, r) {
+  return `<section class="card qb-pick"><h2>${H('qb.pick')}</h2>
+      <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: QB_PTS[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H('qb.typeD.' + k)}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
+      <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p></section>`;
+}
+const LETTERS = ['A', 'B', 'C', 'D'];
+function choiceHTML(prob) {
+  const picked = Q.picked[prob.id], c = prob.choice;
+  return `<section class="card prob"><div class="prob-top"><span class="tag st-write">${H('qb.type.choice')}</span><span class="tag">${themeHTML(prob, L())}</span></div>
+      <p class="inst">${H('qb.choiceQ')}</p><p class="prob-text">${problemHTML(prob, L())}</p></section>
+    <section class="card qb-choices">${c.options.map((sql, i) => {
+      const cls = picked === undefined ? '' : i === c.answer ? 'right' : i === picked ? 'bad' : 'dim';
+      return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${LETTERS[i]}</span><code>${highlightSQL(sql)}</code></button>`; }).join('')}
+      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === c.answer ? `<p class="qb-res ok">${H('qb.right', { n: QB_PTS.choice })}</p>` : `<p class="qb-res bad">${H('qb.choiceWrong', { x: LETTERS[c.answer] })}</p>`}</section>`;
+}
+function doneHTML(b, r, tm) {
+  const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
+  const mine = `<section class="card qb-mine"><h2>${H('qb.timeUp')}</h2><p class="qb-big">${H('qb.myScore', { n: r.score })}</p><p class="muted">${H('qb.myOk', { n: r.ok })}${by ? ` (${by})` : ''}</p></section>`;
+  const res = b.result;
+  if (!res || !Array.isArray(res.people)) return `${mine}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>`;
+  return `${mine}${resultHTML(b, res, tm)}`;
+}
+/** the results the teacher showed (the same on the projector): teams by average with each one's MVP, or everyone */
+export function resultHTML(b, res, mine) {
+  const me = myNick(), pts = n => H('qb.pts', { n });
+  if (b.mode === 'team' && Array.isArray(res.teams)) {
+    const pl = places(res.teams, x => x.avg);
+    return `<section class="card qb-result"><h2>${H('qb.result')}</h2><ol class="qb-teams">${res.teams.map((x, i) => `<li class="${x.t === mine ? 'me' : ''} ${pl[i] === 1 ? 'win' : ''}" style="--tc:${QB_TEAM_COLORS[x.t] || '#888'}">
+        <span class="qb-place">${pl[i]}</span><div><b class="qb-tn">${esc(teamName(x.t))}</b><span class="qb-avg">${H('qb.avg', { n: x.avg })}</span><small class="muted">${H('qb.members', { n: x.n })}</small>
+        ${x.mvp ? `<p class="qb-mvp">${I.trophy}${H('qb.mvp')}: <b>${esc(x.mvp)}</b></p>` : ''}
+        <p class="qb-ms small">${(x.members || []).map(m => `<span class="${m.nick === me ? 'me' : ''}">${esc(m.nick)} ${pts(m.pts)}</span>`).join('')}</p></div></li>`).join('')}</ol></section>`;
+  }
+  const pl = places(res.people, x => x.pts);
+  return `<section class="card qb-result"><h2>${H('qb.result')}</h2><ol class="qb-people">${res.people.map((x, i) => `<li class="${x.nick === me ? 'me' : ''} ${pl[i] <= 3 ? 'top' : ''}"><span class="qb-place">${pl[i]}</span><b>${esc(x.nick)}</b><span>${pts(x.pts)}</span><small class="muted">○ ${x.ok}</small></li>`).join('')}</ol></section>`;
+}
+
+/* ---------- the banner on other pages, and a change from the teacher ---------- */
+export function battleBannerHTML() {
+  const b = qbOf(C.S.klass); if (!b || (C.S.route.view === 'session' && C.S.route.kind === 'battle')) return '';
+  const ph = qbPhase(b), tm = teamOf(b);
+  if (ph === 'done') return b.result && !(C.S.progress.qbSeen || []).includes(b.id) ? `<div class="live-banner qb-banner"><span>${I.trophy}${H('qb.bannerDone')}</span><a class="btn btn-ok btn-sm" href="#/battle">${H('qb.see')}${I.next}</a></div>` : '';
+  return `<div class="live-banner qb-banner"><span><i class="live-dot"></i>${H('qb.banner')}${tm !== null ? ` ${teamTag(tm)}` : ''}</span><a class="btn btn-ok btn-sm" href="#/battle">${H('qb.join')}${I.next}</a></div>`;
+}
+let shownId = null, shownState = null;
+/** the class row changed (student.js applyClassRow): a new battle is announced; on the battle page it is drawn again */
+export function battleApply(live) {
+  const b = qbOf(C.S.klass), id = b ? b.id : null, st = b ? `${b.state}|${b.start}|${b.end}|${b.result ? 1 : 0}|${JSON.stringify(b.assign || {}).length}` : null;
+  const before = shownId, beforeSt = shownState; shownId = id; shownState = st;
+  if (id === before && st === beforeSt) return;
+  if (id && id !== before && live && qbPhase(b) !== 'done') C.toast(T('qb.new'));
+  if (C.S.route.view === 'session' && C.S.route.kind === 'battle') { if (!(Q && Q.phase === 'solve' && qbPhase(b) === 'run')) C.render(); }
+  else if (live) C.render();
+}
+/** the results were seen: the banner goes */
+export function battleSeen() { const b = qbOf(C.S.klass); if (b && b.result) { const s = C.S.progress.qbSeen = (C.S.progress.qbSeen || []).filter(x => x !== b.id).slice(-4); s.push(b.id); C.save(); } }
+
+/* ---------- events ---------- */
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip]'); if (!el || !C) return;
+    if (el.dataset.qbType) { pick(el.dataset.qbType); return; }
+    if (el.dataset.qbSkip !== undefined) { back(); return; }
+    if (el.dataset.qbPick !== undefined && Q && Q.phase === 'solve') {
+      const prob = Q.items[Q.i]; if (!prob || prob.qbType !== 'choice' || Q.picked[prob.id] !== undefined) return;
+      const i = +el.dataset.qbPick, ok = i === prob.choice.answer;
+      Q.picked[prob.id] = i;
+      if (ok) qbAnswer(prob, true, null, prob.choice.options[i]);
+      else { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, prob.choice.options[i])); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); }
+      C.render();
+    }
+  });
+}

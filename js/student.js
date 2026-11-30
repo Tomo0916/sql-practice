@@ -26,6 +26,7 @@ import { dialectsHTML } from './dialects.js';
 import { installHero, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
+import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply } from './battle-ui.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
 import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js';
 /* the code editor (CodeMirror, ~420 KB) is loaded when a page needs it, not on the home page */
@@ -162,6 +163,7 @@ function parseRoute() {
   if (h[0] === 'clauses') return { view: 'clauses', set: CQ_SETS.includes(h[1]) ? h[1] : null };
   if (h[0] === 'tables') return { view: 'tables' };
   if (h[0] === 'dialects') return { view: 'dialects' };
+  if (h[0] === 'battle') return { view: 'session', kind: 'battle' };
   if (h[0] === 'hero' && heroOn()) return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : null };
   if (h[0] === 'check') return { view: 'session', kind: 'check', code: h.slice(1).join('/') || null };
   if (h[0] === 'lecture' && hasLecture(h[1])) return { view: 'lecture', key: h[1] };
@@ -215,6 +217,7 @@ function current() {
     const prob = items[Math.min(r.idx, items.length - 1)];
     return { lesson: LESSON_BY_KEY[prob.lesson], probs: items, prob };
   }
+  if (r.view === 'session' && r.kind === 'battle') return battleCurrent();   // the quiz battle: the problem on screen, if any
   if (r.view === 'session' && S.session && S.session.kind === 'rank' && S.session.phase !== 'run') return null;   // a rank test: the start, countdown and result screens
   if (r.view === 'session' && S.session && S.session.i < S.session.items.length && (r.kind !== 'check' || (S.session.kind === 'check' && S.session.code === r.code))) {   // not on the finish screen
     const prob = S.session.items[S.session.i];
@@ -263,7 +266,7 @@ function render() {
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
   else body = homeHTML();
   document.body.classList.remove('nav-open');
-  app.innerHTML = `<div class="shell">${head}<div class="shell-main">${quickBannerHTML()}${liveBannerHTML()}${body}${exBackHTML()}${footerHTML()}</div></div>${tabbarHTML()}`;
+  app.innerHTML = `<div class="shell">${head}<div class="shell-main">${quickBannerHTML()}${liveBannerHTML()}${battleBannerHTML()}${body}${exBackHTML()}${footerHTML()}</div></div>${tabbarHTML()}`;
   mountWorkspace();
   if (!(r.view === 'hero' && r.sub === 'edit')) editLeave();
   if (S.klass) heroSync();
@@ -278,7 +281,7 @@ function render() {
 /** which menu item a page belongs to */
 function navOf(r) {
   if (r.view === 'home') return 'home';
-  if (r.view === 'session') return r.kind === 'rank' ? 'rank' : r.kind === 'review' ? 'review' : 'learn';
+  if (r.view === 'session') return r.kind === 'rank' ? 'rank' : r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
   if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved', 'mastery'].includes(r.view)) return r.view === 'mastery' ? 'mastery' : 'learn';
   return r.view;
 }
@@ -574,6 +577,7 @@ function sessionHTML() {
   if (kind === 'prac') return pracHTML();
   if (kind === 'level') return levelHTML();
   if (kind === 'rank') return rankHTML();
+  if (kind === 'battle') return battleHTML();
   if (kind === 'basics') return basicsHTML();
   if (kind === 'bsmix') return bsMixHTML();
   if (!S.session || S.session.kind !== kind || (kind === 'drill' && S.session.key !== S.route.key)) startSession(kind);
@@ -2093,6 +2097,7 @@ function orderHTML(prob) {
 function feedbackHTML(prob) {
   const run = S.runs[prob.id];
   if (!run) return '';
+  if (prob.qb) return qbFeedbackHTML(prob, run);   // the quiz battle: no hints either
   if (prob.rank) return run.grade && run.grade.ok ? `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('rk.ok')}</h3></div></div>`
     : prob.typed && run.error ? `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`
     : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('rk.miss')}</h3><p class="muted small">${H(prob.typed ? 'rk.missSubTyped' : 'rk.missSub')}</p></div></div>`;   // a rank test: no hints
@@ -2255,6 +2260,7 @@ function record(prob, ok, run, sql) {
     if (ok) bumpStreak(S.progress);
     const ses = S.session;
     if (ses && (ses.kind === 'check' || (ses.kind === 'level' && ses.sub === 'test')) && ses.done[prob.id] === undefined) { ses.done[prob.id] = ok; ses.ans[prob.id] = String(sql).slice(0, 2000); }
+    if (prob.qb) qbAnswer(prob, ok, run, sql);   // the quiz battle: points for a right answer
     if (ses && ses.kind === 'rank' && prob.rank && ses.phase === 'run' && !ses.done[prob.id]) {   // a rank test: a wrong check is a miss; a right one moves on
       if (ok) { ses.done[prob.id] = true; setTimeout(rkNext, 450); }
       else { if (!(prob.typed && run.error)) ses.miss[prob.id] = (ses.miss[prob.id] || 0) + 1; setTimeout(() => { if (S.session === ses) render(); }, 0); }   // a typed SQL that does not run (a typo) is not a miss
@@ -2892,6 +2898,7 @@ function applyClassRow(c, live) {
     if (fresh) toast(T('as.new', { a: T('nav.assign').replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }));
   }
   exApply();
+  battleApply(live);
 }
 
 /** the class live started or ended: open the assignment, or say it has ended */
@@ -2951,6 +2958,7 @@ function updateBanner() {
   installHr({ S, L, save, render, asgHr: asgHrCheck });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null) });
   installHero({ S, render, save, backend, toast });
+  installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();
   installRank({ S, render, save, avatar: nick => { const x = classHeroMap().get(nick); return x ? heroSVG(x, 28, esc(nick)) : ''; }, chName, workspaceHTML, asgHit, ruCleared: (ch, tier) => !!S.klass && asgList(S.klass).some(it => it.type === 'rankup' && it.ref === ch && ((((asgRec(it.id) || {}).t) || {})[tier] || {}).clear) });
   installPy({ S, L, save, render, asgHit,
