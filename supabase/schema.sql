@@ -534,3 +534,43 @@ returns table (nickname text, hero jsonb)
 $$;
 revoke all on function public.class_heroes(uuid) from public, anon;
 grant execute on function public.class_heroes(uuid) to authenticated;
+-- (2026-11) what a hero may hold: numbers are numbers, the title and the weapon short words. The app shows nothing as it
+-- came, but the class's data is written by the students themselves, so the database checks it too (old rows are not checked).
+alter table public.members drop constraint if exists members_hero_shape;
+alter table public.members add constraint members_hero_shape check (hero is null or (
+  jsonb_typeof(hero) = 'object'
+  and (hero->'a' is null or jsonb_typeof(hero->'a') = 'string')
+  and (hero->'t' is null or (jsonb_typeof(hero->'t') = 'string' and length(hero->>'t') <= 40))
+  and (hero->'lv' is null or jsonb_typeof(hero->'lv') = 'number')
+  and (hero->'tr' is null or jsonb_typeof(hero->'tr') = 'number')
+  and (hero->'w' is null or (jsonb_typeof(hero->'w') = 'string' and hero->>'w' ~ '^[0-4]{0,8}$'))
+  and (hero->'h' is null or jsonb_typeof(hero->'h') in ('string', 'null'))
+  and (hero->'at' is null or jsonb_typeof(hero->'at') = 'number'))) not valid;
+-- the newer look wins: at = when the student last changed the avatar, title or weapon in hand (milliseconds).
+-- A device with an older look (or one that has not heard of a reset by the teacher) can still send its level and weapons, not its look.
+create or replace function public.members_hero_guard() returns trigger
+  language plpgsql set search_path = public as $$
+declare o numeric; n numeric;
+begin
+  if new.hero is null or old.hero is null then return new; end if;
+  o := case when jsonb_typeof(old.hero->'at') = 'number' then (old.hero->>'at')::numeric else 0 end;
+  n := case when jsonb_typeof(new.hero->'at') = 'number' then (new.hero->>'at')::numeric else 0 end;
+  if o > n then
+    new.hero := new.hero || jsonb_build_object('a', coalesce(old.hero->'a', '""'::jsonb), 't', coalesce(old.hero->'t', '"novice"'::jsonb), 'h', coalesce(old.hero->'h', 'null'::jsonb), 'at', old.hero->'at');
+  end if;
+  return new;
+end $$;
+drop trigger if exists members_hero_guard on public.members;
+create trigger members_hero_guard before update of hero on public.members for each row execute function public.members_hero_guard();
+-- the teacher puts a student's avatar back to the first one (the student's devices take it the next time they open the app)
+create or replace function public.teacher_reset_hero(p_class uuid, p_user uuid)
+returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_teacher_of(p_class) then raise exception 'not_teacher'; end if;
+  update public.members
+     set hero = coalesce(hero, '{}'::jsonb) || jsonb_build_object('a', '', 'at', floor(extract(epoch from now()) * 1000))
+   where class_id = p_class and user_id = p_user;
+end $$;
+revoke all on function public.teacher_reset_hero(uuid, uuid) from public, anon;
+grant execute on function public.teacher_reset_hero(uuid, uuid) to authenticated;

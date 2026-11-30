@@ -5,11 +5,26 @@ import { LANGS, t, th, esc, rubyHTML, raw } from './i18n.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { joinView, MORE_AGG, CHAPTERS } from './lessons.js';
 import { PD_BY_KEY } from './pandas.js';
+import { FEATURES } from './features.js';
 
 /* ---------- icons ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const I = {
-  sword: svg('<path d="M14.5 3H21v6.5L10 20.5 3.5 14z"/><path d="m6 17-3 3"/><path d="M8 12l4 4"/>'),
+  // the adventure (冒険) and the avatar editor: line icons, no emoji
+  palette: svg('<path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 4-4.5 4H15a2 2 0 0 0-1.5 3.3c.5.6.3 1.7-.5 2.2-.3.3-.6.5-1 .5z"/><circle cx="7.5" cy="10.5" r="1.2"/><circle cx="11" cy="6.5" r="1.2"/><circle cx="16" cy="8" r="1.2"/>'),
+  hand: svg('<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.9-6-2.3l-3.6-3.6a2 2 0 0 1 2.8-2.8L7 15"/>'),
+  skull: svg('<path d="M8 20v2h8v-2"/><path d="M16 20a2 2 0 0 0 1.6-3.2A8 8 0 1 0 6.4 16.8 2 2 0 0 0 8 20z"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><path d="M12 15.5v1.5"/>'),
+  trophy: svg('<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22"/><path d="M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8"/><path d="M18 2H6v7a6 6 0 0 0 12 0z"/>'),
+  pen: svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'),
+  bucket: svg('<path d="m19 11-8-8-8.6 8.6a2 2 0 0 0 0 2.8l5.2 5.2a2 2 0 0 0 2.8 0z"/><path d="m5 2 5 5"/><path d="M2 13h15"/><path d="M22 20a2 2 0 1 1-4 0c0-1.6 1.7-2.4 2-4 .3 1.6 2 2.4 2 4z"/>'),
+  eraser: svg('<path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>'),
+  mirror: svg('<path d="m3 7 5 5-5 5z"/><path d="m21 7-5 5 5 5z"/><path d="M12 2v2"/><path d="M12 8v2"/><path d="M12 14v2"/><path d="M12 20v2"/>'),
+  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'),
+  copy: svg('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'),
+  download: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>'),
+  up: svg('<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>'),
+  alert: svg('<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>'),
+  sword: svg('<path d="M14.5 17.5 3 6V3h3l11.5 11.5"/><path d="m13 19 6-6"/><path d="m16 16 4 4"/><path d="m19 21 2-2"/>'),
   dialect: svg('<path d="M4 5h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M18 9h2a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-1v3l-4-3h-3"/>'),
   fold: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/>'),
   home: svg('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-6h4v6"/>'),
@@ -170,6 +185,11 @@ export function lessonTitle(lesson, lang) { return t(`L.${lesson.key}.title`, la
 export function lessonTitleHTML(lesson, lang) { return rubyHTML(raw(`L.${lesson.key}.title`, lang)); }
 export function themeName(prob, lang) { return prob.theme === 'demo' ? '' : t(`ds.${prob.theme}`, lang); }
 export function themeHTML(prob, lang) { return prob.theme === 'demo' ? '' : rubyHTML(raw(`ds.${prob.theme}`, lang)); }
+/** a list in words: "a", "a and b", "a, b and c" (the parts are HTML already) */
+export function listHTML(parts, lang) {
+  if (parts.length <= 1) return parts[0] || '';
+  return `${parts.slice(0, -2).map(x => x + th('list.sep', lang)).join('')}${th('list.two', lang, { a: parts[parts.length - 2], b: parts[parts.length - 1] })}`;
+}
 /** Problem statement as HTML (code chips for names/values, translated order and function words). */
 export function problemHTML(prob, lang) {
   const lesson = LESSON_BY_KEY[prob.lesson];
@@ -184,7 +204,7 @@ export function problemHTML(prob, lang) {
   const text = th(lesson.descKey ? lesson.descKey(p) : `L.${prob.lesson}.desc`, lang, vars);
   if (!(p.more && p.more.length)) return text;   // a harder level: more columns to get
   const cols = p.more.map(c => `<code>${esc(c)}</code>`);
-  return `${text} ${th(MORE_AGG.has(prob.lesson) ? 'L.moreAgg' : 'L.more', lang, { cols: cols.length === 1 ? cols[0] : th('list.two', lang, { a: cols[0], b: cols[1] }) })}`;
+  return `${text} ${th(MORE_AGG.has(prob.lesson) ? 'L.moreAgg' : 'L.more', lang, { cols: listHTML(cols, lang) })}`;
 }
 /** the text of a choice (a key like 'median' → its words; raw choices are data values) */
 export function choiceHTML(prob, key, lang) {
@@ -388,8 +408,9 @@ if (typeof document !== 'undefined') {
 /* ---------- the look of the whole app: 通常 (normal) or 冒険 (adventure, a retro RPG look).
  * Only the look changes: the same pages, the same tests, the same records. Kept in this browser, apart from the progress. ---------- */
 const MODE = 'sqlp.mode';
+/* switched off with the adventure (features.js hero: false): the normal look only, and no switch */
 const PIX_FONT = 'https://fonts.googleapis.com/css2?family=DotGothic16&display=swap';
-export function getMode() { try { return localStorage.getItem(MODE) === 'adv' ? 'adv' : 'normal'; } catch (e) { return 'normal'; } }
+export function getMode() { if (FEATURES.hero === false) return 'normal'; try { return localStorage.getItem(MODE) === 'adv' ? 'adv' : 'normal'; } catch (e) { return 'normal'; } }
 function applyMode(m) {
   const root = document.documentElement;
   root.dataset.mode = m;
@@ -400,6 +421,7 @@ function applyMode(m) {
 }
 /** the switch in the side menu (kind 'nav'), an icon button (kind 'icon') or a plain button (kind 'btn') */
 export function modeBtnHTML(lang, kind = 'nav') {
+  if (FEATURES.hero === false) return '';
   const adv = typeof document !== 'undefined' && document.documentElement.dataset.mode === 'adv';
   const tip = esc(`${t('mode.title', lang)}: ${t(adv ? 'mode.adv' : 'mode.normal', lang)}`);
   const a = `data-mode-btn="${esc(lang)}" data-mode-kind="${kind}" aria-pressed="${adv}" title="${tip}"`;
@@ -409,6 +431,7 @@ export function modeBtnHTML(lang, kind = 'nav') {
 }
 /** the choice in a settings window */
 export function modeSegHTML(lang) {
+  if (FEATURES.hero === false) return '';
   const m = getMode(), r = (v, k) => `<label class="seg-i"><input type="radio" name="mode" data-mode-set value="${v}" ${m === v ? 'checked' : ''}><span>${th(k, lang)}</span></label>`;
   return `<div class="fld"><span>${th('mode.title', lang)}</span><div class="seg">${r('normal', 'mode.normal')}${r('adv', 'mode.adv')}</div><small class="muted">${th('mode.tip', lang)}</small></div>`;
 }

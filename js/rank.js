@@ -85,6 +85,27 @@ export function rankFromRow(a) {
 }
 /** is result a better than result b? the higher score; at the same score, one without passes ("A" beats "A (with passes)") */
 export const rankBetter = (a, b) => !b || a.score > b.score || (a.score === b.score && !a.passed && !!b.passed);
+/**
+ * The rank tests taken on another device (the class log's rk: rows) into this device's records (S.progress.rank):
+ * a test this device has never taken gets its history; for the others only what decides the tiers and the weapons is added
+ * (a result of B or better, and of S or better, without passes), and the best score. true if anything changed.
+ */
+export function mergeRankRows(rank, rows) {
+  const by = {};
+  (rows || []).filter(isRankRow).forEach(a => { const r = rankFromRow(a); if (!rankParse(r.test) || !Number.isFinite(r.score)) return;
+    (by[r.test] = by[r.test] || []).push({ s: r.score, r: r.rank, acc: r.acc, ok: r.solved, miss: r.misses, pass: r.passed || 0, at: Date.parse(r.at) || 0 }); });
+  let changed = false;
+  const atLeast = k => h => !h.pass && RK_RANKS.indexOf(h.r) >= RK_RANKS.indexOf(k);
+  Object.entries(by).forEach(([test, list]) => {
+    list.sort((x, y) => y.at - x.at);
+    const rec = rank[test] = rank[test] || { best: 0, hist: [] };
+    if (!Array.isArray(rec.hist)) rec.hist = [];
+    if (!rec.hist.length) { rec.hist = list.slice(0, 10); rec.best = 0; rec.bestP = 0; changed = true; }
+    [atLeast('B'), atLeast('S')].forEach(f => { if (!rec.hist.some(f)) { const x = list.find(f); if (x) { rec.hist = [...rec.hist, x].sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 10); if (!rec.hist.includes(x)) rec.hist[rec.hist.length - 1] = x; changed = true; } } });
+    list.forEach(x => { if (rankBetter({ score: x.s, passed: x.pass }, { score: rec.best || 0, passed: rec.bestP || 0 })) { rec.best = x.s; rec.bestP = x.pass; changed = true; } });
+  });
+  return changed;
+}
 /** the class ranking of one test ('join-advanced'): each student's best, high to low (ties: without passes first, then the earlier one) */
 export function classRanking(rows, test) {
   const best = {};

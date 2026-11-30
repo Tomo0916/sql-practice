@@ -2630,7 +2630,7 @@ export default {
   "hero.equip": "装备",
   "hero.equipTip": "等级测试的成绩会让各语法的武器变强。",
   "hero.noWeapon": "{w}（还没有）",
-  "hero.next": "下一步：在{tier}中达到{rank}级以上 → {w}",
+  "hero.next": "下一步：在{tier}无跳过达到{rank}级以上 → {w}",
   "hero.max": "最强的武器！",
   "hero.toRank": "去排名测试",
   "hero.wname": "{g}{w}",
@@ -2763,5 +2763,15 @@ export default {
   "hero.aiTip": "每行写16个值，用逗号分隔，一共16行。值为 #RRGGBB（十六进制RGB），透明的格子写“-”。特殊颜色可以用名称书写：{names}",
   "hero.csvOut": "保存为CSV",
   "hero.csvCopy": "复制CSV",
-  "hero.csvCopied": "已复制CSV。"
+  "hero.csvCopied": "已复制CSV。",
+  "hero.draft": "这是尚未保存的画。",
+  "hero.draftDrop": "回到已保存的画",
+  "hero.cancelConfirm": "放弃尚未保存的更改吗？",
+  "hero.tc.avatar": "头像",
+  "hero.tc.reset": "恢复初始",
+  "hero.tc.resetTip": "把这名学生的头像恢复为最初的剑士（用于不宜给全班看的画）。",
+  "hero.tc.resetConfirm": "把 {n} 的头像恢复为最初的剑士吗？对方的设备会在下次打开应用时更新。",
+  "hero.tc.resetDone": "已恢复 {n} 的头像。",
+  "hero.tc.needDb": "此功能需要更新数据库（再次运行 supabase/schema.sql）。",
+  "list.sep": "、"
 };

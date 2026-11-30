@@ -21,7 +21,8 @@ import { installExplain, explainTcHTML, explainActions, explainInput, explainKey
 import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
-import { heroSVG } from './hero.js';
+import { heroSVG, heroClean } from './hero.js';
+import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
 import { QUICK_COUNTS, QUICK_LIMITS, QUICK_PRESETS, KINDS, kindsOf, quickOn, newQuick, quickProblems, quickProgress, quickPhase, passOf, simpleSlots, detailSlots, applySwaps, nextFree, slotProblems, levelSlots, tableLessons, spanText, limitSecOf, QUICK_MAX_SEC, QUICK_COUNTDOWN, logPut, logDrop, quickStats, quickCSV, slotsShape, shapeSlots, SHAPE_KINDS, SHAPE_COUNTS, DIF_RATIOS, KIND_RATIOS, QK, splitBy, spreadGrid, gridSlots, shapeCountSlots, shapeCountsOf } from './quick.js';
 import { BASIC_STEPS, BASIC_CORE, BASIC_BY_KEY } from './basics.js';
@@ -1105,7 +1106,7 @@ function rkTotalHTML(c) {
     backend.rankTotal(c.id, true).then(r => { rkTot.all = r; }, () => { rkTot.all = null; }).then(() => { rkTot.at = Date.now(); if (S.route.tab === 'board') refreshTab(); });
   }
   const rows = all ? rkTot.all : classTotals(S.rkAtt || [], S.members);
-  if (rkTot.heroes === undefined || rkTot.heroCid !== c.id) { rkTot.heroes = null; rkTot.heroCid = c.id; backend.classHeroes(c.id).then(r => { rkTot.heroes = new Map((r || []).filter(x => x.hero && x.hero.a).map(x => [x.nickname, x.hero])); if (S.route.tab === 'board') refreshTab(); }, () => {}); }
+  loadHeroes(c);
   const avatar = nick => { const x = rkTot.heroes && rkTot.heroes.get(nick); return x ? heroSVG(x, 28, esc(nick)) : ''; };
   return `<section class="card board-card rk-tcard">${totalBoardHTML(rows === 'loading' || rows === undefined ? [] : rows, { lang: L(), all, act: 'rkScope', teacher: true, avatar, state: rows === 'loading' || rows === undefined ? 'loading' : null })}</section>`;
 }
@@ -1197,6 +1198,17 @@ function pinCellHTML(m) {
   const st = !p ? '' : p.locked ? `<span class="tag bad">🔒 ${H('tc.pinLocked')}</span>` : p.has_pin ? `<span class="tag ok">✓ ${H('tc.pinSet')}</span>` : `<span class="tag">— ${H('tc.pinNone')}</span>`;
   return `${st} <button class="btn btn-ghost btn-xs" data-act="teacherPin" data-u="${esc(m.user_id)}">${H('tc.pinNew')}</button>`;
 }
+/** the class's avatars (冒険), checked before they are shown: for the rankings and the students list */
+function loadHeroes(c, force) {
+  if (FEATURES.hero === false) { rkTot.heroes = new Map(); return; }
+  if (!force && rkTot.heroes !== undefined && rkTot.heroCid === c.id) return;
+  if (!force) rkTot.heroes = null;
+  rkTot.heroCid = c.id;
+  backend.classHeroes(c.id).then(r => {
+    rkTot.heroes = new Map((r || []).map(x => [x.nickname, x.hero && x.hero.a !== undefined ? heroClean(x.hero) : null]).filter(([n, h]) => typeof n === 'string' && h));
+    if (['board', 'members'].includes(S.route.tab)) refreshTab();
+  }, () => {});
+}
 function membersHTML(c) {
   const solved = {};
   S.attempts.filter(a => a.ok).forEach(a => { (solved[a.user_id] = solved[a.user_id] || new Set()).add(a.problem_id); });
@@ -1214,15 +1226,19 @@ function membersHTML(c) {
   const rkStats = rs => { const v = rs.map(r => r.score).sort((x, y) => x - y); if (!v.length) return '';
     const avg = Math.round(v.reduce((x, y) => x + y, 0) / v.length), med = v.length % 2 ? v[(v.length - 1) / 2] : Math.round((v[v.length / 2 - 1] + v[v.length / 2]) / 2);
     return `<p class="muted small rk-stats">${H('rk.statN', { n: v.length })} · ${H('rk.avg')} <b>${avg}</b> · ${H('rk.median')} <b>${med}</b></p>`; };
+  // the avatar each student drew (the class sees it): the teacher can put one back to the first avatar
+  loadHeroes(c);
+  const heroCol = FEATURES.hero !== false && rkTot.heroes instanceof Map && rkTot.heroes.size > 0;
+  const avCell = m => { const x = heroCol && rkTot.heroes.get(m.nickname); return x ? `<span class="tc-av">${heroSVG(x, 36, esc(m.nickname))}<button class="btn btn-ghost btn-xs" data-act="heroReset" data-u="${m.user_id}" title="${esc(T('hero.tc.resetTip'))}">${I.reset}${H('hero.tc.reset')}</button></span>` : '<span class="muted">—</span>'; };
   const rkCell = m => { const cells = tests.map(k => { const r = boards[k].find(x => x.user === m.user_id); return r ? `<span class="rk-chip"><small>${testName(k)}</small> <span class="rk-badge sm r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''}</span>` : ''; }).filter(Boolean);
     return cells.length ? cells.join(' ') : '<span class="muted">—</span>'; };
   const board = tests.length ? `<div class="rk-board">${tests.map(k => `<div class="card"><h3>🏅 ${testName(k)}</h3>${rkStats(boards[k])}<ol>${boards[k].map(r => `<li><b>${esc(nick[r.user] || '?')}</b> <span class="rk-badge sm r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''} ${r.score} ${r.solved != null ? `<small class="muted">○${r.solved} ×${r.misses || 0}${r.passed ? ` –${r.passed}` : ''}</small>` : ''}</li>`).join('')}</ol></div>`).join('')}</div>` : '';
   return `${board ? `<section class="card rk-sec"><h2>${H('rk.board')}</h2><p class="muted small">${H('rk.boardSub')}</p>${board}</section>` : ''}<section class="card members">
     ${lv.size ? `<div class="lv-dist"><b>${H('lv.title')}</b>${counts.map((n, i) => `<span class="${n ? '' : 'zero'}"><small>Lv.${i}</small><b>${n}</b></span>`).join('')}<span class="zero"><small>${H('lv.notTaken')}</small><b>${S.members.filter(m => !lv.has(m.user_id)).length}</b></span></div>` : `<p class="muted small">${H('lv.teacherNote')}</p>`}
-    <table class="wtable"><thead><tr><th>${H('class.nickname')}</th><th>${H('lv.title')}</th><th>${H('rk.title')}</th><th>${H('tc.joined')}</th><th>${H('tc.lastActive')}</th><th class="n">${H('home.solved')}</th><th>${H('tc.pin')}</th><th></th></tr></thead>
-    <tbody>${S.members.map(m => `<tr><td><b>${esc(m.nickname)}</b></td><td>${lvCell(m)}</td><td class="small">${rkCell(m)}</td><td class="muted small">${esc(fmtTime(m.joined_at))}</td><td class="muted small">${last[m.user_id] ? esc(fmtTime(last[m.user_id])) : '—'}</td><td class="n">${(solved[m.user_id] || new Set()).size}</td>
+    <table class="wtable"><thead><tr><th>${H('class.nickname')}</th>${heroCol ? `<th>${H('hero.tc.avatar')}</th>` : ''}<th>${H('lv.title')}</th><th>${H('rk.title')}</th><th>${H('tc.joined')}</th><th>${H('tc.lastActive')}</th><th class="n">${H('home.solved')}</th><th>${H('tc.pin')}</th><th></th></tr></thead>
+    <tbody>${S.members.map(m => `<tr><td><b>${esc(m.nickname)}</b></td>${heroCol ? `<td>${avCell(m)}</td>` : ''}<td>${lvCell(m)}</td><td class="small">${rkCell(m)}</td><td class="muted small">${esc(fmtTime(m.joined_at))}</td><td class="muted small">${last[m.user_id] ? esc(fmtTime(last[m.user_id])) : '—'}</td><td class="n">${(solved[m.user_id] || new Set()).size}</td>
       <td class="small">${pinCellHTML(m)}</td>
-      <td><button class="btn btn-ghost btn-xs" data-act="removeMember" data-u="${m.user_id}">${I.trash}${H('tc.remove')}</button></td></tr>`).join('') || `<tr><td colspan="8" class="res-empty">${H('tc.noMembers')}</td></tr>`}</tbody></table>
+      <td><button class="btn btn-ghost btn-xs" data-act="removeMember" data-u="${m.user_id}">${I.trash}${H('tc.remove')}</button></td></tr>`).join('') || `<tr><td colspan="${heroCol ? 9 : 8}" class="res-empty">${H('tc.noMembers')}</td></tr>`}</tbody></table>
     <p class="muted small">${H('tc.pinNote')}</p>
     <div class="danger-zone"><b>${H('tc.danger')}</b>
       <button class="btn btn-ghost btn-sm" data-act="clearAttempts">${I.trash}${H('tc.clearAttempts')}</button>
@@ -1722,6 +1738,14 @@ const actions = {
     if (!/^[0-9]{4}$/.test(pin)) { toast(T('pin.bad')); return; }
     try { await backend.teacherSetPin(S.klass.id, el.dataset.u, pin); S.pins = Object.fromEntries(((await backend.pinStatus(S.klass.id)) || []).map(x => [x.user_id, x])); refreshTab(); toast(T('tc.pinDone', { n: m ? m.nickname : '', p: pin })); }
     catch (e) { console.error(e); toast(T(e.message === 'pin_missing' ? 'tc.pinNeedsDb' : 'class.netError')); }
+  },
+  async heroReset(el) {
+    const m = S.members.find(x => x.user_id === el.dataset.u); if (!m || !confirm(T('hero.tc.resetConfirm', { n: m.nickname }))) return;
+    try {
+      const ok = await backend.teacherResetHero(S.klass.id, m.user_id);
+      if (!ok) { toast(T('hero.tc.needDb')); return; }
+      loadHeroes(S.klass, true); toast(T('hero.tc.resetDone', { n: m.nickname }));
+    } catch (e) { toast(T('class.netError')); }
   },
   async removeMember(el) {
     if (!confirm(T('tc.removeConfirm'))) return;

@@ -2631,7 +2631,7 @@ export default {
   "hero.equip": "Equipment",
   "hero.equipTip": "Your rank test results make the weapon of each syntax stronger.",
   "hero.noWeapon": "{w} (not yet)",
-  "hero.next": "Next: rank {rank} or better in {tier} → {w}",
+  "hero.next": "Next: rank {rank} or better (no passes) in {tier} → {w}",
   "hero.max": "The strongest weapon!",
   "hero.toRank": "Rank tests",
   "hero.wname": "{g} {w}",
@@ -2764,5 +2764,15 @@ export default {
   "hero.aiTip": "Write 16 values per line, separated by commas, and 16 lines in all. A value is #RRGGBB (RGB in hexadecimal); a transparent square is \"-\". Special colours can be written by name: {names}",
   "hero.csvOut": "Save as CSV",
   "hero.csvCopy": "Copy CSV",
-  "hero.csvCopied": "CSV copied."
+  "hero.csvCopied": "CSV copied.",
+  "hero.draft": "This is your drawing that was not saved yet.",
+  "hero.draftDrop": "Back to the saved one",
+  "hero.cancelConfirm": "Throw away the changes you have not saved?",
+  "hero.tc.avatar": "Avatar",
+  "hero.tc.reset": "Reset",
+  "hero.tc.resetTip": "Puts this student's avatar back to the first knight (for a drawing the class should not see).",
+  "hero.tc.resetConfirm": "Put {n}'s avatar back to the first knight? Their device shows it the next time they open the app.",
+  "hero.tc.resetDone": "{n}'s avatar is back to the first knight.",
+  "hero.tc.needDb": "This needs the database update (run supabase/schema.sql again).",
+  "list.sep": ", "
 };

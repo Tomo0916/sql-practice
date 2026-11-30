@@ -2631,7 +2631,7 @@ export default {
   "hero.equip": "そうび",
   "hero.equipTip": "ランクテストの結果で、構文ごとの武器が強くなります。",
   "hero.noWeapon": "{w}（まだない）",
-  "hero.next": "次：{tier}で{rank}ランク以上 → {w}",
+  "hero.next": "次：{tier}で{rank}ランク以上（パスなし）→ {w}",
   "hero.max": "最強の武器！",
   "hero.toRank": "ランクテストへ",
   "hero.wname": "{g}{w}",
@@ -2764,5 +2764,15 @@ export default {
   "hero.aiTip": "1行に16個の値をカンマで区切って書き、全部で16行にします。値は #RRGGBB（16進数のRGB）で、透明なマスは「-」です。特別な色は名前で書けます：{names}",
   "hero.csvOut": "CSVで保存",
   "hero.csvCopy": "CSVをコピー",
-  "hero.csvCopied": "CSVをコピーしました。"
+  "hero.csvCopied": "CSVをコピーしました。",
+  "hero.draft": "保存していない絵の続きです。",
+  "hero.draftDrop": "保存した絵に戻す",
+  "hero.cancelConfirm": "保存していない変更を捨てて、やめますか？",
+  "hero.tc.avatar": "アバター",
+  "hero.tc.reset": "初期に戻す",
+  "hero.tc.resetTip": "この生徒のアバターを最初の剣士に戻します（クラスに見せたくない絵のとき）。",
+  "hero.tc.resetConfirm": "{n} さんのアバターを最初の剣士に戻しますか？ 本人の端末には、次にアプリを開いたときに反映されます。",
+  "hero.tc.resetDone": "{n} さんのアバターを戻しました。",
+  "hero.tc.needDb": "この機能には、データベースの更新（supabase/schema.sql をもう一度実行）が必要です。",
+  "list.sep": "、"
 };

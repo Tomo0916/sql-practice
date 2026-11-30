@@ -2209,3 +2209,52 @@ body.qs-dragging, body.qs-dragging * { cursor: grabbing !important; user-select:
 .hero-ai-msg p { margin: 2px 0; } .hero-ai-msg .ok { color: var(--ok); } .hero-ai-msg .warn { color: var(--warn); } .hero-ai-msg .bad { color: var(--bad); }
 .hero-ai details { margin: 4px 0 10px; } .hero-ai summary { cursor: pointer; font-weight: 700; }
 [data-mode="adv"] .hero-ai input[type=text], [data-mode="adv"] .hero-ai textarea { background: #070920; border: 2px solid rgba(244,246,255,.5); color: #f4f6ff; }
+
+/* =========================================================
+ * 2026-11 — readable in every look (the adventure look and the dark theme), and the adventure's own fixes
+ * ========================================================= */
+:root { --muted: var(--ink-3); }
+/* the rank tests' table: a cleared test and a locked one, on any background */
+.rk-cell.cleared { border-color: color-mix(in srgb, var(--ok) 55%, transparent); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+.rk-cell.locked { color: var(--ink-3); background: color-mix(in srgb, var(--ink) 6%, transparent); border-style: dashed; }
+.rk-ok { color: var(--ok); }
+.rk-grid th small { color: var(--ink-3); }
+/* rank badges: white letters that can be read */
+.rk-badge.r-E { background: #64748b; } .rk-badge.r-D { background: #475569; } .rk-badge.r-C { background: #0369a1; } .rk-badge.r-B { background: #15803d; } .rk-badge.r-A { background: #b45309; }
+/* names in a problem (tables, columns, values): readable on light and dark */
+.kw-chip.nm.tb { color: color-mix(in srgb, #7c3aed 62%, var(--ink)); }
+.kw-chip.nm.cl { color: color-mix(in srgb, #0e7490 62%, var(--ink)); }
+.kw-chip.nm.vl { color: color-mix(in srgb, #b45309 62%, var(--ink)); }
+.dl-cell-h b { color: color-mix(in srgb, var(--dbc) 62%, var(--ink)); }
+/* the adventure look */
+[data-mode="adv"] .btn-warn { background: #11143a; color: #ffc94d; border-color: #ffc94d; }
+[data-mode="adv"] .btn-warn:hover:not(:disabled) { background: #ffc94d; color: #11143a; }
+[data-mode="adv"] .py-ic { color: #1e3a5f; }
+[data-mode="adv"] .chapter-icon { color: #0b0e2c; }
+/* the avatar editor: the tools under the canvas; on a phone the colours come right after it, then saving */
+.av-tools { margin-top: 12px; justify-content: center; }
+.ed-save { gap: 8px; }
+.hero-draft { margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; color: var(--warn); }
+.hero-ai > summary { cursor: pointer; list-style: none; margin-bottom: 0; }
+.hero-ai > summary::-webkit-details-marker { display: none; }
+.hero-ai > summary::after { content: "▾"; margin-left: auto; font-size: .85em; color: var(--rw-sub); }
+.hero-ai[open] > summary { margin-bottom: 10px; }
+.hero-ai[open] > summary::after { content: "▴"; }
+@media (max-width: 860px) {
+  .hero-ed { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
+  .hero-ed-main, .hero-ed-side { display: contents; }
+  .hero-ed .ed-canvas { order: 1; } .hero-ed .ed-pal { order: 2; } .hero-ed .ed-save { order: 3; } .hero-ed .ed-prev { order: 4; } .hero-ed .ed-tpl { order: 5; } .hero-ed .hero-ai { order: 6; }
+  .hero-ed .ed-save .btn { flex: 1; justify-content: center; }
+}
+/* trophies: bronze, silver, gold (line icons) */
+.hero-tr .cup, .rpg-msg .cup, .hero-party .ic { display: inline-flex; }
+.hero-tr .cup { width: 30px; height: 30px; color: var(--rw-sub); }
+.hero-tr .cup svg, .rpg-msg .cup svg { width: 100%; height: 100%; }
+.rpg-msg .cup { width: 26px; height: 26px; flex: none; }
+.cup.t1 { color: #c07a3e; } .cup.t2 { color: #9aa6b6; } .cup.t3 { color: #e0a800; }
+[data-mode="adv"] .cup.t2 { color: #dfe5ee; } [data-mode="adv"] .cup.t3 { color: #ffd76a; }
+.rpg-msg .rpg-win p > .ic { width: 22px; height: 22px; flex: none; }
+/* "you got …!" in the normal look: a small note in the corner (the page stays usable) */
+.rpg-msg.soft { inset: auto 16px 16px auto; padding: 0; background: none; place-items: end; width: min(440px, calc(100vw - 32px)); }
+.rpg-msg.soft .rpg-win { width: 100%; font-size: .92rem; gap: 10px; box-shadow: 0 10px 30px rgba(15,23,42,.18); }
+@media (max-width: 760px) { .rpg-msg.soft { inset: auto 8px calc(72px + env(safe-area-inset-bottom)) 8px; width: auto; } }

@@ -1,10 +1,11 @@
 /* The adventure screens (冒険): #/hero (status), #/hero/edit (the pixel avatar), the party of the class,
  * and the "you got …!" message. Everything is worked out by hero.js from the progress. */
 import { t, th, esc } from './i18n.js';
-import { getMode, modeBtnHTML, copyText } from './ui.js';
+import { getMode, modeBtnHTML, copyText, I } from './ui.js';
+import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
 import { LV_CHAPTERS } from './level.js';
-import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, heroOf, TROPHIES, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroPublicOk } from './hero.js';
+import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, heroOf, TROPHIES, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt } from './hero.js';
 
 let C = null;   // { S, render, save, backend, toast }
 export function installHero(ctx) { C = ctx; }
@@ -14,6 +15,10 @@ const H = (k, v) => `<span class="tx">${th(k, L(), v && Object.fromEntries(Objec
 const rec = () => (C.S.progress.hero = Object.assign({ a: '', t: 'novice', seen: null, at: 0 }, C.S.progress.hero));
 const myName = () => (C.S.klass && C.S.klass.nickname) || T('hero.you');
 export const myAvatar = () => { const a = rec().a; return avOk(a) ? a : AV_TEMPLATES.knight; };
+/** the adventure can be switched off for the whole app (features.js) */
+export const heroOn = () => FEATURES.hero !== false;
+const ic = k => `<span class="ic" aria-hidden="true">${I[k]}</span>`;
+const cupHTML = tier => `<span class="cup t${tier}" aria-hidden="true">${I.trophy}</span>`;
 
 /* ---------- names ---------- */
 export const weaponName = (ch, g) => g ? T('hero.wname', { g: T(`hero.g${g}`), w: T(`hero.w.${WEAPON_OF[ch]}`) }) : T(`hero.w.${WEAPON_OF[ch]}`);
@@ -25,28 +30,28 @@ export function heroHTML() {
   const h = heroOf(C.S.progress), me = rec(), titles = titlesOf(h), tr = trophiesOf(h), cur = titles.some(x => x.id === me.t) ? me.t : 'novice';
   const nextCh = h.lv < LV_CHAPTERS.length ? LV_CHAPTERS[h.lv] : null;
   const status = win(H('hero.status'), `<div class="hero-top">
-      <div class="hero-av">${heroSVG(heroPublic(C.S.progress), 168, esc(myName()))}<a class="btn btn-ghost btn-sm" href="#/hero/edit">🎨 ${H('hero.draw')}</a></div>
+      <div class="hero-av">${heroSVG(heroPublic(C.S.progress), 168, esc(myName()))}<a class="btn btn-ghost btn-sm" href="#/hero/edit">${I.palette}${H('hero.draw')}</a></div>
       <div class="hero-st"><p class="hero-name">${esc(myName())}</p>
         <p class="hero-title">〈${esc(titleName(cur))}〉</p>
         <p class="hero-lv">Lv <b>${h.lv}</b></p>
         <p class="small">${nextCh ? H('hero.lvNext', { ch: T('ch.' + nextCh) }) : H('hero.lvTop')} <a href="#/level">${H('hero.toLevel')} →</a></p>
         <label class="fld hero-tsel"><span>${H('hero.titleSel')}</span><select data-hero-title>${titles.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(T(x.key, x.vars))}</option>`).join('')}</select></label>
         <p class="muted small">${H('hero.titleTip', { n: titles.length })}</p></div></div>
-      <p class="muted small hero-look">✨ ${H('hero.lookTip')}</p>`);
+      <p class="muted small hero-look">${ic('sparkle')} ${H('hero.lookTip')}</p>`);
   const held = heroPublic(C.S.progress).h;
   const equip = win(H('hero.equip'), `<p class="muted small">${H('hero.equipTip')}</p><ul class="hero-weapons">${RK_CHAPTERS.map(ch => { const g = h.w[ch], nx = weaponNext(g);
       return `<li class="g${g}">${weaponSVG(WEAPON_OF[ch], g, 40)}<div><b>${g ? esc(weaponName(ch, g)) : `<span class="muted">${H('hero.noWeapon', { w: T(`hero.w.${WEAPON_OF[ch]}`) })}</span>`}</b>
-        <small class="mono">${esc(SYNTAX_OF[ch])}</small><small class="muted">${nx ? H('hero.next', { tier: T('rk.tier.' + nx.tier), rank: nx.rank, w: weaponName(ch, g + 1) }) : H('hero.max')}</small></div>${g ? (held === ch ? `<span class="hero-held">✋ ${H('hero.holding')}</span>` : `<button type="button" class="btn btn-ghost btn-xs hero-hold" data-hero-hold="${ch}">✋ ${H('hero.hold')}</button>`) : ''}</li>`; }).join('')}</ul>
+        <small class="mono">${esc(SYNTAX_OF[ch])}</small><small class="muted">${nx ? H('hero.next', { tier: T('rk.tier.' + nx.tier).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'), rank: nx.rank, w: weaponName(ch, g + 1) }) : H('hero.max')}</small></div>${g ? (held === ch ? `<span class="hero-held">${ic('hand')} ${H('hero.holding')}</span>` : `<button type="button" class="btn btn-ghost btn-xs hero-hold" data-hero-hold="${ch}">${I.hand}${H('hero.hold')}</button>`) : ''}</li>`; }).join('')}</ul>
     <p class="small"><a href="#/rank">${H('hero.toRank')} →</a></p>`);
   const q = h.q, bar = (n, m) => `<span class="hero-bar"><i style="width:${m ? Math.round(n / m * 100) : 0}%"></i></span><b>${n} / ${m}</b>`;
   const quest = win(H('hero.quest'), `<div class="hero-q">
       <div><h3>HackerRank</h3>${['sel', 'rel', 'agg'].map(a => `<p class="hero-qrow"><span>${H('hr.area.' + a)}</span>${bar(q.areas[a].n, q.areas[a].m)}</p>`).join('')}
-        <p class="hero-qrow boss"><span>👹 ${H('hero.boss')}</span><b>${q.mockBest === null ? H('hero.notYet') : H('hero.bossBest', { n: q.mockBest })}</b></p><a class="btn btn-ghost btn-sm" href="#/hr">${H('hero.go')}</a></div>
+        <p class="hero-qrow boss"><span>${ic('skull')} ${H('hero.boss')}</span><b>${q.mockBest === null ? H('hero.notYet') : H('hero.bossBest', { n: q.mockBest })}</b></p><a class="btn btn-ghost btn-sm" href="#/hr">${H('hero.go')}</a></div>
       <div><h3>paiza</h3><p class="hero-pz">${[1, 2, 3, 4, 5].map(lv => `<span class="${q.pzCleared.includes(lv) ? 'on' : ''}">Lv${lv}</span>`).join('')}</p>
         <p class="small">${q.pzLv ? H('hero.pzLv', { n: q.pzLv }) : H('hero.notYet')}</p><a class="btn btn-ghost btn-sm" href="#/pz">${H('hero.go')}</a></div></div>`);
   const shelf = win(`${H('hero.trophies')} <small>${tr.length} / ${TROPHIES.length}</small>`, `<ul class="hero-tr">${TROPHIES.map(([id, tier]) => { const ok = tr.includes(id);
-      return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}"><span class="cup" aria-hidden="true">${ok ? ['🥉', '🥈', '🏆'][tier - 1] : '❔'}</span><b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`);
-  return `<div class="hero-page"><header class="page-head"><h1>⚔️ ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
+      return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`);
+  return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
       <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p></header>
     <div class="hero-grid">${status}${equip}</div>${quest}${shelf}${partyHTML()}</div>`;
 }
@@ -58,13 +63,19 @@ export function loadParty(force) {
   if (party.cid !== k.id) Object.assign(party, { cid: k.id, rows: undefined, at: 0 });
   if (party.rows === 'loading' || (!force && party.rows !== undefined && Date.now() - party.at < 60000)) return;
   party.rows = 'loading';
-  C.backend.classHeroes(k.id).then(r => { party.rows = r; }, () => { party.rows = null; }).then(() => { party.at = Date.now(); if (C.S.route.view === 'hero' || C.S.route.kind === 'rank') C.render(); });
+  C.backend.classHeroes(k.id).then(r => {
+    party.rows = r;
+    // this student's own look, as the class has it: newer when changed on another device or reset by the teacher
+    const own = Array.isArray(r) && ready ? r.find(x => x.nickname === k.nickname) : null;
+    if (own && heroAdopt(C.S.progress, own.hero)) C.save();
+  }, () => { party.rows = null; }).then(() => { party.at = Date.now(); if (C.S.route.view === 'hero' || C.S.route.kind === 'rank') C.render(); });
 }
 /** nickname → public hero, for the class (empty until loaded) */
 export function classHeroMap() {
   loadParty();
   const m = new Map();
-  if (Array.isArray(party.rows)) party.rows.forEach(r => { if (heroPublicOk(r.hero)) m.set(r.nickname, r.hero); });
+  if (!heroOn()) return m;
+  if (Array.isArray(party.rows)) party.rows.forEach(r => { const x = heroClean(r.hero); if (x && typeof r.nickname === 'string') m.set(r.nickname, x); });
   if (C.S.klass) m.set(C.S.klass.nickname, heroPublic(C.S.progress));
   return m;
 }
@@ -73,53 +84,71 @@ function partyHTML() {
   const m = classHeroMap(), rows = [...m.entries()].sort((a, b) => (b[1].lv - a[1].lv) || (b[1].tr - a[1].tr));
   const body = party.rows === 'loading' || party.rows === undefined ? `<p class="muted small">${H('rk.loading')}</p>`
     : party.rows === null ? `<p class="muted small">${H('hero.partyDb')}</p>`
-      : `<ul class="hero-party">${rows.map(([n, x]) => `<li class="${n === C.S.klass.nickname ? 'me' : ''}">${heroSVG(x, 84, esc(n))}<b>${esc(n)}</b><small>〈${esc(titleName(x.t))}〉</small><small>Lv ${x.lv} · 🏆 ${x.tr}</small>
+      : `<ul class="hero-party">${rows.map(([n, x]) => `<li class="${n === C.S.klass.nickname ? 'me' : ''}">${heroSVG(x, 84, esc(n))}<b>${esc(n)}</b><small>〈${esc(titleName(x.t))}〉</small><small>Lv ${+x.lv || 0} · ${ic('trophy')} ${+x.tr || 0}</small>
           <span class="hero-mini">${RK_CHAPTERS.map((ch, i) => weaponSVG(WEAPON_OF[ch], +String(x.w || '')[i] || 0, 16)).join('')}</span></li>`).join('')}</ul>`;
   return win(`${H('hero.party')} <small>${C.S.klass ? esc(C.S.klass.name) : ''}</small>`, `<p class="muted small">${H('hero.partyLead')}</p>${body}`);
 }
 
 /* ---------- the avatar editor ---------- */
-const ed = { cells: null, c: '1b1b25', tool: 'pen', mirror: false, undo: [], down: false, what: '', base: false, csv: '', msg: '' };
+const ed = { cells: null, c: '1b1b25', tool: 'pen', mirror: false, undo: [], down: false, what: '', base: false, csv: '', msg: '', fromDraft: false };
 const BASE = PALETTE.slice(1, 16).map(x => x.slice(1));
 const trophyN = () => trophiesOf(heroOf(C.S.progress)).length;
 const isOpen = c => !SPECIAL[c] || SPECIAL_NEED[c] <= trophyN();
+/* a drawing not saved yet stays in this browser (leaving the page or reloading does not lose it) */
+const DRAFT = 'sqlp.avDraft';
+const cellOk = c => c === '' || /^[0-9a-f]{6}$/.test(c) || (typeof c === 'string' && c.length === 1 && !!SPECIAL[c]);
+function draftGet() {
+  try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); return d && Array.isArray(d.cells) && d.cells.length === AV * AV && d.cells.every(cellOk) ? d.cells : null; } catch (e) { return null; }
+}
+const draftDel = () => { try { localStorage.removeItem(DRAFT); } catch (e) { /* private window */ } };
+const savedCells = () => (avCells(rec().a) || avCells(AV_TEMPLATES.knight)).slice();
+const dirty = () => !!ed.cells && ed.cells.join() !== savedCells().join();
+/** after every change: keep the drawing if it is not the saved one */
+function keepDraft() {
+  if (!ed.cells) return;
+  if (!dirty()) { draftDel(); return; }
+  try { localStorage.setItem(DRAFT, JSON.stringify({ cells: ed.cells, at: Date.now() })); } catch (e) { /* private window */ }
+}
 function swatch(c, label, extra = '') {
   const lock = !isOpen(c), on = ed.tool !== 'erase' && ed.c === c;
   const tip = lock ? T('hero.colorLock', { n: SPECIAL_NEED[c] }) : label;
-  return `<button type="button" class="${on ? 'on' : ''} ${lock ? 'lock' : ''} ${SPECIAL[c] ? 'sp' : ''} ${extra}" ${lock ? 'disabled' : ''} data-hero-c="${c}" style="background:${avCss(c)}" title="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${on}">${lock ? '🔒' : ''}</button>`;
+  return `<button type="button" class="${on ? 'on' : ''} ${lock ? 'lock' : ''} ${SPECIAL[c] ? 'sp' : ''} ${extra}" ${lock ? 'disabled' : ''} data-hero-c="${c}" style="background:${avCss(c)}" title="${esc(tip)}" aria-label="${esc(tip)}" aria-pressed="${on}">${lock ? I.lock : ''}</button>`;
 }
 export function editHTML() {
-  if (ed.cells === null) ed.cells = (avCells(rec().a) || avCells(AV_TEMPLATES.knight)).slice();
+  if (ed.cells === null) { const d = draftGet(), saved = savedCells(); ed.cells = d ? d.slice() : saved; ed.fromDraft = !!d && d.join() !== saved.join(); }
   const cells = ed.cells.map((v, i) => `<i data-av="${i}" style="${v ? `background:${avCss(v)}` : ''}"></i>`).join('');
-  const tool = (k, ic) => `<button type="button" class="btn btn-ghost btn-sm ${ed.tool === k ? 'on' : ''}" data-hero-tool="${k}" aria-pressed="${ed.tool === k}">${ic} ${H('hero.' + k)}</button>`;
+  const tool = (k, icon) => `<button type="button" class="btn btn-ghost btn-sm ${ed.tool === k ? 'on' : ''}" data-hero-tool="${k}" aria-pressed="${ed.tool === k}">${I[icon]}${H('hero.' + k)}</button>`;
   const used = [...new Set(ed.cells.filter(c => c && !SPECIAL[c] && !BASE.includes(c)))].slice(0, 16);
   const cur = ed.c && !SPECIAL[ed.c] ? '#' + ed.c : '#1b1b25';
-  const palette = `<div class="rpg-win"><h2 class="rpg-h">${H('hero.palette')}</h2>
+  const tools = `<div class="row-btns left av-tools">${tool('pen', 'pen')}${tool('fill', 'bucket')}${tool('erase', 'eraser')}
+      <button type="button" class="btn btn-ghost btn-sm ${ed.mirror ? 'on' : ''}" data-hero-do="mirror" aria-pressed="${ed.mirror}">${I.mirror}${H('hero.mirror')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="undo" ${ed.undo.length ? '' : 'disabled'}>${I.undo}${H('hero.undo')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="clear">${I.trash}${H('hero.clear')}</button></div>`;
+  const palette = `<div class="rpg-win ed-pal"><h2 class="rpg-h">${H('hero.palette')}</h2>
       <p class="av-sub">${H('hero.base')}</p><div class="av-pal">${BASE.map(c => swatch(c, '#' + c.toUpperCase())).join('')}<button type="button" class="clear ${ed.tool === 'erase' ? 'on' : ''}" data-hero-tool="erase" title="${esc(T('hero.erase'))}" aria-label="${esc(T('hero.erase'))}"></button></div>
       <p class="av-sub">${H('hero.free')}</p><div class="av-free"><input type="color" value="${cur}" data-hero-pick aria-label="${esc(T('hero.free'))}"><code data-hero-hex>${esc(cur.toUpperCase())}</code></div>
       ${used.length ? `<p class="av-sub">${H('hero.used')}</p><div class="av-pal">${used.map(c => swatch(c, '#' + c.toUpperCase())).join('')}</div>` : ''}
-      <p class="av-sub">${H('hero.special')}</p><div class="av-pal">${Object.keys(SPECIAL).map(c => swatch(c, specialName(c))).join('')}</div>
-      <div class="row-btns left">${tool('pen', '✏️')}${tool('fill', '🪣')}${tool('erase', '🧽')}</div>
-      <div class="row-btns left"><button type="button" class="btn btn-ghost btn-sm ${ed.mirror ? 'on' : ''}" data-hero-do="mirror" aria-pressed="${ed.mirror}">↔️ ${H('hero.mirror')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="undo" ${ed.undo.length ? '' : 'disabled'}>↩️ ${H('hero.undo')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="clear">🗑 ${H('hero.clear')}</button></div></div>`;
-  const ai = `<div class="rpg-win hero-ai"><h2 class="rpg-h">🤖 ${H('hero.ai')}</h2>
+      <p class="av-sub">${H('hero.special')}</p><div class="av-pal">${Object.keys(SPECIAL).map(c => swatch(c, specialName(c))).join('')}</div></div>`;
+  const ai = `<details class="rpg-win hero-ai" ${ed.csv || ed.msg ? 'open' : ''}><summary class="rpg-h">${ic('sparkle')} ${H('hero.ai')}</summary>
       <p class="small muted">${H('hero.aiLead')}</p>
       <ol class="hero-ai-steps">
         <li><label class="fld"><span>${H('hero.aiWhat')}</span><input type="text" data-hero-ai="what" value="${esc(ed.what)}" placeholder="${esc(T('hero.aiWhatPh'))}" maxlength="200"></label>
           <label class="chk"><input type="checkbox" data-hero-ai="base" ${ed.base ? 'checked' : ''}><span>${H('hero.aiBase')}</span></label>
-          <button type="button" class="btn btn-ghost btn-sm" data-hero-do="aiCopy">📋 ${H('hero.aiCopy')}</button></li>
+          <button type="button" class="btn btn-ghost btn-sm" data-hero-do="aiCopy">${I.copy}${H('hero.aiCopy')}</button></li>
         <li><label class="fld"><span>${H('hero.aiPaste')}</span><textarea data-hero-ai="csv" rows="4" spellcheck="false" placeholder="-,-,#1B1B25,#1B1B25,…">${esc(ed.csv)}</textarea></label>
-          <div class="row-btns left"><button type="button" class="btn btn-primary btn-sm" data-hero-do="aiLoad">🎨 ${H('hero.aiLoad')}</button><label class="btn btn-ghost btn-sm">📄 ${H('hero.aiFile')}<input type="file" accept=".csv,.txt,text/csv,text/plain" data-hero-ai-file hidden></label></div>
+          <div class="row-btns left"><button type="button" class="btn btn-primary btn-sm" data-hero-do="aiLoad">${I.palette}${H('hero.aiLoad')}</button><label class="btn btn-ghost btn-sm">${I.paper}${H('hero.aiFile')}<input type="file" accept=".csv,.txt,text/csv,text/plain" data-hero-ai-file hidden></label></div>
           <div class="hero-ai-msg small" data-hero-ai-msg role="status">${ed.msg}</div></li>
       </ol>
       <details class="small"><summary>${H('hero.aiFormat')}</summary><p class="muted">${H('hero.aiTip', { names: Object.keys(SPECIAL).map(specialName).join(', ') })}</p></details>
-      <div class="row-btns left"><button type="button" class="btn btn-ghost btn-sm" data-hero-do="csvOut">⬇ ${H('hero.csvOut')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="csvCopy">📋 ${H('hero.csvCopy')}</button></div></div>`;
-  return `<div class="hero-page hero-edit"><header class="page-head"><h1>🎨 ${H('hero.draw')}</h1><p class="muted">${H('hero.editTip')}</p></header>
+      <div class="row-btns left"><button type="button" class="btn btn-ghost btn-sm" data-hero-do="csvOut">${I.download}${H('hero.csvOut')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="csvCopy">${I.copy}${H('hero.csvCopy')}</button></div></details>`;
+  const draft = ed.fromDraft ? `<p class="hero-draft small" role="status">${ic('alert')} ${H('hero.draft')} <button type="button" class="btn btn-ghost btn-xs" data-hero-do="dropDraft">${I.undo}${H('hero.draftDrop')}</button></p>` : '';
+  // desktop: the canvas and the AI on the left; colours, saving, preview and starting points on the right.
+  // phone (one column, see app.css): canvas → colours → save → preview → starting points → AI
+  return `<div class="hero-page hero-edit"><header class="page-head"><h1>${ic('palette')} ${H('hero.draw')}</h1><p class="muted">${H('hero.editTip')}</p>${draft}</header>
     <div class="hero-ed">
-      <div class="hero-ed-main"><div class="rpg-win"><div class="av-grid ${ed.mirror ? 'mirror' : ''}" data-av-grid style="--n:${AV}">${cells}</div></div>${ai}</div>
+      <div class="hero-ed-main"><div class="rpg-win ed-canvas"><div class="av-grid ${ed.mirror ? 'mirror' : ''}" data-av-grid style="--n:${AV}">${cells}</div>${tools}</div>${ai}</div>
       <div class="hero-ed-side">${palette}
-        <div class="rpg-win"><h2 class="rpg-h">${H('hero.tpl')}</h2><div class="av-tpls">${Object.keys(AV_TEMPLATES).map(k => `<button type="button" data-hero-tpl="${k}">${avatarSVG(AV_TEMPLATES[k], 48)}<small>${H(`hero.tpl.${k}`)}</small></button>`).join('')}</div></div>
-        <div class="rpg-win hero-prev"><h2 class="rpg-h">${H('hero.preview')}</h2><div data-av-prev>${avatarSVG(ed.cells, 96)}${avatarSVG(ed.cells, 32)}</div></div>
-        <div class="row-btns left"><button type="button" class="btn btn-primary" data-hero-do="save">💾 ${H('hero.save')}</button><a class="btn btn-ghost" href="#/hero" data-hero-do="cancel">${H('hero.cancel')}</a></div>
+        <div class="row-btns left ed-save"><button type="button" class="btn btn-primary" data-hero-do="save">${I.save}${H('hero.save')}</button><a class="btn btn-ghost" href="#/hero" data-hero-do="cancel">${H('hero.cancel')}</a></div>
+        <div class="rpg-win hero-prev ed-prev"><h2 class="rpg-h">${H('hero.preview')}</h2><div data-av-prev>${avatarSVG(ed.cells, 96)}${avatarSVG(ed.cells, 32)}</div></div>
+        <div class="rpg-win ed-tpl"><h2 class="rpg-h">${H('hero.tpl')}</h2><div class="av-tpls">${Object.keys(AV_TEMPLATES).map(k => `<button type="button" data-hero-tpl="${k}">${avatarSVG(AV_TEMPLATES[k], 48)}<small>${H(`hero.tpl.${k}`)}</small></button>`).join('')}</div></div>
       </div></div></div>`;
 }
 function paintAt(i) {
@@ -136,7 +165,9 @@ function drawGrid() {
 }
 const drawPrev = () => { const p = document.querySelector('[data-av-prev]'); if (p) p.innerHTML = avatarSVG(ed.cells, 96) + avatarSVG(ed.cells, 32); };
 const pushUndo = () => { ed.undo.push(ed.cells.slice()); if (ed.undo.length > 40) ed.undo.shift(); };
-export function editLeave() { Object.assign(ed, { cells: null, undo: [], msg: '', csv: '' }); }
+/** leaving the editor: the drawing not saved yet stays (in this browser) for next time */
+const resetEd = () => Object.assign(ed, { cells: null, undo: [], msg: '', csv: '', down: false, fromDraft: false });
+export function editLeave() { if (ed.cells) keepDraft(); resetEd(); }
 
 /* ---------- AI: the prompt to copy, and the CSV it gives back ---------- */
 function aiPrompt() {
@@ -154,14 +185,14 @@ function aiPrompt() {
 function aiLoad(text) {
   const r = avFromCSV(text, isOpen), box = document.querySelector('[data-hero-ai-msg]');
   if (!r || !r.colored) { ed.msg = `<p class="bad">${H('hero.aiNone')}</p>`; if (box) box.innerHTML = ed.msg; return; }
-  pushUndo(); ed.cells = r.cells;
+  pushUndo(); ed.cells = r.cells; keepDraft();
   const notes = [H('hero.aiDone', { n: r.colored })];
   if (r.rows !== AV) notes.push(H('hero.aiFixRows', { n: r.rows }));
   if (r.cols) notes.push(H('hero.aiFixCols', { n: r.cols }));
   if (r.bad) notes.push(H('hero.aiFixBad', { n: r.bad }));
   if (r.lock) notes.push(H('hero.aiFixLock', { n: r.lock }));
   if (r.colors) notes.push(H('hero.aiFixMany', { n: r.colors }));
-  ed.msg = notes.map((x, i) => `<p class="${i ? 'warn' : 'ok'}">${i ? '⚠️' : '✅'} ${x}</p>`).join('');
+  ed.msg = notes.map((x, i) => `<p class="${i ? 'warn' : 'ok'}">${ic(i ? 'alert' : 'check')} ${x}</p>`).join('');
   C.render();
 }
 function download(name, text) {
@@ -171,33 +202,56 @@ function download(name, text) {
 
 /* ---------- "you got …!" (after a test, on the next screen) ---------- */
 export function heroNews() {
+  if (!heroOn()) return '';
   const me = rec(), ids = earnedIds(heroOf(C.S.progress));
   if (!Array.isArray(me.seen)) { me.seen = ids; C.save(); return ''; }   // the first time: what was there already is not news
   const fresh = ids.filter(id => !me.seen.includes(id));
   if (!fresh.length) return '';
-  const who = esc(myName()), line = id => {
+  const line = id => {
     const [k, a, b] = id.split(':');
     if (k === 'w') return `${weaponSVG(WEAPON_OF[a], +b, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b) })}`;
-    if (k === 'lv') return `⬆️ ${H('hero.gotLv', { who: myName(), n: a })}`;
+    if (k === 'lv') return `${ic('up')} ${H('hero.gotLv', { who: myName(), n: a })}`;
     if (k === 'c') return `<span class="hero-sw" style="background:${avCss((+a).toString(36))}"></span> ${H('hero.gotColor')}`;
-    return `${['🥉', '🥈', '🏆'][((TROPHIES.find(x => x[0] === a) || [])[1] || 1) - 1]} ${H('hero.gotTrophy', { what: T(`hero.tr.${a}.n`) })}`;
+    return `${cupHTML((TROPHIES.find(x => x[0] === a) || [])[1] || 1)} ${H('hero.gotTrophy', { what: T(`hero.tr.${a}.n`) })}`;
   };
   // the best of each weapon only (getting 鉄 also passes 木)
   const lastC = fresh.filter(id => id.startsWith('c:')).pop();
   const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d)$/.exec(id), l = /^lv:(\d)$/.exec(id); return m ? !fresh.includes(`w:${m[1]}:${+m[2] + 1}`) : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : true; });
-  void who;
-  return `<div class="rpg-msg" role="dialog" aria-modal="true" data-hero-news><div class="rpg-win">${heroSVG(heroPublic(C.S.progress), 84)}<div>${shown.map(id => `<p>${line(id)}</p>`).join('')}</div>
-    <div class="row-btns"><a class="btn btn-ghost btn-sm" href="#/hero" data-hero-do="newsOk">${H('hero.see')}</a><button type="button" class="btn btn-primary btn-sm" data-hero-do="newsOk" autofocus>▼ ${H('hero.ok')}</button></div></div></div>`;
+  const adv = getMode() === 'adv', here = C.S.route.view === 'hero' && !C.S.route.sub;
+  return `<div class="rpg-msg ${adv ? '' : 'soft'}" ${adv ? 'role="dialog" aria-modal="true"' : 'role="status"'} aria-label="${esc(T('nav.hero'))}" data-hero-news><div class="rpg-win">${heroSVG(heroPublic(C.S.progress), adv ? 84 : 56)}<div>${shown.map(id => `<p>${line(id)}</p>`).join('')}</div>
+    <div class="row-btns">${here ? '' : `<a class="btn btn-ghost btn-sm" href="#/hero" data-hero-do="newsOk">${H('hero.see')}</a>`}<button type="button" class="btn btn-primary btn-sm" data-hero-do="newsOk" autofocus>${adv ? '▼ ' : ''}${H('hero.ok')}</button></div></div></div>`;
+}
+/** after the news was put on the page: the message window takes the keyboard (Tab stays in it, Esc closes it) */
+export function heroNewsFocus() {
+  const n = document.querySelector('[data-hero-news]:not(.soft)'); if (!n) return;
+  const b = n.querySelector('button[data-hero-do="newsOk"]'); if (b && !n.contains(document.activeElement)) b.focus({ preventScroll: true });
+}
+function closeNews() {
+  const me = rec(); me.seen = earnedIds(heroOf(C.S.progress)); C.save();
+  const n = document.querySelector('[data-hero-news]'); if (n) n.remove();
 }
 
 /* ---------- the class sees the public part: saved to members.hero when it changes ---------- */
-let sent = '', sendT = 0;
+let sent = '', sendT = 0, ready = false, failS = '', failAt = 0;
 export function heroSync() {
-  const k = C.S.klass; if (!k || !C.backend.enabled) return;
+  const k = C.S.klass; if (!k || !C.backend.enabled || !heroOn() || !ready) return;
   const pub = heroPublic(C.S.progress), s = k.id + JSON.stringify(pub);
-  if (s === sent) return;
+  if (s === sent || (s === failS && Date.now() - failAt < 5 * 60000)) return;   // a failed save is tried again after 5 minutes (or when it changes)
   clearTimeout(sendT);
-  sendT = setTimeout(() => { C.backend.saveHero(k.id, pub).then(ok => { if (ok) { sent = s; const m = party.rows; if (Array.isArray(m)) { const r = m.find(x => x.nickname === k.nickname); if (r) r.hero = pub; } } }, () => {}); }, 1500);
+  const failed = () => { failS = s; failAt = Date.now(); };
+  sendT = setTimeout(() => { C.backend.saveHero(k.id, pub).then(ok => { if (!ok) return failed(); sent = s; failS = ''; const m = party.rows; if (Array.isArray(m)) { const r = m.find(x => x.nickname === k.nickname); if (r) r.hero = pub; } }, failed); }, 1500);
+}
+/**
+ * Once the class log has been read (student.js restoreFromServer): the look saved in the class (srv = this student's
+ * members.hero) comes onto this device if it is newer, what came from another device is not news, and saving starts.
+ * Before this, a new device would have sent its empty look over the one the class had. true if the look changed.
+ */
+export function heroReady(srv, restored) {
+  const changed = srv ? heroAdopt(C.S.progress, srv) : false;
+  if (changed || restored) { const me = rec(); if (Array.isArray(me.seen)) me.seen = [...new Set([...me.seen, ...earnedIds(heroOf(C.S.progress))])]; C.save(); }
+  ready = true;
+  heroSync();
+  return changed;
 }
 
 /* ---------- events ---------- */
@@ -225,23 +279,35 @@ if (typeof document !== 'undefined') {
     e.preventDefault(); pushUndo(); ed.down = true; paintAt(+c.dataset.av);
   });
   document.addEventListener('pointermove', e => { if (!ed.down || ed.tool === 'fill') return; const c = cellOf(e); if (c) paintAt(+c.dataset.av); });
-  document.addEventListener('pointerup', () => { if (!ed.down) return; ed.down = false; drawPrev(); const u = document.querySelector('[data-hero-do="undo"]'); if (u) u.disabled = !ed.undo.length; });
+  const strokeEnd = () => { if (!ed.down) return; ed.down = false; drawPrev(); keepDraft(); const u = document.querySelector('[data-hero-do="undo"]'); if (u) u.disabled = !ed.undo.length; };
+  document.addEventListener('pointerup', strokeEnd);
+  document.addEventListener('pointercancel', strokeEnd);
+  window.addEventListener('blur', strokeEnd);   // the button let go outside the window
+  document.addEventListener('keydown', e => {
+    const n = document.querySelector('[data-hero-news]'); if (!n || !C) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeNews(); return; }
+    if (e.key !== 'Tab' || n.classList.contains('soft')) return;
+    const f = [...n.querySelectorAll('a[href], button:not([disabled])')]; if (!f.length) return;
+    const i = f.indexOf(document.activeElement);
+    if (i < 0 || (!e.shiftKey && i === f.length - 1) || (e.shiftKey && i === 0)) { e.preventDefault(); f[i < 0 || !e.shiftKey ? 0 : f.length - 1].focus(); }
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-hero-c], [data-hero-tool], [data-hero-do], [data-hero-tpl], [data-hero-hold]'); if (!b || !C) return;
     if (b.dataset.heroHold) { const me = rec(); me.h = b.dataset.heroHold; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (b.dataset.heroC !== undefined) { ed.c = b.dataset.heroC; if (ed.tool === 'erase') ed.tool = 'pen'; return C.render(); }
     if (b.dataset.heroTool) { ed.tool = b.dataset.heroTool; return C.render(); }
-    if (b.dataset.heroTpl) { const t = avCells(AV_TEMPLATES[b.dataset.heroTpl]); if (ed.cells.join() !== t.join() && !confirm(T('hero.tplConfirm'))) return; pushUndo(); ed.cells = t.slice(); return C.render(); }
+    if (b.dataset.heroTpl) { const t = avCells(AV_TEMPLATES[b.dataset.heroTpl]); if (ed.cells.join() !== t.join() && !confirm(T('hero.tplConfirm'))) return; pushUndo(); ed.cells = t.slice(); keepDraft(); return C.render(); }
     const d = b.dataset.heroDo;
     if (d === 'mirror') { ed.mirror = !ed.mirror; return C.render(); }
-    if (d === 'undo') { if (ed.undo.length) ed.cells = ed.undo.pop(); return C.render(); }
-    if (d === 'clear') { if (!confirm(T('hero.clearConfirm'))) return; pushUndo(); ed.cells = avCells(AV_EMPTY).slice(); return C.render(); }
+    if (d === 'undo') { if (ed.undo.length) ed.cells = ed.undo.pop(); keepDraft(); return C.render(); }
+    if (d === 'clear') { if (!confirm(T('hero.clearConfirm'))) return; pushUndo(); ed.cells = avCells(AV_EMPTY).slice(); keepDraft(); return C.render(); }
+    if (d === 'dropDraft') { pushUndo(); ed.cells = savedCells(); ed.fromDraft = false; draftDel(); return C.render(); }
     if (d === 'aiCopy') { copyText(aiPrompt(), () => C.toast && C.toast(T('hero.aiCopied'))); return; }
     if (d === 'aiLoad') { const ta = document.querySelector('[data-hero-ai="csv"]'); ed.csv = ta ? ta.value : ed.csv; aiLoad(ed.csv); return; }
     if (d === 'csvOut') { download('avatar.csv', avToCSV(ed.cells)); return; }
     if (d === 'csvCopy') { copyText(avToCSV(ed.cells), () => C.toast && C.toast(T('hero.csvCopied'))); return; }
-    if (d === 'save') { const me = rec(); me.a = avEncode(ed.cells); me.at = Date.now(); C.save(); heroSync(); editLeave(); if (C.toast) C.toast(T('hero.saved')); location.hash = '#/hero'; return; }
-    if (d === 'cancel') { editLeave(); return; }
-    if (d === 'newsOk') { const me = rec(); me.seen = earnedIds(heroOf(C.S.progress)); C.save(); const n = document.querySelector('[data-hero-news]'); if (n) n.remove(); if (b.tagName !== 'A') e.preventDefault(); }
+    if (d === 'save') { const me = rec(); me.a = avEncode(ed.cells); me.at = Date.now(); C.save(); heroSync(); resetEd(); draftDel(); if (C.toast) C.toast(T('hero.saved')); location.hash = '#/hero'; return; }
+    if (d === 'cancel') { if (dirty() && !confirm(T('hero.cancelConfirm'))) { e.preventDefault(); return; } resetEd(); draftDel(); return; }
+    if (d === 'newsOk') { closeNews(); if (b.tagName !== 'A') e.preventDefault(); }
   });
 }
