@@ -8,6 +8,7 @@ import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places, qbLiveClean, qbAchieve } from './battle.js';
+import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, raidClean, raidSVG, raidCpuDmg, raidLevel } from './raid.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -43,13 +44,14 @@ let LIVE = null;   // { bid, hidden | teams | people, got }
 const LIVE_OLD = 40000;   // nothing for 40 s (the teacher's page closed): the board goes
 /** a board from the teacher's page (student.js watchClass): kept, and put on the page at once (nothing else is redrawn) */
 export function battleLive(p) {
-  const b = qbOf(C && C.S.klass), x = b && qbLiveClean(p, b.id);
+  const b = qbOf(C && C.S.klass), x = b && (b.mode === 'raid' ? (p && p.bid === b.id && raidClean(p.raid) ? { bid: b.id, raid: raidClean(p.raid) } : null) : qbLiveClean(p, b.id));
   if (!x) return;
   LIVE = Object.assign(x, { got: Date.now() });
   const el = document.getElementById('qb-live'); if (el) el.innerHTML = liveHTML(b);
 }
 function liveHTML(b) {
   if (!LIVE || LIVE.bid !== b.id || Date.now() - LIVE.got > LIVE_OLD || qbPhase(b) !== 'run') return '';
+  if (LIVE.raid) return raidLiveHTML(b, LIVE.raid);
   if (LIVE.hidden) return `<div class="qb-live secret">${I.timer}<b>${H('qb.live.hiddenBig')}</b><span class="muted">${H('qb.live.hidden')}</span></div>`;
   if (LIVE.teams) {
     const tm = teamOf(b), pl = places(LIVE.teams, x => x.avg), mine = LIVE.teams.findIndex(x => x.t === tm);
@@ -62,6 +64,22 @@ function liveHTML(b) {
       <ol class="qb-live-teams">${LIVE.people.slice(0, 3).map((x, k) => `<li class="${x[0] === me ? 'me' : ''}"><span class="qb-place">${pl[k]}</span><span>${esc(x[0])}</span><b>${H('qb.pts', { n: x[1] })}</b></li>`).join('')}</ol></div>`;
   }
   return '';
+}
+
+/* ---------- ボス戦 (raid.js): the boss, its HP and the class's HP, from the teacher's page ---------- */
+const bossName = b => T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'));
+const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
+/** the CPU's next attack, from the battle's start (the same clock as the teacher's page) */
+const cpuNext = b => (b.boss === 'teacher' || !b.start ? null : RAID_EVERY - ((nowMs() - b.start) % RAID_EVERY));
+const nextHTML = b => { const n = cpuNext(b); if (n == null) return ''; const warn = n <= RAID_WARN;
+  return `<span class="raid-next ${warn ? 'warn' : ''}">${H(warn ? 'raid.charging' : 'raid.nextAtk', { n: Math.ceil(n / 1000), d: raidCpuDmg(b) })}</span>`; };
+function raidLiveHTML(b, r) {
+  return `<div class="qb-live raid-live ${r.guard ? 'guard' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b.boss, 64, esc(bossName(b)))}
+    <div class="raid-bars">
+      <div class="raid-hp boss"><span>${esc(bossName(b))}</span><i style="width:${pct(r.hp, r.max)}%"></i><b>${r.hp} / ${r.max}</b></div>
+      <div class="raid-hp party"><span>${H('raid.party')}</span><i style="width:${pct(r.party, RAID_PARTY)}%"></i><b>${r.party} / ${RAID_PARTY}</b></div>
+      ${r.out ? `<b class="raid-out">${H(r.out === 'win' ? 'raid.won' : 'raid.end.lose', { b: bossName(b) })}</b>` : `<span id="raid-next">${nextHTML(b)}</span>${r.guard ? `<span class="raid-next">🛡 ${H('raid.guardOn')}</span>` : ''}`}
+      ${r.log.length ? `<span class="raid-last small">${(([k, who, d]) => (k === 'hit' ? H('raid.log.hit', { who, n: d }) : H('raid.log.' + k, { n: d })))(r.log[r.log.length - 1])}</span>` : ''}</div></div>`;
 }
 
 /* ---------- the session: the problems of this battle on this device ---------- */
@@ -124,6 +142,7 @@ function ensureTick() {
     const el = document.getElementById('qb-time');
     if (el) { const left = ph === 'count' ? b.start - nowMs() : b.end - nowMs(); el.textContent = ph === 'count' ? String(Math.max(1, Math.ceil(left / 1000))) : clock(left); const w = el.closest('.qb-time'); if (w) w.classList.toggle('low', ph === 'run' && left <= 30000); }
     const lv = document.getElementById('qb-live'); if (lv && lv.innerHTML && LIVE && Date.now() - LIVE.got > LIVE_OLD) lv.innerHTML = '';   // the teacher's page stopped sending
+    const nx = b.mode === 'raid' && document.getElementById('raid-next'); if (nx) nx.innerHTML = nextHTML(b);
   }, 250);
 }
 const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -136,7 +155,7 @@ export function battleHTML() {
   if (!r.joined && ph !== 'done') { r.joined = true; C.save(); log(qbJoinRow(b.id)); }
   const left = ph === 'run' ? b.end - nowMs() : 0;
   const head = `<div class="qb-head"><h1>${I.trophy}${H('qb.title')}</h1>
-      ${b.mode === 'team' ? (tm !== null ? teamTag(tm) : `<span class="tag">${H('qb.noTeamShort')}</span>`) : `<span class="tag">${H('qb.solo')}</span>`}
+      ${b.mode === 'team' ? (tm !== null ? teamTag(tm) : `<span class="tag">${H('qb.noTeamShort')}</span>`) : b.mode === 'raid' ? `<span class="tag raid-tag">⚔ ${H('raid.tc.mode')}</span>` : `<span class="tag">${H('qb.solo')}</span>`}
       <span class="qb-score">${H('qb.score')} <b>${r.score}</b></span>
       ${ph === 'run' ? `<span class="qb-time${left <= 30000 ? ' low' : ''}">${I.timer}<b id="qb-time">${clock(left)}</b></span>` : ''}</div>`;
   if (ph === 'ready') return `<main class="wrap narrow qb-page">${head}${waitHTML(b, tm)}</main>`;
@@ -154,7 +173,7 @@ export function battleHTML() {
     <div class="session-layout">
       <aside class="card side-card qb-side" style="--cc:var(--c-${lesson.ch})"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: QB_PTS[type] })}</b></span>
         <h2>${esc(T('L.' + lesson.key + '.title').replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</h2>
-        ${s.flash ? `<p class="qb-plus">+${s.flash.pts}</p>` : ''}
+        ${s.flash ? `<p class="qb-plus">${b.mode === 'raid' ? `⚔ ${H('raid.hitYou', { n: s.flash.pts })}` : `+${s.flash.pts}`}</p>` : ''}
         <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>
       <div class="main" id="ws">${type === 'choice' ? choiceHTML(prob) : C.workspaceHTML(prob)}</div>
     </div></main>`;
@@ -162,9 +181,14 @@ export function battleHTML() {
 function waitHTML(b, tm) {
   const mates = tm === null ? [] : Object.keys(b.assign || {}).filter(n => b.assign[n] === tm && n !== myNick());
   return `<section class="card qb-wait">
-      ${b.mode === 'team' ? (tm !== null ? `<p class="qb-you">${H('qb.youAre')} ${teamTag(tm)}</p>${mates.length ? `<p class="muted small">${H('qb.mates')}: ${mates.map(esc).join('、')}</p>` : ''}` : `<p>${H('qb.noTeam')}</p>`) : `<p class="qb-you">${H('qb.soloLead')}</p>`}
+      ${b.mode === 'raid' ? raidWaitHTML(b) : b.mode === 'team' ? (tm !== null ? `<p class="qb-you">${H('qb.youAre')} ${teamTag(tm)}</p>${mates.length ? `<p class="muted small">${H('qb.mates')}: ${mates.map(esc).join('、')}</p>` : ''}` : `<p>${H('qb.noTeam')}</p>`) : `<p class="qb-you">${H('qb.soloLead')}</p>`}
       <p class="muted">${H('qb.wait', { m: Math.round((b.sec || 300) / 60) })}</p>
       ${rulesHTML()}</section>`;
+}
+function raidWaitHTML(b) {
+  return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
+      <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
+      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 const rulesHTML = () => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: QB_PTS[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>
     <p class="muted small">${H('qb.avgNote')}</p>`;
@@ -185,7 +209,7 @@ function choiceHTML(prob) {
 }
 function doneHTML(b, r, tm) {
   const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
-  const mine = `<section class="card qb-mine"><h2>${H('qb.timeUp')}</h2><p class="qb-big">${H('qb.myScore', { n: r.score })}</p><p class="muted">${H('qb.myOk', { n: r.ok })}${by ? ` (${by})` : ''}</p></section>`;
+  const mine = `<section class="card qb-mine"><h2>${H(b.mode === 'raid' ? 'raid.over' : 'qb.timeUp')}</h2><p class="qb-big">${H(b.mode === 'raid' ? 'raid.myDmg' : 'qb.myScore', { n: r.score })}</p><p class="muted">${H('qb.myOk', { n: r.ok })}${by ? ` (${by})` : ''}</p></section>`;
   const res = b.result;
   if (!res || !Array.isArray(res.people)) return `${mine}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>`;
   return `${mine}${resultHTML(b, res, tm)}`;
@@ -193,6 +217,15 @@ function doneHTML(b, r, tm) {
 /** the results the teacher showed (the same on the projector): teams by average with each one's MVP, or everyone */
 export function resultHTML(b, res, mine) {
   const me = myNick(), pts = n => H('qb.pts', { n });
+  if (b.mode === 'raid' && res.raid) {
+    const r = res.raid, pl = places(res.people, x => x.pts);
+    return `<section class="card qb-result"><div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b.boss, 120, esc(bossName(b)))}<div>
+        <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossName(b) })}</p>
+        <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
+        <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
+        ${r.win && r.lastHit ? `<p class="qb-mvp">${I.trophy}${H('raid.lastHit')}: <b>${esc(r.lastHit)}</b></p>` : ''}</div></div>
+      <h3>${H('raid.dmgBoard')}</h3><ol class="qb-people">${res.people.filter(x => x.pts > 0).map((x, i) => `<li class="${x.nick === me ? 'me' : ''} ${pl[i] <= 3 ? 'top' : ''}"><span class="qb-place">${pl[i]}</span><b>${esc(x.nick)}</b><span>${pts(x.pts)}</span><small class="muted">○ ${x.ok}</small></li>`).join('')}</ol></section>`;
+  }
   if (b.mode === 'team' && Array.isArray(res.teams)) {
     const pl = places(res.teams, x => x.avg);
     return `<section class="card qb-result"><h2>${H('qb.result')}</h2><ol class="qb-teams">${res.teams.map((x, i) => `<li class="${x.t === mine ? 'me' : ''} ${pl[i] === 1 ? 'win' : ''}" style="--tc:${QB_TEAM_COLORS[x.t] || '#888'}">

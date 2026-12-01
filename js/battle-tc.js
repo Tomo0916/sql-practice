@@ -5,6 +5,7 @@
  *   3. バトル中: the time and each team's average, live from the class log; the same board goes to the students'
  *      screens every few seconds (a broadcast), and can be kept secret for the last minute
  *   4. 結果: teams by average, each team's MVP (活躍者), everyone's points; shown to the students too
+ * ボス戦 (mode 'raid'): the whole class against a CPU boss or the teacher (moves: attack, heal, guard) — raid.js.
  * The battle is saved in classes.tasks.battle; the answers are the class log's qb: rows (S.qbAtt).
  * ========================================================= */
 import { t, th, esc } from './i18n.js';
@@ -13,6 +14,7 @@ import { LESSONS } from './lessons.js';
 import { nowMs } from './timer.js';
 import * as backend from './backend.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload } from './battle.js';
+import { RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel } from './raid.js';
 
 /** from teacher.js: { S, toast, refreshTab } */
 let C = null;
@@ -36,7 +38,10 @@ const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Mat
 const KEY = id => 'sqln.tcBattle.' + id;
 function draft(c) {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY(c.id))); } catch (e) { d = null; }
-  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, live: 'show' }, d || {});
+  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, live: 'show', boss: 'cpu', level: 'normal' }, d || {});
+  if (!['team', 'solo', 'raid'].includes(d.mode)) d.mode = 'team';
+  if (!RAID_BOSSES.includes(d.boss)) d.boss = 'cpu';
+  if (!RAID_LEVELS.includes(d.level)) d.level = 'normal';
   if (!['show', 'last'].includes(d.live)) d.live = 'show';
   if (!QB_SECS.includes(d.sec)) d.sec = 300;
   d.teams = Math.max(2, Math.min(QB_MAX_TEAMS, parseInt(d.teams, 10) || 4));
@@ -87,19 +92,70 @@ function ensureTick() {
       if ((ph === 'run') !== (w && w.dataset.ph === 'run') || qbHidden(b, now) !== !!document.querySelector('.qbt-secret')) C.refreshTab();
     }
     if (ph === 'run') sendBoard(c, b, now);
+    if (b.mode === 'raid' && (ph === 'run' || ph === 'count')) {
+      const st = raidNow(b, now);
+      if (onTab) raidPaint(b, st, now);
+      if (st.out && finishing !== b.id) { finishing = b.id; setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run') finish(x, st.out.at); }, 1500); return; }   // a moment for the class to see it
+    }
     if (now >= b.end + 3000 && finishing !== b.id) { finishing = b.id; finish(b); }   // a few seconds for the last answers to arrive
   }, 500);
 }
 /** the board for the students' screens: when it changes (at most every 3 s), and every 15 s anyway (for a page opened late) */
 function sendBoard(c, b, now) {
-  const p = qbLivePayload(b, qbResults(b, C.S.qbAtt || [], C.S.members), now), sig = JSON.stringify(p);
-  if (!((sig !== sent.sig && now - sent.at >= 3000) || now - sent.at >= 15000)) return;
+  const p = b.mode === 'raid' ? raidPayload(b, raidNow(b, now)) : qbLivePayload(b, qbResults(b, C.S.qbAtt || [], C.S.members), now), sig = JSON.stringify(Object.assign({}, p, { raid: p.raid && Object.assign({}, p.raid, { next: null, guard: !!p.raid.guard }) }));
+  if (!((sig !== sent.sig && now - sent.at >= (b.mode === 'raid' ? 1500 : 3000)) || now - sent.at >= 15000)) return;
   sent = { sig, at: now };
   backend.battleBroadcast(c.id, p);
 }
-function finish(b) {
+function finish(b, at) {
+  const end = Math.min(b.end, at || nowMs()), x = Object.assign({}, b, { end });
+  return put(Object.assign(x, { state: 'done', result: publishOf(x) }));
+}
+/** the results for the students: with the fight's end in a ボス戦 */
+function publishOf(b) {
+  const r = qbPublish(resultsOf(b));
+  if (b.mode === 'raid') r.raid = raidPublish(raidState(b, C.S.qbAtt || [], C.S.members, Math.max(b.end || 0, nowMs())));
+  return r;
+}
+/** the results; in a ボス戦 the points are the damage dealt until the fight ended (not the hits after the boss fell) */
+function resultsOf(b) {
   const res = qbResults(b, C.S.qbAtt || [], C.S.members);
-  return put(Object.assign({}, b, { state: 'done', end: Math.min(b.end, nowMs()), result: qbPublish(res) }));
+  if (b.mode !== 'raid') return res;
+  const st = raidState(b, C.S.qbAtt || [], C.S.members, Math.max(b.end || 0, nowMs())), d = new Map(st.top.map(x => [x.nick, x.d]));
+  res.people = res.people.map(p => Object.assign({}, p, { pts: d.get(p.nick) || 0 })).sort((x, y) => y.pts - x.pts || y.ok - x.ok || String(x.nick).localeCompare(String(y.nick)));
+  return res;
+}
+/* ---------- ボス戦 on the teacher's screen ---------- */
+const raidNow = (b, now) => raidState(b, C.S.qbAtt || [], C.S.members, now);
+const bossName = b => T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'));
+const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
+const secs = ms => Math.max(0, Math.ceil(ms / 1000));
+function raidLogHTML(st) {
+  return st.log.slice().reverse().map(e => `<li class="rl-${e.k}">${e.k === 'hit' ? H('raid.log.hit', { who: e.nick || '?', n: e.d }) : H('raid.log.' + e.k, { n: e.d })}</li>`).join('');
+}
+/** the fight: the boss and its HP, the class's HP, what just happened (redrawn in place every half second) */
+function raidBoardHTML(b, st, now) {
+  const warn = st.next != null && st.next <= RAID_WARN;
+  return `<div class="raid-arena ${warn ? 'warn' : ''} ${st.guard ? 'guard' : ''} ${st.out ? (st.out.win ? 'won' : 'lost') : ''}">
+      <div class="raid-boss-col">${raidSVG(b.boss, 200, esc(bossName(b)))}${st.guard ? `<span class="raid-shield">🛡</span>` : ''}</div>
+      <div class="raid-bars">
+        <p class="raid-name"><b>${esc(bossName(b))}</b> <small class="muted">${H('raid.lv.' + raidLevel(b))}</small></p>
+        <div class="raid-hp boss"><span>HP</span><i style="width:${pct(st.hp, st.max)}%"></i><b>${st.hp} / ${st.max}</b></div>
+        <p class="raid-name"><b>${H('raid.party')}</b> <small class="muted">${H('raid.partyN', { n: st.n })}</small></p>
+        <div class="raid-hp party"><span>HP</span><i style="width:${pct(st.party, RAID_PARTY)}%"></i><b>${st.party} / ${RAID_PARTY}</b></div>
+        ${st.out ? `<p class="raid-out">${H(st.out.win ? 'raid.won' : st.out.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>`
+          : st.next != null ? `<p class="raid-next ${warn ? 'warn' : ''}">${H(warn ? 'raid.charging' : 'raid.nextAtk', { n: secs(st.next), d: raidCpuDmg(b) })}</p>`
+          : st.guard ? `<p class="raid-next">${H('raid.guarding', { n: secs(st.guard) })}</p>` : ''}
+        <ul class="raid-log">${raidLogHTML(st)}</ul></div></div>`;
+}
+function raidSkillsHTML(b, now) {
+  if (b.boss !== 'teacher') return '';
+  return `<div class="raid-skills"><b>${H('raid.tc.moves')}</b>${RAID_SKILL_KEYS.map(k => { const cd = raidCooldown(b, k, now);
+    return `<button type="button" class="btn ${k === 'atk' ? 'btn-primary' : 'btn-ghost'} raid-sk" data-qbt-do="skill" data-k="${k}" ${cd ? 'disabled' : ''}>${H('raid.sk.' + k, { n: k === 'atk' ? RAID_SKILLS.atk.dmg : k === 'heal' ? Math.round(RAID_SKILLS.heal.part * 100) : RAID_SKILLS.guard.ms / 1000 })}<small data-cd="${k}">${cd ? secs(cd) + 's' : ''}</small></button>`; }).join('')}</div>`;
+}
+function raidPaint(b, st, now) {
+  const el = document.getElementById('raid-board'); if (el) el.innerHTML = raidBoardHTML(b, st, now);
+  RAID_SKILL_KEYS.forEach(k => { const bt = document.querySelector(`.raid-sk[data-k="${k}"]`); if (!bt) return; const cd = raidCooldown(b, k, now); bt.disabled = !!cd || !!st.out; const sm = bt.querySelector('small'); if (sm) sm.textContent = cd ? secs(cd) + 's' : ''; });
 }
 
 /* ---------- the tab ---------- */
@@ -119,16 +175,25 @@ function setupHTML(c, d) {
   const groups = lessonGroups(LESSONS.filter(l => qbLessons([l.key]).length), L());
   return `<section class="card qb-setup"><h2>${I.trophy}${H('qb.title')}</h2><p class="muted">${H('qb.tc.lead')}</p>
       <div class="qb-form">
-        <div class="fld"><span>${H('qb.tc.mode')}</span>${seg('mode', ['team', 'solo'], d.mode, v => H(v === 'team' ? 'qb.tc.team' : 'qb.tc.solo'))}</div>
+        <div class="fld"><span>${H('qb.tc.mode')}</span>${seg('mode', ['team', 'solo', 'raid'], d.mode, v => H(v === 'team' ? 'qb.tc.team' : v === 'solo' ? 'qb.tc.solo' : 'raid.tc.mode'))}</div>
         ${d.mode === 'team' ? `<div class="fld"><span>${H('qb.tc.teams')}</span>${seg('teams', [2, 3, 4, 5, 6], d.teams, v => esc(String(v)))}</div>` : ''}
+        ${d.mode === 'raid' ? `<div class="fld"><span>${H('raid.tc.boss')}</span>${seg('boss', RAID_BOSSES, d.boss, v => H('raid.boss.' + v))}</div>
+          <div class="fld"><span>${H('raid.tc.level')}</span>${seg('level', RAID_LEVELS, d.level, v => H('raid.lv.' + v))}</div>` : ''}
         <div class="fld"><span>${H('qb.tc.time')}</span>${seg('sec', QB_SECS, d.sec, v => H('qb.tc.min', { n: v / 60 }))}</div>
-        <div class="fld"><span>${H('qb.tc.live')}</span>${seg('live', ['show', 'last'], d.live, v => H(v === 'show' ? 'qb.tc.liveShow' : 'qb.tc.liveLast'))}</div>
+        ${d.mode === 'raid' ? '' : `<div class="fld"><span>${H('qb.tc.live')}</span>${seg('live', ['show', 'last'], d.live, v => H(v === 'show' ? 'qb.tc.liveShow' : 'qb.tc.liveLast'))}</div>`}
       </div>
+      ${d.mode === 'raid' ? raidRulesHTML(d) : ''}
       <div class="fld"><span>${H('qb.tc.scope')}</span>${lessonPickHTML({ id: 'qb', lang: L(), chosen: d.lessons, groups })}</div>
       <h3 class="qb-h3">${H('qb.tc.points')}</h3>${rulesHTML()}
-      <p class="muted small">${H('qb.avgNote')}</p>
+      <p class="muted small">${H(d.mode === 'raid' ? 'raid.ptsNote' : 'qb.avgNote')}</p>
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="make" ${d.lessons.length && nicks().length ? '' : 'disabled'}>${I.users}${H(d.mode === 'team' ? 'qb.tc.make' : 'qb.tc.ready')}</button>
         ${!nicks().length ? `<span class="muted small">${H('qb.tc.noMembers')}</span>` : !d.lessons.length ? `<span class="muted small">${H('qb.tc.needLessons')}</span>` : ''}</div></section>`;
+}
+/** the rules of a ボス戦 (setup and waiting) */
+export function raidRulesHTML(b) {
+  return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p><b>${H('raid.vs', { b: bossName(b) })}</b></p><ul class="small">
+      <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
+      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 function teamsHTML(b, score) {
   const by = Array.from({ length: b.teams }, () => []);
@@ -137,8 +202,9 @@ function teamsHTML(b, score) {
       <ul>${ms.sort((x, y) => x.localeCompare(y)).map(n => `<li>${esc(n)}${score ? ` <b>${esc(String(score(n)))}</b>` : ''}</li>`).join('')}</ul></div>`).join('')}</div>`;
 }
 function readyHTML(b) {
-  return `<section class="card qb-stage"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : 'qb.tc.solo', { n: b.teams })}</span><span class="tag">${H('qb.tc.min', { n: Math.round(b.sec / 60) })}</span><span class="tag">${H('qb.tc.lessonsN', { n: (b.lessons || []).length })}</span>${b.hideLast ? `<span class="tag">${H('qb.tc.liveLast')}</span>` : ''}</div>
+  return `<section class="card qb-stage"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : b.mode === 'raid' ? 'raid.tc.mode' : 'qb.tc.solo', { n: b.teams })}</span><span class="tag">${H('qb.tc.min', { n: Math.round(b.sec / 60) })}</span><span class="tag">${H('qb.tc.lessonsN', { n: (b.lessons || []).length })}</span>${b.hideLast ? `<span class="tag">${H('qb.tc.liveLast')}</span>` : ''}</div>
       <p class="muted">${H(b.mode === 'team' ? 'qb.tc.waiting' : 'qb.tc.waitingSolo')}</p>
+      ${b.mode === 'raid' ? raidRulesHTML(b) : ''}
       ${b.mode === 'team' ? teamsHTML(b) : `<p>${H('qb.tc.membersN', { n: nicks().length })}</p>`}
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="start">${I.play}${H('qb.tc.start')}</button>
         ${b.mode === 'team' ? `<button class="btn btn-ghost" data-qbt-do="shuffle">${I.shuffle}${H('qb.tc.shuffle')}</button>` : ''}
@@ -157,11 +223,12 @@ function runHTML(b, ph) {
   return `<section class="card qb-stage run"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2>
         <span class="qbt-time${ph === 'run' && left <= 30000 ? ' low' : ''}" data-ph="${ph}">${I.timer}<b id="qbt-time">${ph === 'count' ? esc(T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) })) : clock(left)}</b></span>
         <span class="muted">${H('qb.tc.joined', { n: joined })}</span></div>
-      ${secret ? `<div class="qbt-secret"><b>${H('qb.live.hiddenBig')}</b><p class="muted">${H('qb.tc.hidden')}</p></div>` : `${board}${recent ? `<ul class="qbt-recent">${recent}</ul>` : ''}`}
+      ${b.mode === 'raid' ? `<div id="raid-board">${raidBoardHTML(b, raidNow(b, nowMs()), nowMs())}</div>${raidSkillsHTML(b, nowMs())}`
+        : secret ? `<div class="qbt-secret"><b>${H('qb.live.hiddenBig')}</b><p class="muted">${H('qb.tc.hidden')}</p></div>` : `${board}${recent ? `<ul class="qbt-recent">${recent}</ul>` : ''}`}
       <div class="row-btns"><button class="btn btn-ghost" data-qbt-do="full">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost" data-qbt-do="more">${I.plus}${H('qb.tc.more')}</button><button class="btn btn-ghost" data-qbt-do="stop">${I.x}${H('qb.tc.stop')}</button></div></section>`;
 }
 function doneHTML(b) {
-  const res = qbResults(b, C.S.qbAtt || [], C.S.members), byType = Object.fromEntries(QB_TYPES.map(k => [k, 0]));
+  const res = resultsOf(b), byType = Object.fromEntries(QB_TYPES.map(k => [k, 0]));
   qbScores(C.S.qbAtt || [], b.id).forEach(s => QB_TYPES.forEach(k => { byType[k] += s.by[k] || 0; }));
   const pts = n => H('qb.pts', { n });
   const teams = b.mode === 'team' ? (() => { const pl = places(res.teams, x => x.avg);
@@ -174,38 +241,57 @@ function doneHTML(b) {
       <tbody>${res.people.map((x, i) => `<tr><td>${pl[i]}</td><td><b>${esc(x.nick)}</b></td>${b.mode === 'team' ? `<td>${x.t >= 0 ? teamTag(x.t) : '—'}</td>` : ''}<td class="n"><b>${x.pts}</b></td>${QB_TYPES.map(k => `<td class="n">${x.by[k] || 0}</td>`).join('')}<td class="n">${x.tried}</td></tr>`).join('') || `<tr><td colspan="9" class="res-empty">${H('qb.tc.nobody')}</td></tr>`}</tbody></table>
       <p class="muted small">${H('qb.tc.byType')}: ${QB_TYPES.map(k => `${esc(T('qb.type.' + k))} ${byType[k]}`).join(' · ')}</p>`;
   const shown = b.result && JSON.stringify(b.result.people) === JSON.stringify(qbPublish(res).people);
-  return `<section class="card qb-stage done"><div class="qbt-top"><h2>${I.trophy}${H('qb.result')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : 'qb.tc.solo', { n: b.teams })}</span></div>
-      ${teams}${people}
+  const raid = b.mode === 'raid' ? raidEndHTML(b, (b.result && b.result.raid) || raidPublish(raidNow(b, b.end || nowMs()))) : '';
+  return `<section class="card qb-stage done"><div class="qbt-top"><h2>${I.trophy}${H('qb.result')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : b.mode === 'raid' ? 'raid.tc.mode' : 'qb.tc.solo', { n: b.teams })}</span></div>
+      ${raid}${teams}${people}
       <div class="row-btns">${shown ? `<span class="tag ok">${I.check}${H('qb.tc.shown')}</span>` : `<button class="btn btn-primary" data-qbt-do="publish">${I.present}${H('qb.tc.publish')}</button>`}
         <button class="btn btn-ghost" data-qbt-do="full">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost" data-qbt-do="again">${I.repeat}${H('qb.tc.again')}</button><button class="btn btn-ghost" data-qbt-do="clear">${I.trash}${H('qb.tc.clear')}</button></div></section>`;
 }
 
+/** the end of a ボス戦 (also on the students' result page) */
+export function raidEndHTML(b, r) {
+  return `<div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b.boss, 120, esc(bossName(b)))}<div>
+      <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossName(b) })}</p>
+      <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
+      <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
+      ${r.win && r.lastHit ? `<p class="qb-mvp">${I.trophy}${H('raid.lastHit')}: <b>${esc(r.lastHit)}</b></p>` : ''}</div></div>`;
+}
+
 /* ---------- the teacher's buttons ---------- */
-function act(what) {
+function act(what, el) {
   const c = C.S.klass; if (!c) return;
   if (what === 'full') { const el = document.getElementById('tab-body'); if (document.fullscreenElement) document.exitFullscreen(); else if (el && el.requestFullscreen) el.requestFullscreen().catch(() => {}); return; }
   const b = qbOf(c), d = draft(c);
   if (what === 'make') {
     if (!d.lessons.length || !nicks().length) return;
     const id = qbNewId();
-    put({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, hideLast: d.live === 'last', state: 'ready', start: 0, end: 0, assign: d.mode === 'team' ? qbAssign(nicks(), d.teams, id) : {}, result: null });
+    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: d.mode === 'team' ? qbAssign(nicks(), d.teams, id) : {}, result: null },
+      d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [] } : {}));
     return;
   }
   if (!b) return;
+  if (what === 'skill') {   // the teacher boss's move
+    const k = el && el.dataset.k, now = nowMs();
+    if (b.mode !== 'raid' || b.boss !== 'teacher' || qbPhase(b) !== 'run' || !RAID_SKILLS[k] || raidCooldown(b, k, now) || raidNow(b, now).out) return;
+    put(Object.assign({}, b, { acts: [...(b.acts || []), { k, at: now }].slice(-200) }));
+    return;
+  }
   if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(nicks(), b.teams, qbNewId()) }));
-  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 })).then(() => ensureTick()); }
+  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 }, b.mode === 'raid' ? { n: nicks().length, acts: [] } : {})).then(() => ensureTick()); }
   else if (what === 'more') put(Object.assign({}, b, { end: Math.max(b.end, nowMs()) + 60000 }));
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
-  else if (what === 'publish') put(Object.assign({}, b, { state: 'done', result: qbPublish(qbResults(b, C.S.qbAtt || [], C.S.members)) }));
-  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons, live: b.hideLast ? 'last' : 'show' })); const id = qbNewId(); put({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: b.mode === 'team' ? qbAssign(nicks(), b.teams, id) : {}, result: null }); }
+  else if (what === 'publish') put(Object.assign({}, b, { state: 'done', result: publishOf(b) }));
+  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: b.mode === 'team' ? qbAssign(nicks(), b.teams, id) : {}, result: null }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [] } : {})); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
     const el = e.target.closest && e.target.closest('[data-qbt-do], [data-qbt-set]'); if (!el || !C || !C.S.klass) return;
-    if (el.dataset.qbtDo) { act(el.dataset.qbtDo); return; }
+    if (el.dataset.qbtDo) { act(el.dataset.qbtDo, el); return; }
     const c = C.S.klass, d = draft(c), k = el.dataset.qbtSet, v = el.dataset.v;
-    if (k === 'mode') d.mode = v === 'solo' ? 'solo' : 'team';
+    if (k === 'mode') d.mode = ['solo', 'raid'].includes(v) ? v : 'team';
+    else if (k === 'boss') d.boss = RAID_BOSSES.includes(v) ? v : 'cpu';
+    else if (k === 'level') d.level = RAID_LEVELS.includes(v) ? v : 'normal';
     else if (k === 'teams') d.teams = parseInt(v, 10);
     else if (k === 'sec') d.sec = parseInt(v, 10);
     else if (k === 'live') d.live = v === 'last' ? 'last' : 'show';

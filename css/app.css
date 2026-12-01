@@ -2437,3 +2437,56 @@ body.map-full .map-card { bottom: 12px; }
 .bd-anon { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .bd-anon p { margin: 4px 0 0; }
 .rk-anonhint { margin: 10px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* ---------- ボス戦 (raid) ---------- */
+.raid-boss { width: var(--rs, 1em); height: var(--rs, 1em); image-rendering: pixelated; filter: drop-shadow(0 0 10px rgba(255, 90, 60, .35)); }
+.raid-arena { display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center; padding: 16px; border-radius: 14px; background: var(--surface-2, #f6f7fb); border: 1px solid var(--line); }
+.raid-boss-col { position: relative; display: grid; place-items: center; }
+.raid-arena.warn .raid-boss { animation: raid-shake .35s infinite; filter: drop-shadow(0 0 16px rgba(255, 40, 40, .8)); }
+.raid-arena.won .raid-boss, .raid-live.won .raid-boss { opacity: .35; transform: rotate(-8deg); transition: all .6s; }
+.raid-shield { position: absolute; right: -6px; top: -6px; font-size: 40px; }
+@keyframes raid-shake { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-3px, 1px); } 75% { transform: translate(3px, -1px); } }
+.raid-bars { display: grid; gap: 8px; min-width: 0; }
+.raid-name { margin: 0; display: flex; gap: 8px; align-items: baseline; }
+.raid-hp { position: relative; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+.raid-hp > span { font-size: .8rem; font-weight: 700; color: var(--ink-2); min-width: 2.2em; }
+.raid-hp > i { display: block; height: 18px; border-radius: 9px; background: linear-gradient(90deg, #ff5a5a, #ff9a3c); box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .08); transition: width .5s; grid-column: 2; }
+.raid-hp::before { content: ""; grid-column: 2; grid-row: 1; height: 18px; border-radius: 9px; background: var(--line); }
+.raid-hp > i { grid-row: 1; }
+.raid-hp.party > i { background: linear-gradient(90deg, #2fbf71, #8be28b); }
+.raid-hp > b { font-size: .9rem; }
+.raid-next { font-weight: 700; color: var(--ink-2); margin: 0; }
+.raid-next.warn { color: #e5484d; animation: raid-blink .6s infinite alternate; }
+@keyframes raid-blink { from { opacity: 1; } to { opacity: .45; } }
+.raid-out { font-size: 1.3rem; font-weight: 800; margin: 4px 0 0; }
+.raid-arena.won .raid-out, .raid-live.won .raid-out { color: var(--ok, #16a34a); }
+.raid-arena.lost .raid-out, .raid-live.lost .raid-out { color: #e5484d; }
+.raid-log { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 2px; font-size: .9rem; }
+.raid-log li:first-child { font-weight: 700; }
+.raid-log .rl-atk, .raid-log .rl-heal { color: #e5484d; }
+.raid-log .rl-guard { color: var(--ink-3); }
+.raid-skills { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+.raid-sk small { margin-left: 6px; font-variant-numeric: tabular-nums; opacity: .8; }
+.raid-rules { display: flex; gap: 16px; align-items: center; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 12px; margin: 10px 0; }
+.raid-rules ul { margin: 6px 0 0; padding-left: 1.2em; display: grid; gap: 2px; }
+.raid-rules p { margin: 0; }
+.raid-end { display: flex; gap: 18px; align-items: center; padding: 14px; border-radius: 14px; margin-bottom: 12px; border: 2px solid var(--line); }
+.raid-end.won { border-color: var(--ok, #16a34a); background: color-mix(in srgb, var(--ok, #16a34a) 8%, transparent); }
+.raid-end.lost { border-color: #e5484d; background: color-mix(in srgb, #e5484d 7%, transparent); }
+.raid-end.lost .raid-boss { animation: raid-shake .5s 3; }
+.raid-end-h { font-size: 1.5rem; font-weight: 800; margin: 0; }
+.raid-end p { margin: 2px 0; }
+.qb-live.raid-live { display: flex; gap: 12px; align-items: center; }
+.raid-live .raid-bars { flex: 1; }
+.raid-live .raid-hp > i, .raid-live .raid-hp::before { height: 12px; }
+.raid-live .raid-hp > span { min-width: 7em; font-size: .75rem; }
+.raid-last { color: var(--ink-3); }
+.raid-live.guard .raid-boss { filter: drop-shadow(0 0 10px rgba(80, 140, 255, .9)); }
+.qb-stage.run .raid-arena .raid-boss { width: 220px; height: 220px; }
+:fullscreen .raid-arena .raid-boss { width: 300px; height: 300px; }
+:fullscreen .raid-hp > i, :fullscreen .raid-hp::before { height: 28px; }
+@media (max-width: 640px) { .raid-arena { grid-template-columns: 1fr; justify-items: center; } .raid-bars { width: 100%; } .raid-rules { flex-direction: column; align-items: flex-start; } .raid-live .raid-boss { width: 44px; height: 44px; } }
+.raid-hp > span { grid-column: 1; grid-row: 1; } .raid-hp > b { grid-column: 3; grid-row: 1; }
+.raid-live .raid-boss { flex: none; width: 64px; height: 64px; }
+@media (max-width: 640px) { .raid-live .raid-boss { width: 44px; height: 44px; } }
+.raid-end .raid-boss, .raid-rules .raid-boss { flex: none; }
+@media (max-width: 640px) { .raid-end .raid-boss { width: 72px; height: 72px; } .raid-end-h { font-size: 1.2rem; } }
