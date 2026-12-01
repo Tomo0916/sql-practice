@@ -2490,3 +2490,23 @@ body.map-full .map-card { bottom: 12px; }
 @media (max-width: 640px) { .raid-live .raid-boss { width: 44px; height: 44px; } }
 .raid-end .raid-boss, .raid-rules .raid-boss { flex: none; }
 @media (max-width: 640px) { .raid-end .raid-boss { width: 72px; height: 72px; } .raid-end-h { font-size: 1.2rem; } }
+/* みんなの活躍 (the feed during a battle) */
+.qb-feed { list-style: none; margin: -4px 0 12px; padding: 0; display: grid; gap: 4px; }
+.qb-feed li { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: .9rem; width: fit-content; max-width: 100%; }
+.qb-feed li:nth-child(n+3) { opacity: .7; }
+.qb-feed li.me { border-color: var(--accent); }
+.qb-feed li.big b { color: #e5484d; }
+.qb-feed li.fresh { animation: qb-pop .5s ease-out; }
+@keyframes qb-pop { 0% { transform: translateX(-14px) scale(.96); opacity: 0; } 60% { transform: translateX(3px) scale(1.03); opacity: 1; } 100% { transform: none; } }
+.qb-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--tc); display: inline-block; flex: none; }
+.qb-streak { font-size: .78rem; font-weight: 800; color: #fff; background: linear-gradient(90deg, #ff7a18, #ff2d55); padding: 1px 8px; border-radius: 999px; }
+.qs-card > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.qs-card > summary h2 { margin: 0; }
+.qs-tbl input[type="number"] { width: 4.5em; text-align: right; }
+.qs-tbl td.n, .qs-tbl th.n { text-align: right; white-space: nowrap; }
+.qs-up { color: #e5484d; } .qs-down { color: #3e63dd; }
+.qs-up::before { content: "↑"; } .qs-down::before { content: "↓"; }
+.qs-foot { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .qb-feed li.fresh { animation: none; } }
+.qs-card { margin-top: 16px; padding: 18px 22px; }
+.qs-card[open] > summary { margin-bottom: 8px; }

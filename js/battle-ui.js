@@ -7,7 +7,7 @@ import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbJoinRow, places, qbLiveClean, qbAchieve } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, raidClean, raidSVG, raidCpuDmg, raidLevel } from './raid.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
@@ -46,11 +46,26 @@ const LIVE_OLD = 40000;   // nothing for 40 s (the teacher's page closed): the b
 export function battleLive(p) {
   const b = qbOf(C && C.S.klass), x = b && (b.mode === 'raid' ? (p && p.bid === b.id && raidClean(p.raid) ? { bid: b.id, raid: raidClean(p.raid) } : null) : qbLiveClean(p, b.id));
   if (!x) return;
+  x.feed = x.hidden ? [] : qbFeedClean(p.feed);
+  const seen = new Set(((LIVE && LIVE.bid === b.id && LIVE.feed) || []).map(feedKey));
+  x.feed.forEach(f => { f.fresh = !seen.has(feedKey(f)); });
   LIVE = Object.assign(x, { got: Date.now() });
   const el = document.getElementById('qb-live'); if (el) el.innerHTML = liveHTML(b);
 }
+/* ---------- みんなの活躍: the right answers just made by the class (from the teacher's page) ---------- */
+const feedKey = f => `${f.nick}|${f.type}|${f.at}`;
+function feedHTML(b) {
+  const f = (LIVE && LIVE.feed) || []; if (!f.length) return '';
+  const me = myNick(), raid = b.mode === 'raid';
+  return `<ul class="qb-feed" aria-live="polite">${f.slice(0, 4).map(x => `<li class="${x.fresh ? 'fresh' : ''} ${x.nick && x.nick === me ? 'me' : ''} ${x.pts >= 50 ? 'big' : ''}">
+      ${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}<b>${x.nick ? esc(x.nick) : `🔒 ${H('rk.anon')}`}</b>
+      <span>${H(raid ? 'qb.feed.raid' : 'qb.feed.hit', { k: T('qb.type.' + x.type), n: x.pts })}</span>${x.streak ? `<span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('')}</ul>`;
+}
 function liveHTML(b) {
   if (!LIVE || LIVE.bid !== b.id || Date.now() - LIVE.got > LIVE_OLD || qbPhase(b) !== 'run') return '';
+  return liveBoardHTML(b) + feedHTML(b);
+}
+function liveBoardHTML(b) {
   if (LIVE.raid) return raidLiveHTML(b, LIVE.raid);
   if (LIVE.hidden) return `<div class="qb-live secret">${I.timer}<b>${H('qb.live.hiddenBig')}</b><span class="muted">${H('qb.live.hidden')}</span></div>`;
   if (LIVE.teams) {
@@ -79,13 +94,13 @@ function raidLiveHTML(b, r) {
       <div class="raid-hp boss"><span>${esc(bossName(b))}</span><i style="width:${pct(r.hp, r.max)}%"></i><b>${r.hp} / ${r.max}</b></div>
       <div class="raid-hp party"><span>${H('raid.party')}</span><i style="width:${pct(r.party, RAID_PARTY)}%"></i><b>${r.party} / ${RAID_PARTY}</b></div>
       ${r.out ? `<b class="raid-out">${H(r.out === 'win' ? 'raid.won' : 'raid.end.lose', { b: bossName(b) })}</b>` : `<span id="raid-next">${nextHTML(b)}</span>${r.guard ? `<span class="raid-next">🛡 ${H('raid.guardOn')}</span>` : ''}`}
-      ${r.log.length ? `<span class="raid-last small">${(([k, who, d]) => (k === 'hit' ? H('raid.log.hit', { who, n: d }) : H('raid.log.' + k, { n: d })))(r.log[r.log.length - 1])}</span>` : ''}</div></div>`;
+      ${(e => (e ? `<span class="raid-last small">${H('raid.log.' + e[0], { n: e[2] })}</span>` : ''))(r.log.filter(e => e[0] !== 'hit').pop())}</div></div>`;
 }
 
 /* ---------- the session: the problems of this battle on this device ---------- */
 let Q = null;   // { kind: 'battle', bid, phase: 'pick' | 'solve', items, i, done, wrong, picked, flash }
 function session(b) {
-  if (!Q || Q.bid !== b.id) Q = { kind: 'battle', bid: b.id, phase: 'pick', items: [], i: 0, done: {}, wrong: {}, picked: {}, flash: null };
+  if (!Q || Q.bid !== b.id) Q = { kind: 'battle', bid: b.id, phase: 'pick', items: [], i: 0, done: {}, wrong: {}, skipped: {}, picked: {}, flash: null };
   return Q;
 }
 /** for student.js current(): the problem on screen (not a 選択 one: that has its own buttons) */
@@ -102,11 +117,21 @@ function pick(type) {
   const prob = qbProblem(C.S.engine, qbLessons(b.lessons), type, `${b.id}|${myNick()}`, r.n);
   r.n++; C.save();
   if (!prob) { C.toast(T('qb.noProblem')); return; }
+  prob._t0 = Date.now();   // the time it takes goes into the records (to tune the points)
   s.items.push(prob); s.i = s.items.length - 1; s.phase = 'solve'; s.flash = null;
   C.S.session = s; C.S.tab = 'user';
   C.render(); window.scrollTo(0, 0);
 }
-function back() { if (Q) { Q.phase = 'pick'; } C.render(); window.scrollTo(0, 0); }
+/** the points of the battle on now (the class's own, if the teacher tuned them) */
+const PT = () => qbPtsOf(qbOf(C.S.klass));
+const msOf = prob => (prob && prob._t0 ? Date.now() - prob._t0 : null);
+function back() {
+  if (Q && Q.phase === 'solve') {   // left without a right answer (飛ばした): kept for the records
+    const prob = Q.items[Q.i], b = qbOf(C.S.klass);
+    if (prob && b && Q.bid === b.id && qbPhase(b) === 'run' && Q.done[prob.id] === undefined && !Q.skipped[prob.id]) { Q.skipped[prob.id] = true; log(qbSkipRow(b.id, prob.qbN, prob.qbType, prob.lesson, msOf(prob))); }
+  }
+  if (Q) { Q.phase = 'pick'; } C.render(); window.scrollTo(0, 0);
+}
 /** a right or wrong answer (from student.js record() for 並べ替え, 穴埋め, 全部入力; from the buttons for 選択) */
 export function qbAnswer(prob, ok, run, sql) {
   const b = qbOf(C.S.klass);
@@ -114,18 +139,18 @@ export function qbAnswer(prob, ok, run, sql) {
   const type = prob.qbType;
   if (ok) {
     Q.done[prob.id] = true;
-    const r = rec(b); r.score += QB_PTS[type]; r.ok++; r.by[type] = (r.by[type] || 0) + 1; C.save();
-    log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql));
-    Q.flash = { pts: QB_PTS[type] };
+    const pts = qbPtsOf(b)[type], r = rec(b); r.score += pts; r.ok++; r.by[type] = (r.by[type] || 0) + 1; C.save();
+    log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql, msOf(prob)));
+    Q.flash = { pts };
     setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1100);
     return;
   }
   if (prob.typed && run && run.error) return;   // 全部入力: an SQL that does not run (a typo) is not a wrong answer
-  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql)); }   // the first wrong answer only
+  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql, msOf(prob))); }   // the first wrong answer only
 }
 /** the feedback under a problem of the battle (student.js feedbackHTML) */
 export function qbFeedbackHTML(prob, run) {
-  if (run.grade && run.grade.ok) return `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: QB_PTS[prob.qbType] })}</h3></div></div>`;
+  if (run.grade && run.grade.ok) return `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: PT()[prob.qbType] })}</h3></div></div>`;
   if (prob.typed && run.error) return `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`;
   return `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p></div></div>`;
 }
@@ -171,7 +196,7 @@ export function battleHTML() {
   const type = prob.qbType, lesson = LESSON_BY_KEY[prob.lesson];
   return `<main class="wrap qb-page">${head}${board}
     <div class="session-layout">
-      <aside class="card side-card qb-side" style="--cc:var(--c-${lesson.ch})"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: QB_PTS[type] })}</b></span>
+      <aside class="card side-card qb-side" style="--cc:var(--c-${lesson.ch})"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: PT()[type] })}</b></span>
         <h2>${esc(T('L.' + lesson.key + '.title').replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</h2>
         ${s.flash ? `<p class="qb-plus">${b.mode === 'raid' ? `⚔ ${H('raid.hitYou', { n: s.flash.pts })}` : `+${s.flash.pts}`}</p>` : ''}
         <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>
@@ -190,11 +215,11 @@ function raidWaitHTML(b) {
       <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
-const rulesHTML = () => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: QB_PTS[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>
+const rulesHTML = () => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>
     <p class="muted small">${H('qb.avgNote')}</p>`;
 function pickHTML(b, r) {
   return `<section class="card qb-pick"><h2>${H('qb.pick')}</h2>
-      <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: QB_PTS[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H('qb.typeD.' + k)}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
+      <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H('qb.typeD.' + k)}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
       <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p></section>`;
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -205,7 +230,7 @@ function choiceHTML(prob) {
     <section class="card qb-choices">${c.options.map((sql, i) => {
       const cls = picked === undefined ? '' : i === c.answer ? 'right' : i === picked ? 'bad' : 'dim';
       return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${LETTERS[i]}</span><code>${highlightSQL(sql)}</code></button>`; }).join('')}
-      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === c.answer ? `<p class="qb-res ok">${H('qb.right', { n: QB_PTS.choice })}</p>` : `<p class="qb-res bad">${H('qb.choiceWrong', { x: LETTERS[c.answer] })}</p>`}</section>`;
+      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === c.answer ? `<p class="qb-res ok">${H('qb.right', { n: PT().choice })}</p>` : `<p class="qb-res bad">${H('qb.choiceWrong', { x: LETTERS[c.answer] })}</p>`}</section>`;
 }
 function doneHTML(b, r, tm) {
   const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
@@ -275,7 +300,7 @@ if (typeof document !== 'undefined') {
       const i = +el.dataset.qbPick, ok = i === prob.choice.answer;
       Q.picked[prob.id] = i;
       if (ok) qbAnswer(prob, true, null, prob.choice.options[i]);
-      else { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, prob.choice.options[i])); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); }
+      else { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, prob.choice.options[i], msOf(prob))); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); }
       C.render();
     }
   });

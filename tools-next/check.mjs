@@ -878,6 +878,52 @@ console.log('15c. Shorter joins');
   for (const k of ['cpu', 'teacher']) if (RD.RAID_SPRITES[k].length !== 16 || RD.RAID_SPRITES[k].some(r => r.length !== 16)) err('raid: a boss is not 16 × 16');
 }
 
+/* ---------- 15l. 記録と調整 (qbstats.js) and みんなの活躍 (the feed) ---------- */
+{
+  const QB = await import('../js/battle.js'), QS = await import('../js/qbstats.js'), RD = await import('../js/raid.js');
+  const r1 = QB.qbRow('b1', 3, 'write', true, 'wherehaving', 'SELECT 1;', 23456.7), r2 = QB.qbSkipRow('b1', 4, 'choice', 'wherehaving', 600000);
+  if (r1.reason !== 'write:wherehaving:23457' || r2.reason !== 'skip:choice:wherehaving:600000' || r2.reason.length > 40 || r2.ok) err('records: the rows are wrong');
+  const p1 = QB.qbParse(Object.assign({ user_id: 'u', created_at: '2026-12-01T00:00:00Z' }, r1)), p2 = QB.qbParse(Object.assign({ user_id: 'u' }, r2)), p0 = QB.qbParse({ problem_id: 'qb:b1:2', reason: 'fill:where', ok: true });
+  if (!p1 || p1.ms !== 23457 || !p1.ok || p1.lesson !== 'wherehaving' || !p2.skip || p2.ok || p2.type !== 'choice' || p0.ms !== null || QB.qbParse({ problem_id: 'qb:b1:join', reason: 'join' })) err('records: a row is not read back');
+  // a skip is no answer: no points, no counter
+  const T0 = Date.parse('2026-12-01T01:00:00Z'), iso = s => new Date(T0 + s * 1000).toISOString();
+  const row = (u, s, n, type, ok, ms, skip) => Object.assign({ user_id: u, created_at: iso(s) }, skip ? QB.qbSkipRow('b1', n, type, 'where', ms) : QB.qbRow('b1', n, type, ok, 'where', null, ms));
+  const sc = QB.qbScores([row('u1', 5, 0, 'write', false, 0, true)], 'b1');
+  if (sc.get('u1').pts !== 0 || sc.get('u1').tried !== 0) err('records: a skip counts as an answer');
+  const own = { choice: 5, order: 25, fill: 30, write: 70 };
+  if (QB.qbPtsOf({ pts: own }).write !== 70 || QB.qbPtsOf({ pts: { choice: 0 } }).write !== 50 || QB.qbScores([row('u1', 5, 0, 'write', true, 9000)], 'b1', own).get('u1').pts !== 70) err('records: the class\'s own points are not used');
+  const rb = { id: 'b1', mode: 'raid', boss: 'cpu', level: 'normal', sec: 300, start: T0, end: T0 + 300000, pts: own, rate: 10 };
+  const rs = RD.raidState(rb, [row('u1', 5, 0, 'write', true, 9000), row('u1', 9, 1, 'order', false, 3000, true)], [{ user_id: 'u1', nickname: 'aki' }], T0 + 20000);
+  if (rs.dmg !== 50 || rs.out === null || rs.party !== 100 || rs.max !== 50) err(`records: a ボス戦 does not use its points / rate / skips (${rs.dmg} ${rs.party} ${rs.max})`);
+  // the stats: choice 10 s for 10, write 100 s → suggest about 100
+  const rows = [];
+  for (let i = 0; i < 10; i++) { rows.push(row('u' + i, 10 + i, 0, 'choice', true, 10000)); rows.push(row('u' + i, 30 + i, 1, 'write', true, 100000)); }
+  rows.push(row('u1', 60, 2, 'write', false, 20000), row('u1', 61, 2, 'write', false, 30000, true));
+  const st = QS.qbStats(rows);
+  if (st.problems !== 21 || st.byType.choice.rate !== 1 || st.byType.write.skip !== 1 || st.byType.write.med !== 100000) err('records: the stats are wrong');
+  if (st.anchor !== 'choice' || st.byType.write.suggest !== 105 || st.byType.choice.suggest !== 10 || st.byType.fill.suggest !== null || !st.ready) err(`records: the suggested points are wrong (${st.anchor} ${st.byType.write.suggest})`);
+  if (QS.qbSuggestPts(st).fill !== 30 || QS.qbSuggestPts(QS.qbStats(rows.slice(0, 4))) !== null) err('records: the suggestion keeps the kinds without records / waits for enough');
+  // the bosses' history
+  const hist = QS.qbHistAdd(QS.qbHistAdd([], { id: 'r1', mode: 'raid', boss: 'cpu', level: 'normal', sec: 300, start: T0, end: T0 + 150000, n: 2, acts: [], lessons: ['a'], result: { raid: { win: true } } }), { id: 'r1', mode: 'raid', sec: 300, start: T0, end: T0 + 150000, n: 2 });
+  if (hist.length !== 1 || QS.qbHistAdd(Array.from({ length: 40 }, (_, i) => ({ id: 'x' + i })), { id: 'y' }).length !== QS.QS_HIST_MAX) err('records: the history is not kept right');
+  const mem = [{ user_id: 'u1', nickname: 'aki' }, { user_id: 'u2', nickname: 'ben' }];
+  const rr = [row('u1', 30, 0, 'write', true, 9000), row('u2', 60, 0, 'write', true, 9000), row('u1', 90, 1, 'fill', true, 9000)].map(x => Object.assign(x, { problem_id: x.problem_id.replace('qb:b1:', 'qb:r1:') }));
+  const ra = QS.raidStats([{ id: 'r1', mode: 'raid', boss: 'cpu', level: 'normal', sec: 300, start: T0, end: T0 + 300000, n: 2 }], rr, mem);
+  if (ra.list.length !== 1 || ra.list[0].win || ra.list[0].pace !== 13 || !ra.suggest || ra.suggest.rate !== 11) err(`records: the bosses' pace is wrong (${JSON.stringify(ra.list[0])} ${JSON.stringify(ra.suggest)})`);
+  if (RD.raidTunedRate(12, 'easy') !== 8 || RD.raidTunedRate(12, 'hard') !== 16 || RD.raidRate({ rate: 1 }) !== 24) err('records: the tuned rate is wrong');
+  const csv = QS.qbCsv(rows.slice(0, 2), [{ user_id: 'u0', nickname: 'a,"b"' }], [], ch => ch);
+  if (!csv.startsWith('﻿time,battle') || !csv.includes('"a,""b"""') || !/,choice,where,filter,right,10\.0,10\r\n/.test(csv)) err('records: the CSV is wrong');
+  // みんなの活躍
+  const fb = { id: 'b1', mode: 'team', assign: { aki: 1 } }, name = u => (u === 'u9' ? '' : u === 'u1' ? 'aki' : u === 'x' ? null : 'p' + u);
+  const fr = [row('u1', 1, 0, 'choice', true, 1), row('u1', 2, 1, 'order', true, 1), row('u1', 3, 2, 'write', true, 1), row('u9', 4, 0, 'fill', true, 1), row('x', 5, 0, 'fill', true, 1), row('u2', 6, 0, 'fill', false, 1), row('u1', 7, 3, 'fill', false, 1), row('u1', 8, 4, 'fill', true, 1)];
+  const f = QB.qbFeed(fb, fr, name, null);
+  if (f.length !== 5 || f[0].nick !== 'aki' || f[0].streak !== 0 || f[1].nick !== '' || f[2].streak !== 3 || f[2].pts !== 50 || f[2].t !== 1 || f[4].t !== 1) err('feed: the latest right answers are wrong');
+  const hv = QB.qbFeed({ id: 'b1', mode: 'raid' }, fr.slice(2, 3), name, () => true);
+  if (hv[0].pts !== 25) err('feed: a guarded hit is not halved');
+  const cl = QB.qbFeedClean([...QB.qbFeedPack(f), ['<b>', 'evil', 1], 'x', ['a'.repeat(99), 'write', 9999, 99, 5, 1]]);
+  if (cl.length !== 6 || cl[5].nick.length !== 40 || cl[5].pts !== 400 || cl[5].t !== -1 || QB.qbFeedClean('x').length) err('feed: the feed over the network is not checked');
+}
+
 /* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
 {
   const MP = await import('../js/map.js'), LS = await import('../js/lessons.js'), HE = await import('../js/hero.js');
