@@ -937,6 +937,27 @@ console.log('15c. Shorter joins');
   if (cl.length !== 6 || cl[5].nick.length !== 40 || cl[5].pts !== 400 || cl[5].t !== -1 || QB.qbFeedClean('x').length) err('feed: the feed over the network is not checked');
 }
 
+/* ---------- 15m. 先生も解く: the teacher's answers in the battle (battle.tp) ---------- */
+{
+  const QB = await import('../js/battle.js'), RD = await import('../js/raid.js');
+  const T0 = Date.parse('2026-12-01T01:00:00Z');
+  const tp = [{ n: 0, type: 'write', ok: false, at: T0 + 5000 }, { n: 0, type: 'write', ok: true, at: T0 + 9000 }, { n: 0, type: 'write', ok: true, at: T0 + 9500 }, { n: 1, type: 'choice', ok: true, at: T0 + 20000 }, { n: 2, type: 'evil', ok: true, at: T0 + 1 }];
+  const t = QB.qbTeacherPts({ tplay: true, tp });
+  if (!t || t.pts !== 60 || t.ok !== 2 || t.tried !== 2 || QB.qbTeacherPts({ tp }) !== null) err('teacher plays: the teacher\'s points are wrong');
+  const b = { id: 'b1', mode: 'solo', tplay: true, tp };
+  const res = QB.qbResults(b, [], []);
+  if (!res.teacher || res.teacher.pts !== 60 || QB.qbPublish(res).teacher.pts !== 60 || QB.qbLiveClean(QB.qbLivePayload(b, res, T0), 'b1').teacher !== 60) err('teacher plays: the teacher is not on the board');
+  const f = QB.qbFeed(b, [], u => u, null);
+  if (f.length !== 2 || f[0].nick !== QB.QB_TEACHER || f[0].type !== 'choice') err('teacher plays: the teacher is not in the feed');
+  const members = [{ user_id: 'u1', nickname: 'aki' }];
+  const rb = { id: 'r1', mode: 'raid', boss: 'cpu', level: 'normal', sec: 300, start: T0, end: T0 + 300000, tplay: true, tp };
+  const rows = [{ user_id: 'u1', problem_id: 'qb:r1:join', reason: 'join', ok: true, created_at: new Date(T0 + 1000).toISOString() }];
+  const st = RD.raidState(rb, rows, members, T0 + 25000);
+  if (st.n !== 1 || st.dmg !== 60 || st.top[0].nick !== QB.QB_TEACHER) err(`teacher plays: the teacher does not hit the CPU boss (${st.n} ${st.dmg})`);
+  const tb = Object.assign({}, rb, { boss: 'teacher', acts: [{ k: 'atk', at: T0 + 21000 }] });
+  if (RD.raidEnergy(tb) !== 40 || RD.raidEnergy(tb, T0 + 20500) !== 60 || RD.raidEnergy(Object.assign({}, tb, { tplay: false })) !== null || RD.raidState(tb, rows, members, T0 + 25000).dmg !== 0) err('teacher plays: the teacher boss\'s energy is wrong');
+}
+
 /* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
 {
   const MP = await import('../js/map.js'), LS = await import('../js/lessons.js'), HE = await import('../js/hero.js');

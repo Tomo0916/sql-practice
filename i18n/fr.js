@@ -3116,5 +3116,22 @@ export default {
   "qb.fx.surge": "{t} est déchaînée !",
   "qb.fx.close": "⚠ {t} se rapproche !",
   "qb.fx.passedSolo": "{n} vous a dépassé !",
-  "qb.fx.closeSolo": "⚠ {n} se rapproche !"
+  "qb.fx.closeSolo": "⚠ {n} se rapproche !",
+  "qb.teacher": "Professeur",
+  "qb.teacherRes": "Professeur : {n} pts ({k} réussies)",
+  "qb.tc.tplay": "Le professeur joue aussi",
+  "qb.tc.tplayOn": "Oui",
+  "qb.tc.tplayOff": "Non",
+  "qb.tc.tplayRival": "Vous apparaissez au tableau comme joueur (« battez le prof ! »). Les trophées ne comptent que les élèves.",
+  "qb.tc.tplayParty": "Vous attaquez le boss avec la classe (ses PV ne dépendent que des élèves).",
+  "qb.tc.tplayBoss": "Les bonnes réponses donnent de l’⚡ énergie ; les actions la consomment (attaque 20 · soin 30 · garde 30 · spécial 60).",
+  "qb.tc.tplayHow": "Les problèmes apparaissent sur cet écran (choix · écrire).",
+  "qb.tc.tplayTitle": "Vous jouez aussi",
+  "qb.tc.tplayPhone": "Pour ne pas projeter vos réponses, ouvrez cet onglet sur votre téléphone",
+  "qb.tc.tqRun": "Exécuter et répondre",
+  "qb.tc.tqNext": "Problème suivant",
+  "raid.energy": "Énergie {n}",
+  "qb.tplayRivalS": "Ton professeur joue aussi. Bats-le !",
+  "qb.tplayPartyS": "Ton professeur combat le boss avec vous !",
+  "qb.tplayBossS": "Ton professeur résout aussi des problèmes pour charger les attaques du boss !"
 };

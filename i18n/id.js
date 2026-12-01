@@ -3116,5 +3116,22 @@ export default {
   "qb.fx.surge": "{t} menggila!",
   "qb.fx.close": "⚠ {t} semakin dekat!",
   "qb.fx.passedSolo": "{n} menyalipmu!",
-  "qb.fx.closeSolo": "⚠ {n} semakin dekat!"
+  "qb.fx.closeSolo": "⚠ {n} semakin dekat!",
+  "qb.teacher": "Guru",
+  "qb.teacherRes": "Guru: {n} poin ({k} benar)",
+  "qb.tc.tplay": "Guru ikut bermain",
+  "qb.tc.tplayOn": "Ya",
+  "qb.tc.tplayOff": "Tidak",
+  "qb.tc.tplayRival": "Anda tampil di papan sebagai pemain (\"kalahkan guru!\"). Trofi hanya berdasarkan peringkat siswa.",
+  "qb.tc.tplayParty": "Anda menyerang bos bersama kelas (HP bos hanya dari jumlah siswa).",
+  "qb.tc.tplayBoss": "Jawaban benar memberi ⚡ energi; jurus memakai energi (serang 20 · pulih 30 · bertahan 30 · pamungkas 60).",
+  "qb.tc.tplayHow": "Soal muncul di layar pertarungan ini (pilih · tulis).",
+  "qb.tc.tplayTitle": "Anda ikut bermain",
+  "qb.tc.tplayPhone": "Agar jawaban tidak tampil di proyektor, buka tab ini di ponsel",
+  "qb.tc.tqRun": "Jalankan dan jawab",
+  "qb.tc.tqNext": "Soal berikutnya",
+  "raid.energy": "Energi {n}",
+  "qb.tplayRivalS": "Gurumu ikut bermain. Kalahkan guru!",
+  "qb.tplayPartyS": "Gurumu ikut melawan bos!",
+  "qb.tplayBossS": "Guru juga mengerjakan soal untuk mengisi energi jurus bos!"
 };

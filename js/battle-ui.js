@@ -7,7 +7,7 @@ import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 
@@ -116,25 +116,28 @@ function feedHTML(b) {
   const f = (LIVE && LIVE.feed) || []; if (!f.length) return '';
   const me = myNick(), raid = b.mode === 'raid';
   return `<ul class="qb-feed" aria-live="polite">${f.slice(0, 4).map(x => `<li class="${x.fresh ? 'fresh' : ''} ${x.nick && x.nick === me ? 'me' : ''} ${x.pts >= 50 ? 'big' : ''}">
-      ${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}<b>${x.nick ? esc(x.nick) : `🔒 ${H('rk.anon')}`}</b>
+      ${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}<b>${x.nick ? esc(whoName(x.nick)) : `🔒 ${H('rk.anon')}`}</b>
       <span>${H(raid ? 'qb.feed.raid' : 'qb.feed.hit', { k: T('qb.type.' + x.type), n: x.pts })}</span>${x.streak ? `<span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('')}</ul>`;
 }
 function liveHTML(b) {
   if (!LIVE || LIVE.bid !== b.id || Date.now() - LIVE.got > LIVE_OLD || qbPhase(b) !== 'run') return '';
   return liveBoardHTML(b) + feedHTML(b);
 }
+/** 先生も解く: the teacher on the board (a rival, not in the places) */
+const teacherLiveHTML = () => (LIVE && LIVE.teacher != null ? `<li class="qb-live-teacher"><span class="qb-place">🧑‍🏫</span><span>${H('qb.teacher')}</span><b>${H('qb.pts', { n: LIVE.teacher })}</b></li>` : '');
+const whoName = n => (n === QB_TEACHER ? T('qb.teacher') : n);
 function liveBoardHTML(b) {
   if (LIVE.raid) return raidLiveHTML(b, LIVE.raid);
   if (LIVE.hidden) return `<div class="qb-live secret">${I.timer}<b>${H('qb.live.hiddenBig')}</b><span class="muted">${H('qb.live.hidden')}</span></div>`;
   if (LIVE.teams) {
     const tm = teamOf(b), pl = places(LIVE.teams, x => x.avg), mine = LIVE.teams.findIndex(x => x.t === tm);
     return `<div class="qb-live"><span class="qb-live-h">${H('qb.live.title')}</span>${mine >= 0 ? `<b class="qb-live-me">${H('qb.live.rank', { n: pl[mine] })}</b>` : ''}
-      <ol class="qb-live-teams">${LIVE.teams.map((x, i) => `<li class="${x.t === tm ? 'me' : ''}" style="--tc:${QB_TEAM_COLORS[x.t]}"><span class="qb-place">${pl[i]}</span><span class="qb-team"><i></i>${esc(teamName(x.t))}</span><b>${H('qb.avg', { n: x.avg })}</b></li>`).join('')}</ol></div>`;
+      <ol class="qb-live-teams">${LIVE.teams.map((x, i) => `<li class="${x.t === tm ? 'me' : ''}" style="--tc:${QB_TEAM_COLORS[x.t]}"><span class="qb-place">${pl[i]}</span><span class="qb-team"><i></i>${esc(teamName(x.t))}</span><b>${H('qb.avg', { n: x.avg })}</b></li>`).join('')}${teacherLiveHTML()}</ol></div>`;
   }
   if (LIVE.people) {
     const me = myNick(), pl = places(LIVE.people, x => x[1]), i = LIVE.people.findIndex(x => x[0] === me);
     return `<div class="qb-live"><span class="qb-live-h">${H('qb.live.title')}</span>${i >= 0 ? `<b class="qb-live-me">${H('qb.live.rankSolo', { n: pl[i], m: LIVE.people.length })}</b>` : ''}
-      <ol class="qb-live-teams">${LIVE.people.slice(0, 3).map((x, k) => `<li class="${x[0] === me ? 'me' : ''}"><span class="qb-place">${pl[k]}</span><span>${esc(x[0])}</span><b>${H('qb.pts', { n: x[1] })}</b></li>`).join('')}</ol></div>`;
+      <ol class="qb-live-teams">${LIVE.people.slice(0, 3).map((x, k) => `<li class="${x[0] === me ? 'me' : ''}"><span class="qb-place">${pl[k]}</span><span>${esc(x[0])}</span><b>${H('qb.pts', { n: x[1] })}</b></li>`).join('')}${teacherLiveHTML()}</ol></div>`;
   }
   return '';
 }
@@ -264,11 +267,12 @@ export function battleHTML() {
 }
 function waitHTML(b, tm) {
   const mates = tm === null ? [] : Object.keys(b.assign || {}).filter(n => b.assign[n] === tm && n !== myNick());
-  return `<section class="card qb-wait">
+  return `<section class="card qb-wait">${tplayNote(b)}
       ${b.mode === 'raid' ? raidWaitHTML(b) : b.mode === 'team' ? (tm !== null ? `<p class="qb-you">${H('qb.youAre')} ${teamTag(tm)}</p>${mates.length ? `<p class="muted small">${H('qb.mates')}: ${mates.map(esc).join('、')}</p>` : ''}` : `<p>${H('qb.noTeam')}</p>`) : `<p class="qb-you">${H('qb.soloLead')}</p>`}
       <p class="muted">${H('qb.wait', { m: Math.round((b.sec || 300) / 60) })}</p>
       ${rulesHTML()}</section>`;
 }
+const tplayNote = b => (b.tplay ? `<p class="qb-you">🧑‍🏫 ${H(b.mode === 'raid' && b.boss === 'teacher' ? 'qb.tplayBossS' : b.mode === 'raid' ? 'qb.tplayPartyS' : 'qb.tplayRivalS')}</p>` : '');
 function raidWaitHTML(b) {
   return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
@@ -300,25 +304,26 @@ function doneHTML(b, r, tm) {
 }
 /** the results the teacher showed (the same on the projector): teams by average with each one's MVP, or everyone */
 export function resultHTML(b, res, mine) {
-  const me = myNick(), pts = n => H('qb.pts', { n });
+  const me = myNick(), pts = n => H('qb.pts', { n }), tres = res.teacher ? `<p class="qbt-tres">🧑‍🏫 ${H('qb.teacherRes', { n: res.teacher.pts, k: res.teacher.ok })}</p>` : '';
   if (b.mode === 'raid' && res.raid) {
     const r = res.raid, pl = places(res.people, x => x.pts);
     return `<section class="card qb-result"><div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b.boss, 120, esc(bossName(b)))}<div>
         <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossName(b) })}</p>
         <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
         <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
-        ${r.win && r.lastHit ? `<p class="qb-mvp">${I.trophy}${H('raid.lastHit')}: <b>${esc(r.lastHit)}</b></p>` : ''}</div></div>
+        ${r.win && r.lastHit ? `<p class="qb-mvp">${I.trophy}${H('raid.lastHit')}: <b>${esc(whoName(r.lastHit))}</b></p>` : ''}</div></div>
+      ${res.teacher ? `<p class="qbt-tres">🧑‍🏫 ${H('qb.teacherRes', { n: res.teacher.pts, k: res.teacher.ok })}</p>` : ''}
       <h3>${H('raid.dmgBoard')}</h3><ol class="qb-people">${res.people.filter(x => x.pts > 0).map((x, i) => `<li class="${x.nick === me ? 'me' : ''} ${pl[i] <= 3 ? 'top' : ''}"><span class="qb-place">${pl[i]}</span><b>${esc(x.nick)}</b><span>${pts(x.pts)}</span><small class="muted">○ ${x.ok}</small></li>`).join('')}</ol></section>`;
   }
   if (b.mode === 'team' && Array.isArray(res.teams)) {
     const pl = places(res.teams, x => x.avg);
-    return `<section class="card qb-result"><h2>${H('qb.result')}</h2><ol class="qb-teams">${res.teams.map((x, i) => `<li class="${x.t === mine ? 'me' : ''} ${pl[i] === 1 ? 'win' : ''}" style="--tc:${QB_TEAM_COLORS[x.t] || '#888'}">
+    return `<section class="card qb-result"><h2>${H('qb.result')}</h2>${tres}<ol class="qb-teams">${res.teams.map((x, i) => `<li class="${x.t === mine ? 'me' : ''} ${pl[i] === 1 ? 'win' : ''}" style="--tc:${QB_TEAM_COLORS[x.t] || '#888'}">
         <span class="qb-place">${pl[i]}</span><div><b class="qb-tn">${esc(teamName(x.t))}</b><span class="qb-avg">${H('qb.avg', { n: x.avg })}</span><small class="muted">${H('qb.members', { n: x.n })}</small>
         ${x.mvp ? `<p class="qb-mvp">${I.trophy}${H('qb.mvp')}: <b>${esc(x.mvp)}</b></p>` : ''}
         <p class="qb-ms small">${(x.members || []).map(m => `<span class="${m.nick === me ? 'me' : ''}">${esc(m.nick)} ${pts(m.pts)}</span>`).join('')}</p></div></li>`).join('')}</ol></section>`;
   }
   const pl = places(res.people, x => x.pts);
-  return `<section class="card qb-result"><h2>${H('qb.result')}</h2><ol class="qb-people">${res.people.map((x, i) => `<li class="${x.nick === me ? 'me' : ''} ${pl[i] <= 3 ? 'top' : ''}"><span class="qb-place">${pl[i]}</span><b>${esc(x.nick)}</b><span>${pts(x.pts)}</span><small class="muted">○ ${x.ok}</small></li>`).join('')}</ol></section>`;
+  return `<section class="card qb-result"><h2>${H('qb.result')}</h2>${tres}<ol class="qb-people">${res.people.map((x, i) => `<li class="${x.nick === me ? 'me' : ''} ${pl[i] <= 3 ? 'top' : ''}"><span class="qb-place">${pl[i]}</span><b>${esc(x.nick)}</b><span>${pts(x.pts)}</span><small class="muted">○ ${x.ok}</small></li>`).join('')}</ol></section>`;
 }
 
 /* ---------- the banner on other pages, and a change from the teacher ---------- */

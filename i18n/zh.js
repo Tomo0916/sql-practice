@@ -3116,5 +3116,22 @@ export default {
   "qb.fx.surge": "{t} 猛攻！",
   "qb.fx.close": "⚠ {t} 追上来了！",
   "qb.fx.passedSolo": "被 {n} 超过了！",
-  "qb.fx.closeSolo": "⚠ {n} 追上来了！"
+  "qb.fx.closeSolo": "⚠ {n} 追上来了！",
+  "qb.teacher": "老师",
+  "qb.teacherRes": "老师：{n} 分（答对 {k} 题）",
+  "qb.tc.tplay": "老师也答题",
+  "qb.tc.tplayOn": "是",
+  "qb.tc.tplayOff": "否",
+  "qb.tc.tplayRival": "您将作为玩家出现在榜上（「打败老师！」）。奖杯只按学生排名。",
+  "qb.tc.tplayParty": "您与全班一起攻击首领（首领HP只按学生人数）。",
+  "qb.tc.tplayBoss": "答对获得⚡能量，招式消耗能量（攻击20 · 回复30 · 防御30 · 必杀技60）。",
+  "qb.tc.tplayHow": "题目显示在本页面的对战画面（选择 · 全部输入）。",
+  "qb.tc.tplayTitle": "老师也答题",
+  "qb.tc.tplayPhone": "不想投影答案时，可以用手机打开这个对战页答题",
+  "qb.tc.tqRun": "运行并作答",
+  "qb.tc.tqNext": "下一题",
+  "raid.energy": "能量 {n}",
+  "qb.tplayRivalS": "老师也参加。打败老师吧！",
+  "qb.tplayPartyS": "老师也和大家一起打首领！",
+  "qb.tplayBossS": "老师也会答题，为首领的招式积蓄能量！"
 };

@@ -2548,3 +2548,15 @@ body.map-full .map-card { bottom: 12px; }
   .qb-fx .fx-pop { animation: none; }
 }
 .qb-fx .fx-danger { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+/* 先生も解く */
+.qbt-teacher, .qb-live-teacher { opacity: .95; border-top: 1px dashed var(--line); }
+.qbt-teacher .qbt-bar > i { background: linear-gradient(90deg, #8a4fd1, #c084fc); }
+.qb-live-teacher { padding-left: 6px; }
+.tq-card { margin-top: 16px; padding: 14px 16px; border: 2px dashed #8a4fd1; border-radius: 14px; background: color-mix(in srgb, #8a4fd1 6%, transparent); }
+.tq-head { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: baseline; margin-bottom: 8px; }
+.tq-types { display: flex; flex-wrap: wrap; gap: 10px; }
+.tq-q { margin: 6px 0 10px; }
+.tq-sql { width: 100%; font-size: 1rem; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
+.raid-energy { font-weight: 800; color: #b7791f; }
+.raid-cost { font-size: .75rem; margin-right: 6px; opacity: .85; }
+.qbt-tres { font-weight: 700; margin: 6px 0 10px; }

@@ -9,6 +9,9 @@
  * The battle lives in classes.tasks.battle (the teacher writes it); the answers are rows of the class log
  * (qb:<battle>:<n>), which the teacher's page adds up.
  * mode: 'team' · 'solo' · 'raid' (ボス戦: the whole class against one boss, CPU or the teacher — raid.js).
+ * 先生も解く (battle.tplay): the teacher solves problems too (選択 and 全部入力, on the teacher's page). The teacher is not a member of
+ * the class, so the answers live in the battle itself (battle.tp = [{ n, type, ok, at, ms }]). In a team or solo battle the teacher is a
+ * rival on the board (not in the places that give trophies); in a ボス戦 a member of the party (CPU boss) or the boss's energy (先生 boss).
  * ========================================================= */
 import { LESSONS, bandLevel } from './lessons.js';
 import { LESSON_BY_KEY, splitClauses, makeRng, grade } from './engine.js';
@@ -120,6 +123,19 @@ export function qbProblem(engine, keys, type, seed, n) {
   return null;
 }
 
+/* ---------- 先生も解く ---------- */
+export const QB_TEACHER = '@teacher';   // the teacher in the feed and the damage lists (each screen writes 先生 in its language)
+export const QB_TEACHER_TYPES = ['choice', 'write'];
+/** the teacher's answers of a battle, checked: [{ n, type, ok, at, ms }] */
+export const qbTp = b => (b && b.tplay && Array.isArray(b.tp) ? b.tp.filter(x => x && QB_PTS[x.type] && Number.isFinite(x.at) && Number.isInteger(x.n)) : []);
+/** the teacher's points: { pts, ok, tried } (each problem once), or null if the teacher does not play */
+export function qbTeacherPts(b) {
+  if (!b || !b.tplay) return null;
+  const pts = qbPtsOf(b), seen = new Set(), o = { pts: 0, ok: 0, tried: 0 };
+  qbTp(b).forEach(x => { if (!seen.has(x.n)) { seen.add(x.n); o.tried++; } if (x.ok && !seen.has('ok' + x.n)) { seen.add('ok' + x.n); o.pts += pts[x.type]; o.ok++; } });
+  return o;
+}
+
 /* ---------- the class log ---------- */
 export const isQbRow = a => /^qb:/.test((a && a.problem_id) || '');
 /** a student opened the battle (taking part, with or without points) */
@@ -172,12 +188,12 @@ export function qbResults(battle, rows, members) {
     const ms = people.filter(p => p.t === t), sum = ms.reduce((x, p) => x + p.pts, 0);
     return { t, n: ms.length, sum, avg: ms.length ? Math.round(sum / ms.length * 10) / 10 : 0, mvp: ms.length && ms[0].pts > 0 ? ms[0].nick : null, members: ms };
   }).sort((a, b) => b.avg - a.avg || b.sum - a.sum || a.t - b.t) : [];
-  return { people, teams };
+  return { people, teams, teacher: qbTeacherPts(battle) };
 }
 /** what the students are shown at the end (classes.tasks.battle.result): small, names and points only */
 export function qbPublish(res) {
   const p = x => ({ nick: x.nick, pts: x.pts, ok: x.ok });
-  return { at: Date.now(), teams: res.teams.map(tm => ({ t: tm.t, n: tm.n, avg: tm.avg, mvp: tm.mvp, members: tm.members.slice(0, 40).map(p) })), people: res.people.slice(0, 40).map(x => Object.assign(p(x), { t: x.t })) };
+  return { ...(res.teacher ? { teacher: { pts: res.teacher.pts, ok: res.teacher.ok } } : {}), at: Date.now(), teams: res.teams.map(tm => ({ t: tm.t, n: tm.n, avg: tm.avg, mvp: tm.mvp, members: tm.members.slice(0, 40).map(p) })), people: res.people.slice(0, 40).map(x => Object.assign(p(x), { t: x.t })) };
 }
 /* ---------- the adventure: what the battles gave each student (trophies and titles) ---------- */
 /** a student's outcome of a finished battle, from its published result: { top: 1st (with points), mvp } — null if not in it */
@@ -223,13 +239,20 @@ export const qbHidden = (b, now) => !!(b && b.hideLast && b.state === 'run' && n
 /** what is sent: the teams' averages (or everyone's points), or only "hidden" */
 export function qbLivePayload(b, res, now) {
   if (qbHidden(b, now)) return { bid: b.id, hidden: true };
-  return b.mode === 'team' ? { bid: b.id, teams: res.teams.map(x => ({ t: x.t, avg: x.avg, n: x.n })) } : { bid: b.id, people: res.people.slice(0, 60).map(x => [x.nick, x.pts]) };
+  const tc = res.teacher ? { teacher: res.teacher.pts } : {};
+  return Object.assign(b.mode === 'team' ? { bid: b.id, teams: res.teams.map(x => ({ t: x.t, avg: x.avg, n: x.n })) } : { bid: b.id, people: res.people.slice(0, 60).map(x => [x.nick, x.pts]) }, tc);
 }
 /** a board that came over the network, checked: null if it is not one */
 export function qbLiveClean(p, bid) {
   if (!p || typeof p !== 'object' || p.bid !== bid) return null;
   if (p.hidden) return { bid, hidden: true };
   const num = v => (Number.isFinite(+v) ? +v : 0);
+  const tc = p.teacher != null && Number.isFinite(+p.teacher) ? { teacher: Math.max(0, Math.min(1e6, +p.teacher)) } : {};
+  if (Array.isArray(p.teams)) return Object.assign(qbLiveTeams(p, bid, num), tc);
+  if (Array.isArray(p.people)) return Object.assign({ bid, people: p.people.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 60).map(x => [x[0].slice(0, 40), num(x[1])]) }, tc);
+  return null;
+}
+function qbLiveTeams(p, bid, num) {
   if (Array.isArray(p.teams)) return { bid, teams: p.teams.filter(x => x && Number.isInteger(x.t) && x.t >= 0 && x.t < QB_TEAM_COLORS.length).slice(0, QB_TEAM_COLORS.length).map(x => ({ t: x.t, avg: num(x.avg), n: Math.max(0, Math.floor(num(x.n))) })) };
   if (Array.isArray(p.people)) return { bid, people: p.people.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 60).map(x => [x[0].slice(0, 40), num(x[1])]) };
   return null;
@@ -243,7 +266,8 @@ export const QB_STREAK = 3;   // this many right answers in a row is shown (3連
  */
 export function qbFeed(b, rows, name, halve, max = QB_FEED_N) {
   const pre = `qb:${b.id}:`, pts = qbPtsOf(b), run = new Map(), out = [], seen = new Set();
-  (rows || []).filter(a => a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)).map(qbParse).filter(Boolean)
+  [...(rows || []).filter(a => a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)).map(qbParse).filter(Boolean),
+    ...qbTp(b).map(x => ({ user: QB_TEACHER, n: x.n, type: x.type, ok: !!x.ok, skip: false, at: x.at }))]
     .sort((x, y) => x.at - y.at).forEach(x => {
       const k = `${x.user}|${x.n}|${x.ok ? 1 : 0}`; if (seen.has(k)) return; seen.add(k);
       if (!x.ok) { run.set(x.user, 0); return; }
