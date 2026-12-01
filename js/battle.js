@@ -21,6 +21,11 @@ export const QB_TEAM_COLORS = ['#e5484d', '#3e63dd', '#d99a00', '#30a46c', '#8e4
 export const QB_MAX_TEAMS = QB_TEAM_COLORS.length;
 export const QB_SECS = [180, 300, 420, 600];
 export const QB_PIECES = 8;   // an ordering problem: at most this many pieces (a trap piece on top)
+/** the points of a battle: its own (the teacher tuned them for the class: battle.pts) or the standard ones */
+export function qbPtsOf(b) {
+  const p = b && b.pts;
+  return p && typeof p === 'object' && QB_TYPES.every(k => Number.isInteger(p[k]) && p[k] >= 1 && p[k] <= 200) ? Object.fromEntries(QB_TYPES.map(k => [k, p[k]])) : QB_PTS;
+}
 export const qbNewId = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0');
 
 /** the lessons a battle can ask (ones that make SQL problems: not the question-only ones, not data analysis) */
@@ -119,14 +124,25 @@ export function qbProblem(engine, keys, type, seed, n) {
 export const isQbRow = a => /^qb:/.test((a && a.problem_id) || '');
 /** a student opened the battle (taking part, with or without points) */
 export const qbJoinRow = bid => ({ problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason: 'join', sql: null });
-/** an answer: ok, the kind and the lesson in reason ("write:where"), the SQL */
-export const qbRow = (bid, n, type, ok, lesson, sql) => ({ problem_id: `qb:${bid}:${n}`, lesson: 'battle', stage: 'review', ok: !!ok, reason: `${type}:${lesson || ''}`.slice(0, 40), sql: sql ? String(sql).slice(0, 2000) : null });
+/** an answer: ok, the kind, the lesson and the time it took (ms, from the problem shown) in reason ("write:where:23450"), the SQL */
+const msOf = ms => (Number.isFinite(ms) && ms >= 0 ? `:${Math.min(Math.round(ms), 3600000)}` : '');
+export const qbRow = (bid, n, type, ok, lesson, sql, ms) => ({ problem_id: `qb:${bid}:${n}`, lesson: 'battle', stage: 'review', ok: !!ok, reason: `${type}:${lesson || ''}${msOf(ms)}`.slice(0, 40), sql: sql ? String(sql).slice(0, 2000) : null });
+/** a problem left without a right answer (飛ばした): no points, no counter; for the records ("skip:write:where:41000") */
+export const qbSkipRow = (bid, n, type, lesson, ms) => ({ problem_id: `qb:${bid}:${n}`, lesson: 'battle', stage: 'review', ok: false, reason: `skip:${type}:${lesson || ''}${msOf(ms)}`.slice(0, 40), sql: null });
+/** a row of the battles' records → { bid, n, type, lesson, ms (or null: rows from before the times were kept), ok, skip, user, at } — null if not an answer */
+export function qbParse(a) {
+  const m = /^qb:([a-z0-9]{1,12}):(\d{1,6})$/.exec((a && a.problem_id) || ''); if (!m) return null;
+  let f = String(a.reason || '').split(':'); const skip = f[0] === 'skip'; if (skip) f = f.slice(1);
+  if (!QB_PTS[f[0]]) return null;
+  const ms = f.length > 2 && /^\d+$/.test(f[2]) ? +f[2] : null;
+  return { bid: m[1], n: +m[2], type: f[0], lesson: f[1] || '', ms, ok: !skip && !!a.ok, skip, user: a.user_id, at: Date.parse(a.created_at) || 0 };
+}
 
 /**
  * Each student's points in one battle, from the class log: user → { pts, ok, tried, by: { kind: right answers }, last }.
  * Points come from the kind of each right answer (one per problem), not from anything written by the student.
  */
-export function qbScores(rows, bid) {
+export function qbScores(rows, bid, pts = QB_PTS) {
   const pre = `qb:${bid}:`, out = new Map(), seen = new Set();
   (rows || []).forEach(a => {
     if (!a || typeof a.problem_id !== 'string' || !a.problem_id.startsWith(pre)) return;
@@ -134,9 +150,9 @@ export function qbScores(rows, bid) {
     out.set(u, s);
     if (a.problem_id === pre + 'join') return;
     const type = String(a.reason || '').split(':')[0];
-    if (!QB_PTS[type]) return;
+    if (!pts[type]) return;
     const k = u + '|' + a.problem_id, at = Date.parse(a.created_at) || 0;
-    if (a.ok) { if (seen.has(k + '|ok')) return; seen.add(k + '|ok'); s.pts += QB_PTS[type]; s.ok++; s.by[type] = (s.by[type] || 0) + 1; s.last = Math.max(s.last, at); }
+    if (a.ok) { if (seen.has(k + '|ok')) return; seen.add(k + '|ok'); s.pts += pts[type]; s.ok++; s.by[type] = (s.by[type] || 0) + 1; s.last = Math.max(s.last, at); }
     if (!seen.has(k)) { seen.add(k); s.tried++; }
   });
   return out;
@@ -147,7 +163,7 @@ export function qbScores(rows, bid) {
  * Ties: more right answers first, then the one who got there first.
  */
 export function qbResults(battle, rows, members) {
-  const nick = new Map((members || []).map(m => [m.user_id, m.nickname])), sc = qbScores(rows, battle.id);
+  const nick = new Map((members || []).map(m => [m.user_id, m.nickname])), sc = qbScores(rows, battle.id, qbPtsOf(battle));
   const people = [...sc].filter(([u]) => nick.has(u)).map(([u, s]) => {
     const n = nick.get(u), tm = battle.mode === 'team' && battle.assign && Number.isInteger(battle.assign[n]) ? battle.assign[n] : -1;
     return Object.assign({ nick: n, user: u, t: tm }, s);
@@ -217,6 +233,34 @@ export function qbLiveClean(p, bid) {
   if (Array.isArray(p.teams)) return { bid, teams: p.teams.filter(x => x && Number.isInteger(x.t) && x.t >= 0 && x.t < QB_TEAM_COLORS.length).slice(0, QB_TEAM_COLORS.length).map(x => ({ t: x.t, avg: num(x.avg), n: Math.max(0, Math.floor(num(x.n))) })) };
   if (Array.isArray(p.people)) return { bid, people: p.people.filter(x => Array.isArray(x) && typeof x[0] === 'string').slice(0, 60).map(x => [x[0].slice(0, 40), num(x[1])]) };
   return null;
+}
+/* ---------- みんなの活躍: the right answers just made, for everyone's screen during the battle ---------- */
+export const QB_FEED_N = 6;
+export const QB_STREAK = 3;   // this many right answers in a row is shown (3連続正解！)
+/**
+ * The latest right answers, newest first: [{ nick, type, pts, t (team or -1), streak (right answers in a row, if ≥ QB_STREAK, else 0), at }].
+ * name(user) → the name shown ('' = 匿名); halve(at) → true while the damage is halved (a ボス戦's guard).
+ */
+export function qbFeed(b, rows, name, halve, max = QB_FEED_N) {
+  const pre = `qb:${b.id}:`, pts = qbPtsOf(b), run = new Map(), out = [], seen = new Set();
+  (rows || []).filter(a => a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)).map(qbParse).filter(Boolean)
+    .sort((x, y) => x.at - y.at).forEach(x => {
+      const k = `${x.user}|${x.n}|${x.ok ? 1 : 0}`; if (seen.has(k)) return; seen.add(k);
+      if (!x.ok) { run.set(x.user, 0); return; }
+      const st = (run.get(x.user) || 0) + 1; run.set(x.user, st);
+      const nk = name(x.user); if (nk === null || nk === undefined) return;
+      const tm = b.mode === 'team' && b.assign && Number.isInteger(b.assign[nk]) ? b.assign[nk] : -1;
+      out.push({ nick: nk, type: x.type, pts: halve && halve(x.at) ? Math.ceil(pts[x.type] / 2) : pts[x.type], t: tm, streak: st >= QB_STREAK ? st : 0, at: x.at });
+    });
+  return out.slice(-max).reverse();
+}
+/** the feed over the network: [[nick, type, pts, team, streak, at]] */
+export const qbFeedPack = f => f.map(x => [x.nick, x.type, x.pts, x.t, x.streak, x.at]);
+export function qbFeedClean(f) {
+  if (!Array.isArray(f)) return [];
+  const num = v => (Number.isFinite(+v) ? +v : 0);
+  return f.filter(x => Array.isArray(x) && typeof x[0] === 'string' && QB_PTS[x[1]]).slice(0, QB_FEED_N)
+    .map(x => ({ nick: x[0].slice(0, 40), type: x[1], pts: Math.max(0, Math.min(400, num(x[2]))), t: Number.isInteger(x[3]) && x[3] >= 0 && x[3] < QB_TEAM_COLORS.length ? x[3] : -1, streak: Math.max(0, Math.min(999, Math.floor(num(x[4])))), at: num(x[5]) }));
 }
 /** places 1, 2, 2, 4 … for a sorted list (same key, same place) */
 export function places(list, key) { const out = []; list.forEach((x, i) => { out[i] = i && key(list[i - 1]) === key(x) ? out[i - 1] : i + 1; }); return out; }

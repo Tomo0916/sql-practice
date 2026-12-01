@@ -14,7 +14,7 @@
  * Everything comes from the class log (qb:<battle>:<n> rows, with their times) and the teacher's moves
  * (battle.acts = [{ k: 'atk' | 'heal' | 'guard', at }]), so it is the same whenever it is worked out.
  * ========================================================= */
-import { QB_PTS } from './battle.js';
+import { qbPtsOf } from './battle.js';
 
 export const RAID_BOSSES = ['cpu', 'teacher'];
 export const RAID_LEVELS = ['easy', 'normal', 'hard'];
@@ -32,7 +32,12 @@ export const raidLevel = b => (RAID_LV[b && b.level] ? b.level : 'normal');
 /** the CPU's attack: its attacks in the whole battle take the level's share of the class's HP */
 export const raidCpuDmg = b => Math.max(1, Math.round(RAID_PARTY * RAID_LV[raidLevel(b)].atk / Math.max(1, Math.floor((b.sec || 300) * 1000 / RAID_EVERY))));
 /** the boss's HP for n students */
-export const raidMax = (b, n) => Math.max(50, Math.round(Math.max(1, n) * RAID_LV[raidLevel(b)].rate * (b.sec || 300) / 60 / 10) * 10);
+export const raidMax = (b, n) => Math.max(50, Math.round(Math.max(1, n) * raidRate(b) * (b.sec || 300) / 60 / 10) * 10);
+/** the boss's HP per student per minute: the battle's own (tuned for the class from its records: battle.rate) or the level's */
+export const raidRate = b => (Number.isFinite(b && b.rate) && b.rate >= 2 && b.rate <= 400 ? b.rate : RAID_LV[raidLevel(b)].rate);
+/** a class's tuned rate (for ふつう) → the rate of a level */
+export const RAID_LV_MUL = { easy: 2 / 3, normal: 1, hard: 4 / 3 };
+export const raidTunedRate = (rate, level) => Math.round(rate * (RAID_LV_MUL[level] || 1) * 10) / 10;
 
 /**
  * The fight now: { n, max, dmg, hp, party, out: null | { win, at, why: 'boss' | 'party' | 'time' }, lastHit, guard (ms left),
@@ -40,16 +45,16 @@ export const raidMax = (b, n) => Math.max(50, Math.round(Math.max(1, n) * RAID_L
  * rows: the class log (the teacher's page has every row); members: [{ user_id, nickname }].
  */
 export function raidState(b, rows, members, now) {
-  const lv = RAID_LV[raidLevel(b)], pre = `qb:${b.id}:`, nick = new Map((members || []).map(m => [m.user_id, m.nickname]));
+  const lv = RAID_LV[raidLevel(b)], PTS = qbPtsOf(b), pre = `qb:${b.id}:`, nick = new Map((members || []).map(m => [m.user_id, m.nickname]));
   const t0 = b.start || 0, tEnd = Math.min(b.end || now, now), ev = [], who = new Set(), seen = new Set();
   (rows || []).forEach(a => {
     if (!a || typeof a.problem_id !== 'string' || !a.problem_id.startsWith(pre) || !nick.has(a.user_id)) return;
     if (/:(join|res)$/.test(a.problem_id)) { who.add(a.user_id); return; }
     const type = String(a.reason || '').split(':')[0], at = Date.parse(a.created_at) || 0;
-    if (!QB_PTS[type] || at < t0 || at > tEnd + GRACE) return;
+    if (!PTS[type] || at < t0 || at > tEnd + GRACE) return;
     who.add(a.user_id);
     const k = `${a.user_id}|${a.problem_id}|${a.ok ? 1 : 0}`; if (seen.has(k)) return; seen.add(k);
-    ev.push({ at, k: a.ok ? 'hit' : 'miss', u: a.user_id, pts: QB_PTS[type] });
+    ev.push({ at, k: a.ok ? 'hit' : 'miss', u: a.user_id, pts: PTS[type] });
   });
   if (b.boss !== 'teacher') for (let i = 1; t0 && t0 + i * RAID_EVERY <= tEnd; i++) ev.push({ at: t0 + i * RAID_EVERY, k: 'atk', d: raidCpuDmg(b) });
   else (Array.isArray(b.acts) ? b.acts : []).forEach(x => { if (x && RAID_SKILLS[x.k] && Number.isFinite(x.at) && x.at >= t0 && x.at <= tEnd) ev.push({ at: x.at, k: x.k, d: x.k === 'atk' ? RAID_SKILLS.atk.dmg : 0 }); });
