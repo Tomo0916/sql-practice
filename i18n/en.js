@@ -2981,5 +2981,17 @@ export default {
   "hero.tr.mapAll.n": "World conquered",
   "hero.tr.mapAll.d": "Conquer all 9 regions of the map",
   "ex.tc.demo": "Show the examples big",
-  "ex.tc.demoTip": "Opens this lesson's examples in a new tab, as the students see them, in big letters. Use “Step-by-step” to build the SQL in front of everyone."
+  "ex.tc.demoTip": "Opens this lesson's examples in a new tab, as the students see them, in big letters. Use “Step-by-step” to build the SQL in front of everyone.",
+  "as.type.hero": "Adventure goal",
+  "tc.send.g.hero": "⚔ Adventure",
+  "as.hero.how": "Done by itself as your adventure goes on",
+  "as.tc.heroNote": "Adventure goal: send one target — conquer a region, a weapon form, a level, or drawing an avatar. It is done by itself from the student's progress, and you can see progress on the way.",
+  "hero.goal.region": "Conquer {r}",
+  "hero.goal.weapon": "{x} weapon: get the {w} (pass {tier})",
+  "hero.goal.lv": "Reach Lv.{n}",
+  "hero.goal.avatar": "Draw your own avatar",
+  "as.hero.g.region": "Conquer a region",
+  "as.hero.g.weapon": "Weapon form",
+  "as.hero.g.lv": "Level",
+  "as.hero.g.avatar": "Avatar"
 };

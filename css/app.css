@@ -1585,8 +1585,8 @@ body.pj-open { overflow: hidden; }
 .rk-cboard tr.me td { background: #fef9c3; font-weight: 600; }
 /* things sent to the class (配信) */
 .as-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.as-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; background: #fff; }
-.as-item.done { background: #f0fdf4; border-color: #bbf7d0; }
+.as-item { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line, #e5e7eb); border-radius: 10px; background: var(--surface, #fff); color: var(--ink); }
+.as-item.done { background: color-mix(in srgb, var(--ok, #16a34a) 10%, var(--surface, #fff)); border-color: color-mix(in srgb, var(--ok, #16a34a) 40%, var(--line, #e5e7eb)); }
 .as-item.closed { opacity: .65; }
 .as-item > details { flex: 1; }
 .as-item summary { display: flex; align-items: center; gap: 12px; cursor: pointer; list-style: none; }

@@ -25,7 +25,7 @@ import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLa
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
 import { installHero, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
-import { heroSVG, heroPublic, heroOf } from './hero.js';
+import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
 import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive } from './battle-ui.js';
 import { qbAchFromRows } from './battle.js';
@@ -283,6 +283,7 @@ function render() {
   hrMount();
   pzMount();
   mapMount();
+  asgHeroCheck();
   drawJoinLines(app);
 }
 
@@ -1530,8 +1531,8 @@ function asgSync() {
     if (changed && (S.route.view === 'live' || S.route.view === 'home')) render();
   }, () => { asgSynced = null; });
 }
-const asgTodo = () => (S.klass ? asgOpen(S.klass).filter(it => (['rankup', 'read', 'hr', 'pz'].includes(it.type) ? !(asgRec(it.id) || {}).d : !(asgRec(it.id) || {}).s)) : []);
-const asgPrefix = (it, h) => { const p = h.split('/'); if (it.type === 'hr' || it.type === 'pz') return '#/' + it.type; return it.type === 'rank' || it.type === 'check' ? h : it.type === 'practice' || it.type === 'level' ? p.slice(0, 2).join('/') : p.slice(0, 3).join('/'); };
+const asgTodo = () => (S.klass ? asgOpen(S.klass).filter(it => (['rankup', 'read', 'hr', 'pz', 'hero'].includes(it.type) ? !(asgRec(it.id) || {}).d : !(asgRec(it.id) || {}).s)) : []);
+const asgPrefix = (it, h) => { const p = h.split('/'); if (it.type === 'hr' || it.type === 'pz') return '#/' + it.type; if (it.type === 'hero') return h; return it.type === 'rank' || it.type === 'check' ? h : it.type === 'practice' || it.type === 'level' ? p.slice(0, 2).join('/') : p.slice(0, 3).join('/'); };
 /** a finished sent item (called where each kind of page ends): the record here and in the class log */
 /** rankup: one result into the tiers { beginner: { n, best, clear }, ... } */
 function ruAdd(t, d) {
@@ -1610,20 +1611,33 @@ function asgHrCheck(mock) {
     }
   });
 }
+/** adventure goals (配信「冒険の課題」): checked against the progress at every redraw; the class log gets the way (try) and the end (done) */
+function asgHeroCheck() {
+  if (!S.klass) return;
+  asgOpen(S.klass).filter(it => it.type === 'hero' && !(asgRec(it.id) || {}).d).forEach(it => {
+    const g = heroGoal(it.ref, S.progress); if (!g) return;
+    const rec = asgRec(it.id) || {};
+    if (g.n === (rec.n || 0) && g.n < g.m) return;
+    const done = g.n >= g.m, why = `${g.n}/${g.m}`;
+    asgSet(it.id, Object.assign({ s: rec.s || Date.now(), n: g.n }, done ? { d: Date.now(), r: why } : {}));
+    if (backend.enabled) backend.logAttempt(Object.assign({ class_id: S.klass.id }, asgRow(it, done ? 'done' : 'try', why, { n: g.n, m: g.m })));
+  });
+}
 function asgReadItemHTML(it) {
-  const rec = asgRec(it.id) || {}, closed = it.open === false, hr = it.type === 'hr' || it.type === 'pz';
-  const prog = it.type === 'pz' ? (ids => `${ids.filter(id => pzRec(S.progress).ok.includes(id)).length} / ${ids.length}`)(pzCheckIds(+it.ref)) : hr && it.ref !== 'mock' ? (ids => `${ids.filter(id => hrRec(S.progress).ok.includes(id)).length} / ${ids.length}`)(asgHrIds(it)) : '';
+  const rec = asgRec(it.id) || {}, closed = it.open === false, hr = it.type === 'hr' || it.type === 'pz' || it.type === 'hero';
+  const goal = it.type === 'hero' ? heroGoal(it.ref, S.progress) : null;
+  const prog = goal ? `${goal.n} / ${goal.m}` : it.type === 'pz' ? (ids => `${ids.filter(id => pzRec(S.progress).ok.includes(id)).length} / ${ids.length}`)(pzCheckIds(+it.ref)) : hr && it.ref !== 'mock' ? (ids => `${ids.filter(id => hrRec(S.progress).ok.includes(id)).length} / ${ids.length}`)(asgHrIds(it)) : '';
   let right;
-  if (rec.d) right = `<span class="as-done">✓ ${H(hr ? 'as.done' : 'as.rd.done')}</span>${rec.r ? ` <b>${esc(rec.r)}</b>` : ''}<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(hr ? 'as.again' : 'as.rd.again')}</button>`;
+  if (rec.d) right = `<span class="as-done">✓ ${H(hr ? 'as.done' : 'as.rd.done')}</span>${rec.r ? ` <b>${esc(rec.r)}</b>` : ''}<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(it.type === 'hero' ? 'as.open' : hr ? 'as.again' : 'as.rd.again')}</button>`;
   else if (closed) right = `<span class="tag">${H('as.closedTag')}</span>`;
   else right = `${prog ? `<span class="tag">${esc(prog)}</span>` : ''}<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(hr ? 'as.open' : 'as.rd.open')}</button>${!hr && rec.s ? `<button class="btn btn-ok btn-sm" data-act="asgRead" data-id="${esc(it.id)}">✓ ${H('as.rd.mark')}</button>` : ''}`;
   return `<li class="as-item ${rec.d ? 'done' : ''} ${closed ? 'closed' : ''}"><span class="as-ic">${ASG_ICON[it.type]}</span>
-    <div class="as-what"><small class="muted">${H('as.type.' + it.type)}${it.type === 'pz' ? ` · ${H('pz.lvSub.' + it.ref)}` : hr && it.ref !== 'mock' ? ` · ${H('as.hr.goal')}` : !hr && !rec.d && !rec.s ? ` · ${H('as.rd.how')}` : ''}</small><b>${asgLabelHTML(it, L())}</b></div>
+    <div class="as-what"><small class="muted">${H('as.type.' + it.type)}${it.type === 'pz' ? ` · ${H('pz.lvSub.' + it.ref)}` : it.type === 'hero' ? ` · ${H('as.hero.how')}` : hr && it.ref !== 'mock' ? ` · ${H('as.hr.goal')}` : !hr && !rec.d && !rec.s ? ` · ${H('as.rd.how')}` : ''}</small><b>${asgLabelHTML(it, L())}</b></div>
     <div class="as-right">${right}</div></li>`;
 }
 function asgItemHTML(it) {
   if (it.type === 'rankup') return ruItemHTML(it);
-  if (it.type === 'read' || it.type === 'hr' || it.type === 'pz') return asgReadItemHTML(it);
+  if (it.type === 'read' || it.type === 'hr' || it.type === 'pz' || it.type === 'hero') return asgReadItemHTML(it);
   const rec = asgRec(it.id) || {}, test = ASG_TEST.has(it.type), closed = it.open === false, lim = asgLimit(it);
   let right;
   if (rec.d) right = `<span class="as-done">✓ ${H('as.done')}</span>${asgResultHTML(it, rec)}${test || closed ? '' : `<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('as.again')}</button>`}`;
@@ -2699,7 +2713,7 @@ actions.asgGo = el => {
     if (u.startsWith('#')) { location.hash = u; return; }
     window.open(u, '_blank', 'noopener'); render(); return;
   }
-  if (it.type === 'hr' || it.type === 'pz') asgStartLog(it);
+  if (it.type === 'hr' || it.type === 'pz' || it.type === 'hero') asgStartLog(it);
   if (it.type === 'rankup') {   // the tier to take now
     const tier = ruNext(rec.t); if (!tier) return;
     const h = `#/rank/${it.ref}/${tier}`;

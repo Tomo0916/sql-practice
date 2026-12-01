@@ -2980,5 +2980,17 @@ export default {
   "hero.tr.mapAll.n": "Monde conquis",
   "hero.tr.mapAll.d": "Conquérir les 9 régions de la carte",
   "ex.tc.demo": "Montrer les exemples en grand",
-  "ex.tc.demoTip": "Ouvre les exemples de cette leçon dans un nouvel onglet, comme les voient les élèves, en grands caractères. « Pas à pas » construit le SQL devant tout le monde."
+  "ex.tc.demoTip": "Ouvre les exemples de cette leçon dans un nouvel onglet, comme les voient les élèves, en grands caractères. « Pas à pas » construit le SQL devant tout le monde.",
+  "as.type.hero": "Objectif d'aventure",
+  "tc.send.g.hero": "⚔ Aventure",
+  "as.hero.how": "Validé tout seul quand ton aventure avance",
+  "as.tc.heroNote": "Objectif d'aventure : envoie une cible — conquérir une région, une forme d'arme, un niveau ou dessiner un avatar. Il est validé tout seul selon la progression de l'élève, et tu vois l'avancement en cours.",
+  "hero.goal.region": "Conquérir : {r}",
+  "hero.goal.weapon": "Arme {x} : obtenir {w} (réussir {tier})",
+  "hero.goal.lv": "Atteindre le niv. {n}",
+  "hero.goal.avatar": "Dessiner ton propre avatar",
+  "as.hero.g.region": "Conquérir une région",
+  "as.hero.g.weapon": "Forme d'arme",
+  "as.hero.g.lv": "Niveau",
+  "as.hero.g.avatar": "Avatar"
 };

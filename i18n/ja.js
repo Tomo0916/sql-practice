@@ -2981,5 +2981,17 @@ export default {
   "hero.tr.mapAll.n": "世界を制覇",
   "hero.tr.mapAll.d": "地図の9つの地域をすべて制覇する",
   "ex.tc.demo": "例題を大きく見せる",
-  "ex.tc.demoTip": "この講座の例題を、生徒の画面と同じ形で、大きな文字で新しいタブに開きます。「ステップで解説」で、みんなの前でSQLを組み立てられます。"
+  "ex.tc.demoTip": "この講座の例題を、生徒の画面と同じ形で、大きな文字で新しいタブに開きます。「ステップで解説」で、みんなの前でSQLを組み立てられます。",
+  "as.type.hero": "冒険の課題",
+  "tc.send.g.hero": "⚔ 冒険",
+  "as.hero.how": "冒険が進むと自動で「済み」になります",
+  "as.tc.heroNote": "冒険の課題:地域の制覇・武器の形・レベル・アバターの中から目標を1つ送ります。生徒の進み具合から自動で「済み」になり、途中の進み具合も見られます。",
+  "hero.goal.region": "{r} を制覇する",
+  "hero.goal.weapon": "{x} の武器を「{w}」にする({tier}に合格)",
+  "hero.goal.lv": "Lv.{n} になる",
+  "hero.goal.avatar": "自分のアバターを描く",
+  "as.hero.g.region": "地域の制覇",
+  "as.hero.g.weapon": "武器の形",
+  "as.hero.g.lv": "レベル",
+  "as.hero.g.avatar": "アバター"
 };

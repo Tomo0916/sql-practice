@@ -297,6 +297,31 @@ export const LV_TOP = RK_CHAPTERS.length * W_FORMS;   // 24: every form of every
 export const MAP_CHAPTERS = ['basics', 'filter', 'sort', 'change', 'agg', 'func', 'sub', 'join', 'analysis'];
 const KEYS_OF = {}; LESSONS.forEach(l => { (KEYS_OF[l.ch] = KEYS_OF[l.ch] || []).push(l.key); });
 export const conqueredOf = (progress, w) => MAP_CHAPTERS.filter(ch => (KEYS_OF[ch] || []).length > 0 && KEYS_OF[ch].every(k => ((progress.lessons || {})[k] || {}).done) && (!w[ch] || w[ch].form > 0)).length;
+/* ---------- goals a teacher sends (配信「冒険の課題」): how far the student is, from the progress itself ----------
+ *   region:<ch>        conquer a region (its lessons cleared, its boss beaten)
+ *   weapon:<ch>:<1–3>  that subject's weapon in this form or bigger (its tier passed)
+ *   lv:<n>             reach level n
+ *   avatar             draw your own avatar (not one of the ready-made ones) */
+export const HERO_GOAL_LVS = [4, 8, 12, 16, 20, 24];
+export const heroGoalRefs = () => [...MAP_CHAPTERS.map(ch => 'region:' + ch), ...RK_CHAPTERS.flatMap(ch => [1, 2, 3].map(f => `weapon:${ch}:${f}`)), ...HERO_GOAL_LVS.map(n => 'lv:' + n), 'avatar'];
+export function heroGoalParse(ref) {
+  const s = String(ref || ''); let m;
+  if ((m = /^region:([a-z]+)$/.exec(s)) && MAP_CHAPTERS.includes(m[1])) return { kind: 'region', ch: m[1] };
+  if ((m = /^weapon:([a-z]+):([123])$/.exec(s)) && RK_CHAPTERS.includes(m[1])) return { kind: 'weapon', ch: m[1], form: +m[2] };
+  if ((m = /^lv:(\d{1,2})$/.exec(s)) && +m[1] >= 1 && +m[1] <= LV_TOP) return { kind: 'lv', n: +m[1] };
+  if (s === 'avatar') return { kind: 'avatar' };
+  return null;
+}
+/** → { n, m } (done when n ≥ m), or null for a goal this app does not know */
+export function heroGoal(ref, progress) {
+  const g = heroGoalParse(ref); if (!g) return null;
+  const w = weapons(progress.rank), done = k => !!((progress.lessons || {})[k] || {}).done;
+  if (g.kind === 'region') { const keys = KEYS_OF[g.ch] || [], boss = w[g.ch]; return { n: keys.filter(done).length + (boss && boss.form > 0 ? 1 : 0), m: keys.length + (boss ? 1 : 0) }; }
+  if (g.kind === 'weapon') return { n: Math.min(w[g.ch].form, g.form), m: g.form };
+  if (g.kind === 'lv') return { n: Math.min(RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), g.n), m: g.n };
+  const a = (progress.hero || {}).a;
+  return { n: avOk(a) && !Object.values(AV_TEMPLATES).includes(a) ? 1 : 0, m: 1 };
+}
 /** the battles taken part in (progress.qbAch, from the class log): how many, won (1st), MVP */
 export const battlesOf = progress => { const a = progress.qbAch || {}, n = k => (Array.isArray(a[k]) ? a[k].length : 0); return { joined: n('joined'), top: n('top'), mvp: n('mvp') }; };
 export function heroOf(progress) {

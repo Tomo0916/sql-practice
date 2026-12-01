@@ -2980,5 +2980,17 @@ export default {
   "hero.tr.mapAll.n": "Dunia ditaklukkan",
   "hero.tr.mapAll.d": "Taklukkan semua 9 wilayah di peta",
   "ex.tc.demo": "Tampilkan contoh dalam ukuran besar",
-  "ex.tc.demoTip": "Membuka contoh pelajaran ini di tab baru, seperti yang dilihat siswa, dengan huruf besar. Gunakan “Langkah demi langkah” untuk menyusun SQL di depan semua orang."
+  "ex.tc.demoTip": "Membuka contoh pelajaran ini di tab baru, seperti yang dilihat siswa, dengan huruf besar. Gunakan “Langkah demi langkah” untuk menyusun SQL di depan semua orang.",
+  "as.type.hero": "Target petualangan",
+  "tc.send.g.hero": "⚔ Petualangan",
+  "as.hero.how": "Selesai otomatis saat petualanganmu maju",
+  "as.tc.heroNote": "Target petualangan: kirim satu target — menaklukkan wilayah, bentuk senjata, level, atau menggambar avatar. Selesai otomatis dari kemajuan siswa, dan kemajuannya bisa dilihat.",
+  "hero.goal.region": "Taklukkan {r}",
+  "hero.goal.weapon": "Senjata {x}: dapatkan {w} (lulus {tier})",
+  "hero.goal.lv": "Capai Lv.{n}",
+  "hero.goal.avatar": "Gambar avatarmu sendiri",
+  "as.hero.g.region": "Taklukkan wilayah",
+  "as.hero.g.weapon": "Bentuk senjata",
+  "as.hero.g.lv": "Level",
+  "as.hero.g.avatar": "Avatar"
 };
