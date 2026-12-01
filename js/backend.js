@@ -115,6 +115,25 @@ export async function renameMe(classId, nickname) {   // error 'nickname_taken' 
   if (!data.session) return;
   check(await sb.from('members').update({ nickname }).eq('class_id', classId).eq('user_id', data.session.user.id));
 }
+/** 匿名表示: keep my name out of the rankings other students see. myAnon → true/false, or null if the database has no anon column yet */
+export async function myAnon(classId) {
+  if (!enabled) return null;
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return null;
+  const { data: row, error } = await sb.from('members').select('anon').eq('class_id', classId).eq('user_id', data.session.user.id).maybeSingle();
+  return error || !row ? null : !!row.anon;
+}
+/** → true, or false if the database has no anon column yet (schema.sql not run again) */
+export async function setAnon(classId, anon) {
+  const sb = await client();
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return false;
+  const { error } = await sb.from('members').update({ anon: !!anon }).eq('class_id', classId).eq('user_id', data.session.user.id);
+  if (error && /anon|column|schema cache|permission/i.test(error.message || '')) return false;
+  if (error) throw new Error(error.message);
+  return true;
+}
 
 /** the adventure (冒険): this student's public hero (avatar, title, level, weapons) for the class to see; false if the database has no hero column yet */
 export async function saveHero(classId, hero) {
@@ -273,7 +292,10 @@ export async function startLive(id, min) { const sb = await client(); try { retu
 export async function stopLive(id) { const sb = await client(); return pinged(id, check(await sb.rpc('stop_live', { p_class: id }))); }
 export async function stopTimer(id) { const sb = await client(); return pinged(id, check(await sb.rpc('stop_timer', { p_class: id }))); }
 export async function deleteClass(id) { const sb = await client(); check(await sb.from('classes').delete().eq('id', id)); }
-export async function members(classId) { const sb = await client(); return check(await sb.from('members').select('user_id, nickname, joined_at').eq('class_id', classId).order('joined_at')); }
+export async function members(classId) {   // with anon (匿名表示) when the database has it
+  const sb = await client(), r = await sb.from('members').select('user_id, nickname, joined_at, anon').eq('class_id', classId).order('joined_at');
+  return r.error ? check(await sb.from('members').select('user_id, nickname, joined_at').eq('class_id', classId).order('joined_at')) : r.data;
+}
 export async function removeMember(classId, userId) { const sb = await client(); check(await sb.from('members').delete().eq('class_id', classId).eq('user_id', userId)); }
 export async function attempts(classId, sinceIso) {
   const sb = await client();

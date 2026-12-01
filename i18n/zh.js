@@ -2992,5 +2992,20 @@ export default {
   "as.hero.g.region": "征服区域",
   "as.hero.g.weapon": "武器形态",
   "as.hero.g.lv": "等级",
-  "as.hero.g.avatar": "头像"
+  "as.hero.g.avatar": "头像",
+  "rk.anon": "匿名",
+  "rk.anonMark": "该学生选择了匿名（其他学生看不到名字）",
+  "rk.anonMe": "不在排行榜中显示我的名字（匿名显示）",
+  "rk.anonNote": "其他学生在排行榜上看到的是「匿名」，冒险伙伴中也不会出现你。你自己和老师仍能看到名字。",
+  "rk.anonClass": "本班老师已设置排行榜中所有名字匿名显示。",
+  "rk.anonDb": "匿名显示暂不可用（老师更新数据库后即可使用）。",
+  "rk.anonOn": "已在排行榜中隐藏你的名字",
+  "rk.anonOff": "已在排行榜中重新显示你的名字",
+  "rk.anonHint": "不想在排行榜上显示名字时，可以设置为匿名。",
+  "rk.anonHintBtn": "设置",
+  "tc.anonRank": "学生画面的排行榜全部匿名显示",
+  "tc.anonRankNote": "学生看到的排行榜（段位测试、总排名、冒险伙伴）和投影画面中的名字将显示为「匿名」。此画面仍可看到名字。学生也可以自行选择匿名。",
+  "tc.anonCount": "（{n} 人自行选择了匿名 🔒）",
+  "tc.anonRankOn": "学生排行榜已全部匿名显示",
+  "tc.anonRankOff": "学生排行榜重新显示名字"
 };

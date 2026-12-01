@@ -1075,14 +1075,15 @@ function agoHTML(t) {
   const min = Math.floor((Date.now() - t) / 60000);
   return min < 1 ? H('tc.rkJustNow') : min < 60 ? H('tc.rkMinAgo', { n: min }) : esc(fmtTime(new Date(t).toISOString()));
 }
-/** nickname for the projector: hidden as the first letter + ＊＊ when the teacher chose so */
-const shownName = (n, big) => (big && S.boardHide ? [...n][0] + '＊＊' : n);
+/** nickname for the projector: hidden as the first letter + ＊＊ when the teacher chose so; 匿名 for a student who chose it (or everyone, tasks.anonRank) */
+const anonRank = c => !!(c && c.tasks && c.tasks.anonRank === true);
+const shownName = (n, big, m) => (big && m && (m.anon || anonRank(S.klass)) ? '🔒 ' + plainT('rk.anon') : big && S.boardHide ? [...n][0] + '＊＊' : n);
 function boardListHTML(list, by, big) {
   return `<ol class="board ${big ? 'big' : ''}">${list.map(r => {
     const pct = r.total ? Math.round(r.solved / r.total * 100) : 0;
     return `<li class="${r.rank <= 3 && r[by] > 0 ? 'top top' + r.rank : ''}">
       <span class="bd-rank">${r.rank <= 3 && r[by] > 0 ? `<span class="place p${r.rank}">${r.rank}</span>` : r.rank}</span>
-      <span class="bd-name">${r.active ? '<i class="live-dot"></i>' : ''}${big ? esc(shownName(r.m.nickname, big)) : `<button class="who-btn" data-act="openStudent" data-u="${esc(r.m.user_id)}">${esc(r.m.nickname)}</button>${r.idle != null && r.idle >= 5 && r.idle < 90 ? `<span class="idle-b" title="${esc(T('tc.idleTip'))}">⏸ ${H('tc.idle', { n: r.idle })}</span>` : ''}`}</span>
+      <span class="bd-name">${r.active ? '<i class="live-dot"></i>' : ''}${big ? esc(shownName(r.m.nickname, big, r.m)) : `<button class="who-btn" data-act="openStudent" data-u="${esc(r.m.user_id)}">${esc(r.m.nickname)}</button>${r.m.anon ? ` <span class="rk-anon" title="${esc(plainT('rk.anonMark'))}">🔒</span>` : ''}${r.idle != null && r.idle >= 5 && r.idle < 90 ? `<span class="idle-b" title="${esc(T('tc.idleTip'))}">⏸ ${H('tc.idle', { n: r.idle })}</span>` : ''}`}</span>
       <span class="bd-bar" title="${r.solved}/${r.total}"><i style="width:${pct}%"></i><b>${r.solved}/${r.total}</b></span>
       <span class="bd-v ${by === 'solved' ? 'on' : ''}"><b>${r.solved}</b><small>${H('tc.rkBySolved')}</small></span>
       <span class="bd-v ${by === 'first' ? 'on' : ''}" title="${esc(T('tc.rkFirstTip'))}"><b>${r.first}</b><small>${H('tc.rkByFirst')}</small></span>
@@ -1105,7 +1106,15 @@ function boardHTML(c) {
       <label class="chk"><input type="checkbox" data-act2="boardHide" ${S.boardHide ? 'checked' : ''}><span>${H('tc.rkHide')}</span></label>
       <button class="btn btn-primary btn-sm" data-act="projectBoard">${I.screen}${H('tc.project')}</button></div>
     ${S.members.length ? boardListHTML(list, by, false) : `<p class="res-empty">${H('tc.noMembers')}</p>`}
+    ${anonCtlHTML(c)}
   </section>${rkTotalHTML(c)}`;
+}
+/** 匿名表示: the class setting (every name hidden from the students' rankings) and who chose it themself */
+function anonCtlHTML(c) {
+  if (!tasksInDb(c)) return '';
+  const n = (S.members || []).filter(m => m.anon).length;
+  return `<div class="bd-anon"><label class="chk"><input type="checkbox" data-act2="anonRank" ${anonRank(c) ? 'checked' : ''}><span>🔒 ${H('tc.anonRank')}</span></label>
+    <p class="muted small">${H('tc.anonRankNote')}${n ? ` ${H('tc.anonCount', { n })}` : ''}</p></div>`;
 }
 /** 総合ランキング of the rank tests: this class (from its own rows), or every class (rank_total; others shown as M******) */
 const rkTot = { scope: 'class', all: undefined, at: 0, cid: null };
@@ -1809,6 +1818,11 @@ document.addEventListener('change', async e => {
   if (el.dataset.qsel === 'tb') { const d = quickDraft(S.klass); d.tb = el.value || ''; d.swaps = {}; saveQDraft(d); refreshTab(); return; }
   if (el.dataset.qsel === 'pass') { const d = quickDraft(S.klass); d.pass = el.value === '' ? null : +el.value; saveQDraft(d, true); refreshTab(); return; }
   if (el.dataset.act2 === 'boardHide') { S.boardHide = el.checked; saveView(); return; }
+  if (el.dataset.act2 === 'anonRank') {
+    const c = S.klass, v = el.checked, tasks = Object.assign({}, c.tasks || {}); if (v) tasks.anonRank = true; else delete tasks.anonRank;
+    backend.updateClass(c.id, { tasks: Object.keys(tasks).length ? tasks : null }).then(k => { S.klass = k; toast(T(v ? 'tc.anonRankOn' : 'tc.anonRankOff')); refreshTab(); }, () => { el.checked = !v; toast(T('class.netError')); });
+    return;
+  }
   if (el.dataset.act2 === 'mistakeProb') { S.mistakeProb = el.value; refreshTab(); return; }
   if (el.dataset.tt) { const o = S.test, set = new Set(testTypes()); if (el.checked) set.add(el.dataset.tt); else set.delete(el.dataset.tt); if (!set.size) set.add('write'); o.types = ['write', 'predict', 'order', 'fill'].filter(x => set.has(x)); saveTest(); render(); return; }
   if (el.dataset.tp === 'load' && el.value !== '') { const x = Store.get(KEYS.test + '.presets', [])[+el.value]; if (x) { Object.assign(S.test, x.o); saveTest(); render(); toast(T('test.presetLoaded', { n: x.name })); } return; }

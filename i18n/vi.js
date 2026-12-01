@@ -2992,5 +2992,20 @@ export default {
   "as.hero.g.region": "Chinh phục vùng đất",
   "as.hero.g.weapon": "Dạng vũ khí",
   "as.hero.g.lv": "Cấp độ",
-  "as.hero.g.avatar": "Avatar"
+  "as.hero.g.avatar": "Avatar",
+  "rk.anon": "Ẩn danh",
+  "rk.anonMark": "Học sinh này chọn ẩn danh (học sinh khác không thấy tên)",
+  "rk.anonMe": "Không hiện tên tôi trên bảng xếp hạng (ẩn danh)",
+  "rk.anonNote": "Học sinh khác sẽ thấy \"Ẩn danh\" trên bảng xếp hạng và bạn không xuất hiện trong nhóm phiêu lưu. Bạn và giáo viên vẫn thấy tên bạn.",
+  "rk.anonClass": "Trong lớp này, giáo viên đã đặt mọi tên trên bảng xếp hạng thành ẩn danh.",
+  "rk.anonDb": "Chế độ ẩn danh chưa dùng được (sẽ dùng được khi giáo viên cập nhật cơ sở dữ liệu).",
+  "rk.anonOn": "Tên bạn đã được ẩn trên bảng xếp hạng",
+  "rk.anonOff": "Tên bạn lại hiện trên bảng xếp hạng",
+  "rk.anonHint": "Không muốn hiện tên trên bảng xếp hạng? Bạn có thể ẩn danh.",
+  "rk.anonHintBtn": "Cài đặt",
+  "tc.anonRank": "Hiển thị mọi tên là ẩn danh trên bảng xếp hạng của học sinh",
+  "tc.anonRankNote": "Tên trên bảng xếp hạng học sinh thấy (bài kiểm tra xếp hạng, tổng hợp, nhóm phiêu lưu) và trên máy chiếu sẽ thành \"Ẩn danh\". Bạn vẫn thấy tên ở đây. Học sinh cũng có thể tự chọn ẩn danh.",
+  "tc.anonCount": "({n} người đã chọn ẩn danh 🔒)",
+  "tc.anonRankOn": "Mọi tên trên bảng xếp hạng học sinh giờ là ẩn danh",
+  "tc.anonRankOff": "Tên lại được hiển thị trên bảng xếp hạng học sinh"
 };

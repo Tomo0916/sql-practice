@@ -2993,5 +2993,20 @@ export default {
   "as.hero.g.region": "Conquer a region",
   "as.hero.g.weapon": "Weapon form",
   "as.hero.g.lv": "Level",
-  "as.hero.g.avatar": "Avatar"
+  "as.hero.g.avatar": "Avatar",
+  "rk.anon": "Anonymous",
+  "rk.anonMark": "This student chose to be anonymous (other students do not see the name)",
+  "rk.anonMe": "Keep my name out of the rankings (show me as anonymous)",
+  "rk.anonNote": "Other students see \"Anonymous\" in the rankings, and you leave the adventure party. You and your teacher still see your name.",
+  "rk.anonClass": "In this class, your teacher shows every name in the rankings as anonymous.",
+  "rk.anonDb": "Anonymous mode is not available yet (it works once your teacher updates the database).",
+  "rk.anonOn": "Your name is now hidden in the rankings",
+  "rk.anonOff": "Your name is shown in the rankings again",
+  "rk.anonHint": "Don't want your name in the rankings? You can be shown as anonymous.",
+  "rk.anonHintBtn": "Set",
+  "tc.anonRank": "Show every name as anonymous in the students' rankings",
+  "tc.anonRankNote": "Names in the rankings students see (rank tests, overall, adventure party) and on the projector become \"Anonymous\". You still see them here. Students can also choose to be anonymous themselves.",
+  "tc.anonCount": "({n} chose to be anonymous 🔒)",
+  "tc.anonRankOn": "Every name is now anonymous in the students' rankings",
+  "tc.anonRankOff": "Names are shown in the students' rankings again"
 };
