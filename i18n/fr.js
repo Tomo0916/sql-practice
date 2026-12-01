@@ -3133,5 +3133,15 @@ export default {
   "raid.energy": "Énergie {n}",
   "qb.tplayRivalS": "Ton professeur joue aussi. Bats-le !",
   "qb.tplayPartyS": "Ton professeur combat le boss avec vous !",
-  "qb.tplayBossS": "Ton professeur résout aussi des problèmes pour charger les attaques du boss !"
+  "qb.tplayBossS": "Ton professeur résout aussi des problèmes pour charger les attaques du boss !",
+  "qb.joinLead": "Une bataille de quiz cherche des joueurs. Tu veux participer ?",
+  "qb.joinLate": "La bataille a commencé. Participer maintenant ?",
+  "qb.joinBtn": "Participer",
+  "qb.joinNote": "Si tu ne veux pas jouer, ne fais rien (rien n’est enregistré).",
+  "qb.joined": "Tu participes !",
+  "qb.bannerRecruit": "Bataille de quiz : on cherche des joueurs !",
+  "qb.back": "Vers la bataille",
+  "qb.tc.recruit": "Les élèves voient un bouton « Participer ». Ceux qui participent sont répartis en équipes automatiquement. Appuyez sur « Démarrer » quand c’est prêt.",
+  "qb.tc.recruitSolo": "Les élèves voient un bouton « Participer » ; seuls ceux qui participent jouent. Appuyez sur « Démarrer » quand c’est prêt.",
+  "qb.tc.joinedN": "{n} participants / {m} dans la classe"
 };

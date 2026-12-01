@@ -3133,5 +3133,15 @@ export default {
   "raid.energy": "Năng lượng {n}",
   "qb.tplayRivalS": "Giáo viên cũng chơi. Hãy thắng giáo viên!",
   "qb.tplayPartyS": "Giáo viên cùng đánh boss với các bạn!",
-  "qb.tplayBossS": "Giáo viên cũng giải bài để nạp năng lượng cho chiêu của boss!"
+  "qb.tplayBossS": "Giáo viên cũng giải bài để nạp năng lượng cho chiêu của boss!",
+  "qb.joinLead": "Trận đấu đố vui đang tìm người chơi. Bạn có muốn tham gia?",
+  "qb.joinLate": "Trận đấu đã bắt đầu. Tham gia ngay?",
+  "qb.joinBtn": "Tham gia",
+  "qb.joinNote": "Nếu không muốn chơi, cứ để vậy (không có gì được ghi lại).",
+  "qb.joined": "Bạn đã tham gia!",
+  "qb.bannerRecruit": "Đố vui: đang tìm người chơi!",
+  "qb.back": "Đến trận đấu",
+  "qb.tc.recruit": "Học sinh thấy nút \"Tham gia\". Ai tham gia sẽ tự được chia đội. Sẵn sàng thì bấm \"Bắt đầu\".",
+  "qb.tc.recruitSolo": "Học sinh thấy nút \"Tham gia\"; chỉ ai tham gia mới chơi. Sẵn sàng thì bấm \"Bắt đầu\".",
+  "qb.tc.joinedN": "{n} tham gia / {m} trong lớp"
 };

@@ -3134,5 +3134,15 @@ export default {
   "raid.energy": "Energy {n}",
   "qb.tplayRivalS": "Your teacher plays too. Beat the teacher!",
   "qb.tplayPartyS": "Your teacher fights the boss with you!",
-  "qb.tplayBossS": "Your teacher solves problems too, to power the boss's moves!"
+  "qb.tplayBossS": "Your teacher solves problems too, to power the boss's moves!",
+  "qb.joinLead": "A quiz battle is looking for players. Do you want to join?",
+  "qb.joinLate": "The quiz battle has started. Join now?",
+  "qb.joinBtn": "Join",
+  "qb.joinNote": "If you don't want to play, just leave it (nothing is recorded).",
+  "qb.joined": "You joined!",
+  "qb.bannerRecruit": "Quiz battle: players wanted!",
+  "qb.back": "To the battle",
+  "qb.tc.recruit": "The students see a \"Join\" button. Those who join are put into teams by themselves. Press \"Start\" when ready.",
+  "qb.tc.recruitSolo": "The students see a \"Join\" button; only those who join play. Press \"Start\" when ready.",
+  "qb.tc.joinedN": "{n} joined / {m} in the class"
 };

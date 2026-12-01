@@ -3133,5 +3133,15 @@ export default {
   "raid.energy": "Energi {n}",
   "qb.tplayRivalS": "Gurumu ikut bermain. Kalahkan guru!",
   "qb.tplayPartyS": "Gurumu ikut melawan bos!",
-  "qb.tplayBossS": "Guru juga mengerjakan soal untuk mengisi energi jurus bos!"
+  "qb.tplayBossS": "Guru juga mengerjakan soal untuk mengisi energi jurus bos!",
+  "qb.joinLead": "Pertarungan kuis mencari pemain. Mau ikut?",
+  "qb.joinLate": "Pertarungan sudah dimulai. Ikut sekarang?",
+  "qb.joinBtn": "Ikut",
+  "qb.joinNote": "Jika tidak ingin ikut, biarkan saja (tidak ada yang dicatat).",
+  "qb.joined": "Kamu ikut!",
+  "qb.bannerRecruit": "Pertarungan kuis: cari pemain!",
+  "qb.back": "Ke pertarungan",
+  "qb.tc.recruit": "Siswa melihat tombol \"Ikut\". Yang ikut otomatis dibagi ke tim. Tekan \"Mulai\" jika siap.",
+  "qb.tc.recruitSolo": "Siswa melihat tombol \"Ikut\"; hanya yang ikut yang bermain. Tekan \"Mulai\" jika siap.",
+  "qb.tc.joinedN": "{n} ikut / {m} di kelas"
 };
