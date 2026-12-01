@@ -8,7 +8,8 @@ import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean } from './battle.js';
-import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, raidClean, raidSVG, raidCpuDmg, raidLevel } from './raid.js';
+import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
+import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -49,9 +50,66 @@ export function battleLive(p) {
   x.feed = x.hidden ? [] : qbFeedClean(p.feed);
   const seen = new Set(((LIVE && LIVE.bid === b.id && LIVE.feed) || []).map(feedKey));
   x.feed.forEach(f => { f.fresh = !seen.has(feedKey(f)); });
+  const prev = LIVE && LIVE.bid === b.id ? LIVE : null;
   LIVE = Object.assign(x, { got: Date.now() });
   const el = document.getElementById('qb-live'); if (el) el.innerHTML = liveHTML(b);
+  if (prev && onBattlePage()) rivalFx(b, prev, LIVE);
 }
+const onBattlePage = () => C.S.route.view === 'session' && C.S.route.kind === 'battle';
+/* ---------- ドキドキ: rivals on the board (team / everyone for themselves), from one board to the next ---------- */
+const CLOSE_GAP = { team: 10, solo: 30 }, SURGE = { team: 15, solo: 60 };
+let closeShown = {};
+function rivalFx(b, prev, cur) {
+  const now = Date.now();
+  if (cur.teams && prev.teams) {
+    const tm = teamOf(b); if (tm === null) return;
+    const rank = list => { const pl = places(list, x => x.avg), i = list.findIndex(x => x.t === tm); return i < 0 ? null : pl[i]; };
+    const was = rank(prev.teams), is = rank(cur.teams), mine = cur.teams.find(x => x.t === tm), avg = t => ((prev.teams.find(x => x.t === t) || {}).avg || 0);
+    if (!mine || was === null || is === null) return;
+    const passer = cur.teams.find(x => x.t !== tm && x.avg > mine.avg && avg(x.t) <= ((prev.teams.find(y => y.t === tm) || {}).avg || 0));
+    if (is > was && passer) return fxHit('passed', H('qb.fx.passed', { t: teamName(passer.t) }));
+    if (is < was && is === 1) return fxHit('lead', H('qb.fx.lead'));
+    const surge = cur.teams.find(x => x.t !== tm && x.avg - avg(x.t) >= SURGE.team);
+    if (surge) return fxHit('surge', H('qb.fx.surge', { t: teamName(surge.t) }));
+    const close = cur.teams.find(x => x.t !== tm && x.avg < mine.avg && mine.avg - x.avg <= CLOSE_GAP.team && x.avg > avg(x.t));
+    if (close && now - (closeShown[close.t] || 0) > 20000) { closeShown[close.t] = now; fxHit('close', H('qb.fx.close', { t: teamName(close.t) }), 2200); }
+    return;
+  }
+  if (cur.people && prev.people) {
+    const me = myNick(), pts = (list, n) => ((list.find(x => x[0] === n) || [])[1] || 0), mine = pts(cur.people, me), was = pts(prev.people, me);
+    if (!cur.people.some(x => x[0] === me)) return;
+    const passer = cur.people.find(x => x[0] !== me && x[1] > mine && pts(prev.people, x[0]) <= was);
+    if (passer) return fxHit('passed', H('qb.fx.passedSolo', { n: passer[0] }));
+    const close = cur.people.find(x => x[0] !== me && x[1] < mine && mine - x[1] <= CLOSE_GAP.solo && x[1] > pts(prev.people, x[0]));
+    if (close && now - (closeShown[close[0]] || 0) > 20000) { closeShown[close[0]] = now; fxHit('close', H('qb.fx.closeSolo', { n: close[0] }), 2200); }
+  }
+}
+/* ---------- ドキドキ: the boss's attacks (from the battle itself: the same clock as the teacher's page) ---------- */
+let fxLast = 0;
+function raidFx(b) {
+  const now = nowMs(), last = fxLast || now; fxLast = now;
+  if (qbPhase(b) !== 'run' || (LIVE && LIVE.raid && LIVE.raid.out)) { fxDanger(null); return; }
+  const bc = raidBigComing(b, now), g = LIVE && LIVE.bid === b.id && LIVE.raid && LIVE.raid.big;
+  if (bc) {
+    const sec = Math.max(1, Math.ceil((bc.at - now) / 1000)), full = g && g.got >= g.need;
+    fxDanger(`<b class="fx-t">💥 ${H('raid.fx.bigComing', { b: T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu')) })}</b><span class="fx-sec">${sec}</span>
+      ${g ? `<div class="fx-gauge ${full ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(g.got / g.need * 100))}%"></i></div><small>${H(full ? 'raid.fx.ready' : 'raid.fx.gauge', { g: g.got, n: g.need })}</small>` : `<small>${H('raid.fx.hint')}</small>`}`);
+  } else fxDanger(null);
+  // what landed since the last look
+  const hits = [];
+  if (b.boss === 'teacher') (Array.isArray(b.acts) ? b.acts : []).forEach(a => {
+    if (!a) return;
+    if (a.k === 'atk' && a.at > last && a.at <= now) hits.push(['atk', RAID_SKILLS.atk.dmg]);
+    if (a.k === 'big' && a.at + RAID_BIG.warn > last && a.at + RAID_BIG.warn <= now) hits.push(['big', raidBigDmg(b)]);
+  });
+  else for (let i = Math.floor((last - b.start) / RAID_EVERY) + 1; b.start + i * RAID_EVERY <= now; i++) if (b.start + i * RAID_EVERY > last) hits.push(raidIsBig(b, i) ? ['big', raidBigDmg(b)] : ['atk', raidCpuDmg(b)]);
+  hits.forEach(([k, d]) => {
+    if (k === 'big' && lastGauge && lastGauge.got >= lastGauge.need) fxHit('broke', H('raid.fx.broke', { n: Math.ceil(d / 2) }), 1900);
+    else fxHit(k, H(k === 'big' ? 'raid.fx.bigHit' : 'raid.fx.hit', { n: d }), k === 'big' ? 1900 : 1200);
+  });
+  lastGauge = g || (bc ? lastGauge : null);
+}
+let lastGauge = null;
 /* ---------- みんなの活躍: the right answers just made by the class (from the teacher's page) ---------- */
 const feedKey = f => `${f.nick}|${f.type}|${f.at}`;
 function feedHTML(b) {
@@ -89,7 +147,7 @@ const cpuNext = b => (b.boss === 'teacher' || !b.start ? null : RAID_EVERY - ((n
 const nextHTML = b => { const n = cpuNext(b); if (n == null) return ''; const warn = n <= RAID_WARN;
   return `<span class="raid-next ${warn ? 'warn' : ''}">${H(warn ? 'raid.charging' : 'raid.nextAtk', { n: Math.ceil(n / 1000), d: raidCpuDmg(b) })}</span>`; };
 function raidLiveHTML(b, r) {
-  return `<div class="qb-live raid-live ${r.guard ? 'guard' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b.boss, 64, esc(bossName(b)))}
+  return `<div class="qb-live raid-live ${r.guard ? 'guard' : ''} ${r.big ? 'big' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b.boss, 64, esc(bossName(b)))}
     <div class="raid-bars">
       <div class="raid-hp boss"><span>${esc(bossName(b))}</span><i style="width:${pct(r.hp, r.max)}%"></i><b>${r.hp} / ${r.max}</b></div>
       <div class="raid-hp party"><span>${H('raid.party')}</span><i style="width:${pct(r.party, RAID_PARTY)}%"></i><b>${r.party} / ${RAID_PARTY}</b></div>
@@ -161,7 +219,8 @@ function ensureTick() {
   if (tick) return;
   tick = setInterval(() => {
     const b = qbOf(C.S.klass);
-    if (!(C.S.route.view === 'session' && C.S.route.kind === 'battle') || !b) { clearInterval(tick); tick = null; lastPhase = null; return; }
+    if (!(C.S.route.view === 'session' && C.S.route.kind === 'battle') || !b) { clearInterval(tick); tick = null; lastPhase = null; fxOff(); fxLast = 0; return; }
+    if (b.mode === 'raid') raidFx(b); else if (qbPhase(b) !== 'run') fxDanger(null);
     const ph = qbPhase(b);
     if (ph !== lastPhase) { lastPhase = ph; C.render(); return; }
     const el = document.getElementById('qb-time');
@@ -213,7 +272,7 @@ function waitHTML(b, tm) {
 function raidWaitHTML(b) {
   return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
-      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
+      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 const rulesHTML = () => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>
     <p class="muted small">${H('qb.avgNote')}</p>`;
