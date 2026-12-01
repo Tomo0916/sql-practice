@@ -3133,5 +3133,15 @@ export default {
   "raid.energy": "能量 {n}",
   "qb.tplayRivalS": "老师也参加。打败老师吧！",
   "qb.tplayPartyS": "老师也和大家一起打首领！",
-  "qb.tplayBossS": "老师也会答题，为首领的招式积蓄能量！"
+  "qb.tplayBossS": "老师也会答题，为首领的招式积蓄能量！",
+  "qb.joinLead": "测验对战正在招募参加者。要参加吗？",
+  "qb.joinLate": "测验对战已经开始。现在参加吗？",
+  "qb.joinBtn": "参加",
+  "qb.joinNote": "不参加的话保持现状即可（不会留下记录）。",
+  "qb.joined": "已参加！",
+  "qb.bannerRecruit": "测验对战招募中！",
+  "qb.back": "前往对战",
+  "qb.tc.recruit": "学生画面上显示「参加」按钮。参加的人会自动分组。准备好后按「开始」。",
+  "qb.tc.recruitSolo": "学生画面上显示「参加」按钮，只有参加的人才会出战。准备好后按「开始」。",
+  "qb.tc.joinedN": "参加 {n} 人 / 全班 {m} 人"
 };

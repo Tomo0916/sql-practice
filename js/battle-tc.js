@@ -67,6 +67,13 @@ function put(b, extra) {
   return saving;
 }
 const nicks = () => (C.S.members || []).map(m => m.nickname).filter(n => typeof n === 'string');
+/** 参加: the students who pressed 参加する (a qb:<id>:join row), in the order they came */
+function joinedNicks(b) {
+  if (!b) return [];
+  const pre = `qb:${b.id}:join`, nick = new Map((C.S.members || []).map(m => [m.user_id, m.nickname])), out = [];
+  (C.S.qbAtt || []).filter(a => a.problem_id === pre).sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).forEach(a => { const n = nick.get(a.user_id); if (n && !out.includes(n)) out.push(n); });
+  return out;
+}
 /** the class's tuning from the records (classes.tasks.qbTune = { pts, rate }): used by the next battles */
 const tuneOf = c => { const x = c && c.tasks && c.tasks.qbTune; return x && typeof x === 'object' ? x : {}; };
 const histOf = c => (c && c.tasks && Array.isArray(c.tasks.qbHist) ? c.tasks.qbHist : []);
@@ -85,11 +92,11 @@ const halveOf = b => (b.mode === 'raid' && Array.isArray(b.acts) ? at => b.acts.
 let lateSig = '';
 function syncAssign(b) {
   if (b.mode !== 'team' || !['ready', 'count', 'run'].includes(qbPhase(b))) return;
-  const miss = nicks().filter(n => !Object.prototype.hasOwnProperty.call(b.assign || {}, n));
+  const miss = joinedNicks(b).filter(n => !Object.prototype.hasOwnProperty.call(b.assign || {}, n));
   const sig = b.id + '|' + miss.join(',');
   if (!miss.length || sig === lateSig) return;
   lateSig = sig;
-  setTimeout(() => put(Object.assign({}, b, { assign: qbAssign(nicks(), b.teams, `${b.id}|late|${miss.join(',')}`, b.assign || {}) })), 0);
+  setTimeout(() => put(Object.assign({}, b, { assign: qbAssign(joinedNicks(b), b.teams, `${b.id}|late|${miss.join(',')}`, b.assign || {}) })), 0);
 }
 
 /* ---------- the timer: on screen, the board for the students, and the results when the time is up.
@@ -306,10 +313,11 @@ function teamsHTML(b, score) {
 }
 function readyHTML(b) {
   return `<section class="card qb-stage"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : b.mode === 'raid' ? 'raid.tc.mode' : 'qb.tc.solo', { n: b.teams })}</span><span class="tag">${H('qb.tc.min', { n: Math.round(b.sec / 60) })}</span><span class="tag">${H('qb.tc.lessonsN', { n: (b.lessons || []).length })}</span>${b.hideLast ? `<span class="tag">${H('qb.tc.liveLast')}</span>` : ''}</div>
-      <p class="muted">${H(b.mode === 'team' ? 'qb.tc.waiting' : 'qb.tc.waitingSolo')}</p>
+      <p class="muted">${H(b.mode === 'team' ? 'qb.tc.recruit' : 'qb.tc.recruitSolo')}</p>
       ${b.mode === 'raid' ? raidRulesHTML(b) : ''}
-      ${b.mode === 'team' ? teamsHTML(b) : `<p>${H('qb.tc.membersN', { n: nicks().length })}</p>`}
-      <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="start">${I.play}${H('qb.tc.start')}</button>
+      ${(js => `<p class="qbt-joined"><b>${H('qb.tc.joinedN', { n: js.length, m: nicks().length })}</b>${b.mode === 'team' ? '' : ` <span class="muted">${js.map(esc).join('、')}</span>`}</p>`)(joinedNicks(b))}
+      ${b.mode === 'team' ? teamsHTML(b) : ''}
+      <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="start" ${joinedNicks(b).length || b.tplay ? '' : 'disabled'}>${I.play}${H('qb.tc.start')}</button>
         ${b.mode === 'team' ? `<button class="btn btn-ghost" data-qbt-do="shuffle">${I.shuffle}${H('qb.tc.shuffle')}</button>` : ''}
         <button class="btn btn-ghost" data-qbt-do="cancel">${I.x}${H('qb.tc.cancel')}</button></div></section>`;
 }
@@ -430,7 +438,7 @@ function act(what, el) {
   if (what === 'make') {
     if (!d.lessons.length || !nicks().length) return;
     const id = qbNewId();
-    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: d.mode === 'team' ? qbAssign(nicks(), d.teams, id) : {}, result: null },
+    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null },
       d.tplay === 'on' ? { tplay: true, tp: [] } : {},
       d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [] } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
     return;
@@ -442,12 +450,12 @@ function act(what, el) {
     put(Object.assign({}, b, { acts: [...(b.acts || []), { k, at: now }].slice(-200) }));
     return;
   }
-  if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(nicks(), b.teams, qbNewId()) }));
-  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 }, b.mode === 'raid' ? { n: nicks().length, acts: [] } : {})).then(() => ensureTick()); }
+  if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(joinedNicks(b), b.teams, qbNewId()) }));
+  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 }, b.mode === 'raid' ? { n: joinedNicks(b).length, acts: [] } : {})).then(() => ensureTick()); }
   else if (what === 'more') put(Object.assign({}, b, { end: Math.max(b.end, nowMs()) + 60000 }));
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
-  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: b.mode === 'team' ? qbAssign(nicks(), b.teams, id) : {}, result: null },
+  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null },
       b.tplay ? { tplay: true, tp: [] } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [] } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }

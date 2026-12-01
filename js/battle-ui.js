@@ -173,7 +173,7 @@ export function battleCurrent() {
 }
 /** a new problem of one kind */
 function pick(type) {
-  const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type]) return;
+  const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type] || !joinedHere(b)) return;
   const r = rec(b), s = session(b);
   const prob = qbProblem(C.S.engine, qbLessons(b.lessons), type, `${b.id}|${myNick()}`, r.n);
   r.n++; C.save();
@@ -239,19 +239,20 @@ export function battleHTML() {
   if (!k || !b) return `<main class="wrap narrow"><section class="card empty"><div class="empty-icon">${I.trophy}</div><h1>${H('qb.title')}</h1><p class="muted">${H('qb.none')}</p><a class="btn btn-ghost" href="#/">${H('nav.dash')}</a></section></main>`;
   const ph = qbPhase(b), r = rec(b), tm = teamOf(b);
   lastPhase = lastPhase || ph; ensureTick();
-  if (!r.joined && ph !== 'done') { r.joined = true; C.save(); log(qbJoinRow(b.id)); }
+  const joined = joinedHere(b);   // 参加: only the students who said so (the 参加する button)
   const left = ph === 'run' ? b.end - nowMs() : 0;
   const head = `<div class="qb-head"><h1>${I.trophy}${H('qb.title')}</h1>
       ${b.mode === 'team' ? (tm !== null ? teamTag(tm) : `<span class="tag">${H('qb.noTeamShort')}</span>`) : b.mode === 'raid' ? `<span class="tag raid-tag">⚔ ${H('raid.tc.mode')}</span>` : `<span class="tag">${H('qb.solo')}</span>`}
       <span class="qb-score">${H('qb.score')} <b>${r.score}</b></span>
       ${ph === 'run' ? `<span class="qb-time${left <= 30000 ? ' low' : ''}">${I.timer}<b id="qb-time">${clock(left)}</b></span>` : ''}</div>`;
+  if (!joined && ph !== 'done') return `<main class="wrap narrow qb-page">${head}${joinHTML(b, ph)}</main>`;
   if (ph === 'ready') return `<main class="wrap narrow qb-page">${head}${waitHTML(b, tm)}</main>`;
   if (ph === 'count') return `<main class="wrap narrow qb-page">${head}<section class="card qb-count"><p class="muted">${H('qb.soon')}</p><div class="rk-countdown" id="qb-time">${Math.max(1, Math.ceil((b.start - nowMs()) / 1000))}</div>${b.mode === 'team' && tm !== null ? `<p>${H('qb.youAre')} ${teamTag(tm)}</p>` : ''}</section></main>`;
   if (ph === 'done') {
     if (Q && Q.bid === b.id) Q.phase = 'pick';
     if (b.result) battleSeen();
     const dr = C.S.progress.drafts || {}, old = Object.keys(dr).filter(x => /^(o:|f:)?qb:/.test(x)); if (old.length) { old.forEach(x => delete dr[x]); C.save(); }   // what was typed or placed in the battle
-    return `<main class="wrap qb-page">${head}${doneHTML(b, r, tm)}</main>`; }
+    return `<main class="wrap qb-page">${head}${doneHTML(b, r, tm, joined)}</main>`; }
   const s = session(b); C.S.session = s;
   const prob = s.phase === 'solve' ? s.items[s.i] : null, board = `<div id="qb-live">${liveHTML(b)}</div>`;
   if (!prob) return `<main class="wrap qb-page">${head}${board}${pickHTML(b, r)}</main>`;
@@ -264,6 +265,22 @@ export function battleHTML() {
         <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>
       <div class="main" id="ws">${type === 'choice' ? choiceHTML(prob) : C.workspaceHTML(prob)}</div>
     </div></main>`;
+}
+/** 参加: this device said 参加する, or another device of the student did (the class log, progress.qbAch) */
+const joinedHere = b => { const r = (C.S.progress.qb || {})[b.id]; return !!(r && r.joined) || ((C.S.progress.qbAch || {}).joined || []).includes(b.id); };
+function join() {
+  const b = qbOf(C.S.klass); if (!b || qbPhase(b) === 'done' || joinedHere(b)) return;
+  const r = rec(b); r.joined = true; C.save(); log(qbJoinRow(b.id));
+  C.toast(T('qb.joined')); C.render(); window.scrollTo(0, 0);
+}
+/** not in the battle yet: what it is, and the button (nobody is in it without saying so) */
+function joinHTML(b, ph) {
+  return `<section class="card qb-wait qb-join">${tplayNote(b)}
+      <p class="qb-you">${H(ph === 'ready' ? 'qb.joinLead' : 'qb.joinLate')}</p>
+      ${b.mode === 'raid' ? raidWaitHTML(b) : ''}
+      <div class="row-btns"><button type="button" class="btn btn-primary btn-lg" data-qb-join>${I.users}${H('qb.joinBtn')}</button></div>
+      <p class="muted small">${H('qb.joinNote')}</p>
+      ${rulesHTML()}</section>`;
 }
 function waitHTML(b, tm) {
   const mates = tm === null ? [] : Object.keys(b.assign || {}).filter(n => b.assign[n] === tm && n !== myNick());
@@ -295,12 +312,12 @@ function choiceHTML(prob) {
       return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${LETTERS[i]}</span><code>${highlightSQL(sql)}</code></button>`; }).join('')}
       ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === c.answer ? `<p class="qb-res ok">${H('qb.right', { n: PT().choice })}</p>` : `<p class="qb-res bad">${H('qb.choiceWrong', { x: LETTERS[c.answer] })}</p>`}</section>`;
 }
-function doneHTML(b, r, tm) {
+function doneHTML(b, r, tm, joined) {
   const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
   const mine = `<section class="card qb-mine"><h2>${H(b.mode === 'raid' ? 'raid.over' : 'qb.timeUp')}</h2><p class="qb-big">${H(b.mode === 'raid' ? 'raid.myDmg' : 'qb.myScore', { n: r.score })}</p><p class="muted">${H('qb.myOk', { n: r.ok })}${by ? ` (${by})` : ''}</p></section>`;
   const res = b.result;
-  if (!res || !Array.isArray(res.people)) return `${mine}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>`;
-  return `${mine}${resultHTML(b, res, tm)}`;
+  if (!res || !Array.isArray(res.people)) return `${joined ? mine : ''}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>`;
+  return `${joined ? mine : ''}${resultHTML(b, res, tm)}`;
 }
 /** the results the teacher showed (the same on the projector): teams by average with each one's MVP, or everyone */
 export function resultHTML(b, res, mine) {
@@ -338,7 +355,8 @@ export function battleBannerHTML() {
   if (!b || (C.S.route.view === 'session' && C.S.route.kind === 'battle')) return '';
   const ph = qbPhase(b), tm = teamOf(b);
   if (ph === 'done') return b.result && !(C.S.progress.qbSeen || []).includes(b.id) ? `<div class="live-banner qb-banner"><span>${I.trophy}${H('qb.bannerDone')}</span><a class="btn btn-ok btn-sm" href="#/battle">${H('qb.see')}${I.next}</a></div>` : '';
-  return `<div class="live-banner qb-banner"><span><i class="live-dot"></i>${H('qb.banner')}${tm !== null ? ` ${teamTag(tm)}` : ''}</span><a class="btn btn-ok btn-sm" href="#/battle">${H('qb.join')}${I.next}</a></div>`;
+  const j = joinedHere(b);
+  return `<div class="live-banner qb-banner"><span><i class="live-dot"></i>${H(j ? 'qb.banner' : ph === 'ready' ? 'qb.bannerRecruit' : 'qb.banner')}${tm !== null ? ` ${teamTag(tm)}` : ''}</span><a class="btn btn-ok btn-sm" href="#/battle">${H(j ? 'qb.back' : 'qb.join')}${I.next}</a></div>`;
 }
 let shownId = null, shownState = null;
 /** the class row changed (student.js applyClassRow): a new battle is announced; on the battle page it is drawn again */
@@ -356,7 +374,8 @@ export function battleSeen() { const b = qbOf(C.S.klass); if (b && b.result) { c
 /* ---------- events ---------- */
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
-    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip]'); if (!el || !C) return;
+    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join]'); if (!el || !C) return;
+    if (el.dataset.qbJoin !== undefined) { join(); return; }
     if (el.dataset.qbType) { pick(el.dataset.qbType); return; }
     if (el.dataset.qbSkip !== undefined) { back(); return; }
     if (el.dataset.qbPick !== undefined && Q && Q.phase === 'solve') {
