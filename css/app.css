@@ -2590,3 +2590,27 @@ body.map-full .map-card { bottom: 12px; }
 .qb-banner-slot .live-banner { position: static; pointer-events: auto; border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
 @media (max-width: 860px) { .qb-banner-slot { bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); } }
 @media print { .qb-banner-slot { display: none; } }
+/* ---------- rank tests: one problem on one screen (2026-12) ---------- */
+.rk-run .rk-bar { position: sticky; top: 0; z-index: 15; background: var(--bg, var(--surface-2)); padding: 8px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.rk-run .rk-bar h1 { font-size: 1rem; margin: 0; width: 100%; }
+.rk-qn-top { font-weight: 900; font-size: 1.2rem; }
+.rk-qn-top small { font-weight: 600; color: var(--ink-3); }
+.rk-passbtn { margin-left: auto; }
+.rk-prob .prob-text { font-size: 1.05rem; margin: 0 0 6px; }
+.rk-data summary { cursor: pointer; color: var(--ink-3); font-size: .88rem; }
+.ord-fixed { margin: 2px 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px dashed var(--line); color: var(--ink-3); overflow-x: auto; }
+.ord-fixed code { white-space: pre-wrap; }
+.rk-order .ord-pool { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-choice .qb-choices { display: grid; gap: 8px; }
+.rk-bonus { font-weight: 800; color: #b45309; }
+.rk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.rk-chcard { padding: 14px 16px; border-left: 5px solid var(--cc); }
+.rk-chcard h3 { margin: 0 0 10px; font-size: 1rem; }
+.rk-tiers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.rk-tiers .rk-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 10px; border: 1px solid var(--line); text-decoration: none; color: var(--ink); min-height: 74px; justify-content: center; position: relative; }
+.rk-tiers .rk-cell.cleared { border-color: var(--ok); }
+.rk-tiers .rk-cell.locked { opacity: .55; }
+.rk-tn { font-size: .75rem; color: var(--ink-3); }
+.rk-tierinfo { grid-column: 1 / -1; line-height: 1.7; }
+.rk-rules-box summary { cursor: pointer; font-weight: 700; margin-top: 6px; }
+.rk-try { font-size: .85rem; font-weight: 700; color: var(--accent, #4f46e5); }

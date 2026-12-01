@@ -1840,9 +1840,27 @@ function dataSolved(prob) {
   S.settings.dataRun = hidden ? (S.settings.dataRun || 0) + 1 : 0;
   saveSettings(S.settings);
 }
+/** a rank test's problem: the question, the data folded (the SQL to build is what counts), the pieces or the four SQL — no tabs below */
+function rankWsHTML(prob) {
+  const typed = !!prob.typed, tables = prob.tables.map(n => tableBlockHTML(n, prob)).join('');
+  return `<section class="card prob rk-prob">
+      <p class="prob-text">${problemHTML(prob, L())}</p>
+      ${S.settings.second && S.settings.second !== L() ? `<p class="prob-text bi" lang="${htmlLang(S.settings.second)}">${problemHTML(prob, S.settings.second)}</p>` : ''}
+      ${typed ? `<div class="tables">${tables}</div>` : `<details class="rk-data"><summary>${H('rk.showData')}</summary><div class="tables">${tables}</div></details>`}
+    </section>
+    <div id="ws-stage">${prob.choice ? rkChoiceHTML(prob) : stageHTML(prob)}</div>
+    <div id="ws-fb">${prob.choice ? '' : feedbackHTML(prob)}</div>`;
+}
+function rkChoiceHTML(prob) {
+  const ses = S.session, picked = ses && ses.picked ? ses.picked[prob.id] : undefined;
+  return `<section class="card editor-card rk-choice"><div class="ord-label">${H('rk.pickSql')}</div><div class="qb-choices">${prob.choice.options.map((sql, i) => {
+    const cls = picked === undefined ? '' : i === prob.choice.answer ? 'right' : i === picked ? 'bad' : 'dim';
+    return `<button type="button" class="qb-opt ${cls}" data-act="rkPick" data-i="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${'ABCD'[i]}</span><code>${highlightSQL(sql)}</code></button>`; }).join('')}</div></section>`;
+}
 function workspaceHTML(prob) {
   if (prob.abs) return absHTML(prob);
   dataStart(prob);
+  if (prob.rank) return rankWsHTML(prob);
   return `<section class="card prob">
       <div class="prob-top">
         <span class="tag st-${prob.stage}">${stageLabelH(prob)}</span>
@@ -2121,13 +2139,14 @@ function orderHTML(prob) {
   const placed = S.progress.drafts['o:' + prob.id] || [];
   const byId = Object.fromEntries(task.chunks.map(c => [c.id, c]));
   const pool = task.chunks.filter(c => !placed.includes(c.id));
-  const run = S.runs[prob.id];
-  return `<section class="card editor-card order ${task.fine ? 'fine' : ''}">
+  const run = S.runs[prob.id], rk = !!prob.rank, grouped = !rk && groupsOf(task, prob);
+  return `<section class="card editor-card order ${task.fine ? 'fine' : ''} ${rk ? 'rk-order' : ''}">
       <div class="ord-label">${H('order.answer')}</div>
+      ${task.fixed ? `<div class="ord-fixed"><code>${highlightSQL(task.fixed)}</code></div>` : ''}
       <ol class="ord-ans ${run && run.grade && run.grade.ok ? 'ok' : ''}" aria-live="polite">${placed.length ? placed.map((id, i) => `<li><button class="ord-chip placed" data-act="unplace" data-id="${id}" aria-label="${esc(T('order.remove'))}"><span class="ord-n">${i + 1}</span><code>${highlightSQL(byId[id].text)}</code>${I.x}</button></li>`).join('') : `<li class="ord-empty">${H('order.empty')}</li>`}</ol>
       <div class="ord-label">${H('order.pool')}</div>
-      <div class="ord-pool ${groupsOf(task, prob) ? 'grouped' : ''}">${groupsOf(task, prob) ? groupsOf(task, prob).map(g => `<div class="ord-grp"><small class="ord-grp-h">${H('order.g.' + g.key)}</small><div class="ord-grp-items">${g.items.filter(c => !placed.includes(c.id)).map(chipBtn).join('') || '<span class="muted small">—</span>'}</div></div>`).join('') : pool.map(chipBtn).join('') || `<span class="muted small">${H('order.allUsed')}</span>`}</div>
-      ${task.fine ? `<p class="ord-level">${H('order.fine')}</p>` : ''}<p class="muted small">${H('order.tip')} ${H('order.dragTip')}</p>
+      <div class="ord-pool ${grouped ? 'grouped' : ''}">${grouped ? grouped.map(g => `<div class="ord-grp"><small class="ord-grp-h">${H('order.g.' + g.key)}</small><div class="ord-grp-items">${g.items.filter(c => !placed.includes(c.id)).map(chipBtn).join('') || '<span class="muted small">—</span>'}</div></div>`).join('') : pool.map(chipBtn).join('') || `<span class="muted small">${H('order.allUsed')}</span>`}</div>
+      ${rk ? '' : `${task.fine ? `<p class="ord-level">${H('order.fine')}</p>` : ''}<p class="muted small">${H('order.tip')} ${H('order.dragTip')}</p>`}
       <div class="actions">
         <button class="btn btn-primary btn-run" data-act="checkOrder" ${placed.length ? '' : 'disabled'}>${I.check}${H('fill.check')}</button>
         <button class="btn btn-ghost" data-act="resetOrder">${I.reset}${H('ed.reset')}</button>
@@ -2256,7 +2275,7 @@ function refresh(parts) {
   if (parts.includes('steps')) { put('ws-steps', stepsHTML(prob)); drawJoinLines(app); }
   if (parts.includes('stage')) {
     if (S.editor) { saveDraft(); S.editor.destroy(); S.editor = null; }
-    put('ws-stage', stageHTML(prob)); mountWorkspace();
+    put('ws-stage', prob.rank && prob.choice ? rkChoiceHTML(prob) : stageHTML(prob)); mountWorkspace();
   }
   if (parts.includes('hints')) { const h = document.querySelector('#ws-stage .hints'); if (h) { const open = [...h.querySelectorAll('details')].map(d => d.open); h.outerHTML = hintsHTML(prob); document.querySelectorAll('#ws-stage .hints details').forEach((d, i) => { if (open[i] && !d.dataset.locked) d.open = true; }); } }
   if (parts.includes('fb')) put('ws-fb', feedbackHTML(prob));
@@ -2388,7 +2407,7 @@ function checkOrder() {
   const task = S.engine.orderTask(c.prob);
   const placed = S.progress.drafts['o:' + c.prob.id] || [];
   const byId = Object.fromEntries(task.chunks.map(x => [x.id, x]));
-  const sql = placed.map(id => byId[id].text).join(' ') + ';';
+  const sql = (task.fixed ? task.fixed + ' ' : '') + placed.map(id => byId[id].text).join(' ') + ';';   // a rank test may give the start of the SQL
   const run = evaluate(c.prob, sql);
   if (!(run.grade && run.grade.ok)) {
     const extra = [];
@@ -2409,7 +2428,14 @@ const actions = {
   rkGo() { rkStart(S.route.test); },
   rkScope(el) { rkScope(el.dataset.v); },
   rkPass() { const ses = S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return; const p = ses.items[ses.i]; if (!ses.done[p.id]) ses.pass[p.id] = true; saveDraft(); rkNext(); },
-  rkAgain() { rkStopTick(); S.session = null; render(); window.scrollTo(0, 0); },
+  rkAgain() { const t = S.session && S.session.test; rkStopTick(); S.session = null; if (t && S.route.test === t) rkStart(t); else render(); window.scrollTo(0, 0); },   // again: straight to the countdown
+  rkPick(el) {   // a rank test's 選択: one try (a wrong one is a miss), then the next problem
+    const ses = S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return;
+    const p = ses.items[ses.i]; if (!p || !p.choice || (ses.picked = ses.picked || {})[p.id] !== undefined) return;
+    const i = +el.dataset.i; ses.picked[p.id] = i;
+    if (i === p.choice.answer) ses.done[p.id] = true; else ses.miss[p.id] = (ses.miss[p.id] || 0) + 1;
+    refresh(['stage']); setTimeout(() => { if (S.session === ses) rkNext(); }, i === p.choice.answer ? 450 : 1200);
+  },
   homeOrder(el) { S.settings.order = el.dataset.v === 'book' ? 'book' : 'app'; saveSettings(S.settings); render(); },   // the home page: the app's chapters or the textbook's order
   qRef(el) { qBack = +el.dataset.qn; saveDraft(); location.hash = el.getAttribute('href'); },   // remember the problem, then open the lesson
   ...pyActions,
@@ -2466,7 +2492,8 @@ const actions = {
   stepClose() { S.step = null; refresh(['steps']); },
   checkFill, checkOrder, checkQuiz, choose,
   resetFill() { const c = current(); delete S.progress.drafts['f:' + c.prob.id]; delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb', 'res']); },
-  place(el) { const c = current(); const k = 'o:' + c.prob.id; S.progress.drafts[k] = (S.progress.drafts[k] || []).concat(el.dataset.id); delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb']); },
+  place(el) { const c = current(); const k = 'o:' + c.prob.id; S.progress.drafts[k] = (S.progress.drafts[k] || []).concat(el.dataset.id); delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb']);
+    if (c.prob.rank) { const task = S.engine.orderTask(c.prob); if (task && S.progress.drafts[k].length === task.answer.length) checkOrder(); } },   // a rank test: the last piece checks the answer
   unplace(el) { const c = current(); const k = 'o:' + c.prob.id; S.progress.drafts[k] = (S.progress.drafts[k] || []).filter(x => x !== el.dataset.id); delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb']); },
   resetOrder() { const c = current(); delete S.progress.drafts['o:' + c.prob.id]; delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb', 'res']); },
   tpSet(el) {
