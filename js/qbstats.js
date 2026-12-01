@@ -10,7 +10,7 @@
  * The bosses: how much damage a student deals per minute (pace); the boss's HP per student per minute (rate) is set so
  * that a class at that pace beats it at about 85% of the time.
  * ========================================================= */
-import { QB_TYPES, QB_PTS, qbParse, qbPtsOf } from './battle.js';
+import { QB_TYPES, QB_PTS, qbParse, qbPtsOf, qbAnswers } from './battle.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { raidState, raidRate, RAID_LV } from './raid.js';
 
@@ -26,7 +26,7 @@ export function qbProblems(rows) {
   const out = new Map();
   (rows || []).forEach(a => {
     const x = qbParse(a); if (!x) return;
-    const k = `${x.user}|${x.bid}|${x.n}`, p = out.get(k) || { type: x.type, lesson: x.lesson, ch: (LESSON_BY_KEY[x.lesson] || {}).ch || '', ok: false, skip: false, wrong: false, ms: null, okMs: null, bid: x.bid, user: x.user, at: x.at };
+    const k = `${x.user}|${x.bid}|${x.n}`, p = out.get(k) || { n: x.n, type: x.type, lesson: x.lesson, ch: (LESSON_BY_KEY[x.lesson] || {}).ch || '', ok: false, skip: false, wrong: false, ms: null, okMs: null, bid: x.bid, user: x.user, at: x.at };
     out.set(k, p);
     if (x.ok) { p.ok = true; if (x.ms != null) p.okMs = x.ms; }
     else if (x.skip) p.skip = true; else p.wrong = true;
@@ -52,7 +52,13 @@ export function qbStats(rows, pts = QB_PTS) {
   [...new Set(ps.map(p => p.ch).filter(Boolean))].forEach(ch => { byCh[ch] = {}; QB_TYPES.forEach(t => { byCh[ch][t] = sumUp(ps.filter(p => p.ch === ch && p.type === t)); }); byCh[ch].all = sumUp(ps.filter(p => p.ch === ch)); });
   const ok = QB_TYPES.filter(t => byType[t].cost && byType[t].right >= QS_MIN);
   const anchor = ok.slice().sort((x, y) => byType[y].right - byType[x].right)[0] || null;
-  QB_TYPES.forEach(t => { const s = byType[t]; s.suggest = anchor && ok.includes(t) ? Math.min(200, round5(pts[anchor] * s.cost / byType[anchor].cost)) : null; });
+  QB_TYPES.forEach(t => { const s = byType[t]; s.suggest = anchor && ok.includes(t) ? Math.min(200, round5(pts[anchor] * s.cost / byType[anchor].cost)) : null; s.refSuggest = s.right >= QS_MIN && s.med ? s.med : null; });
+  // 分野ごとの倍率: the time a chapter's problems took ÷ the time the same kinds take on average (per right answer)
+  Object.keys(byCh).forEach(ch => {
+    const mine = ps.filter(p => p.ch === ch && p.ms != null), rights = mine.filter(p => p.ok && byType[p.type].cost);
+    const expect = rights.reduce((t, p) => t + byType[p.type].cost, 0), spent = mine.reduce((t, p) => t + p.ms, 0);
+    byCh[ch].mulSuggest = rights.length >= QS_MIN && expect ? Math.min(3, Math.max(0.5, Math.round(spent / expect * 10) / 10)) : null;
+  });
   return { byType, byCh, anchor, ready: ok.length >= 2, battles: new Set(ps.map(p => p.bid)).size, problems: ps.length };
 }
 /** the suggested points (the ones without enough records keep theirs), or null if there is not enough to say */
@@ -64,7 +70,7 @@ export function qbSuggestPts(st) {
 /* ---------- the bosses ---------- */
 /** a finished battle as it is kept (classes.tasks.qbHist): what is needed to work it out again */
 export function qbHistEntry(b) {
-  const keep = ['id', 'mode', 'teams', 'boss', 'level', 'sec', 'start', 'end', 'n', 'rate', 'pts'];
+  const keep = ['id', 'mode', 'teams', 'boss', 'level', 'sec', 'start', 'end', 'n', 'rate', 'pts', 'bonus', 'chMul', 'speedRef', 'lastFrom'];
   const h = Object.fromEntries(keep.filter(k => b[k] !== undefined).map(k => [k, b[k]]));
   if (Array.isArray(b.acts) && b.acts.length) h.acts = b.acts.slice(-60);
   if (b.result && b.result.raid) h.raid = b.result.raid;
@@ -96,10 +102,12 @@ export function qbCsv(rows, members, hist, chName) {
   const nick = new Map((members || []).map(m => [m.user_id, m.nickname])), H = new Map((Array.isArray(hist) ? hist : []).map(h => [h.id, h]));
   const q = v => { const s = String(v == null ? '' : v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const head = ['time', 'battle', 'mode', 'student', 'kind', 'lesson', 'chapter', 'result', 'seconds', 'points'];
+  const given = new Map();   // the points given, with the battle's bonuses (the battles kept in the history)
+  H.forEach(h => qbAnswers(Object.assign({}, h, { tplay: false }), rows).forEach(x => { if (x.ok) given.set(`${x.user}|${h.id}|${x.n}`, x.pts); }));
   const lines = qbProblems(rows).sort((a, b) => a.at - b.at).map(p => {
-    const h = H.get(p.bid) || {}, pts = qbPtsOf(h);
+    const h = H.get(p.bid) || {}, pts = qbPtsOf(h), g = given.get(`${p.user}|${p.bid}|${p.n}`);
     return [new Date(p.at).toISOString(), p.bid, h.mode || '', nick.get(p.user) || '', p.type, p.lesson, chName ? chName(p.ch) : p.ch, p.ok ? 'right' : p.skip ? 'skip' : 'wrong',
-      p.ms == null ? '' : (p.ms / 1000).toFixed(1), p.ok ? pts[p.type] : 0].map(q).join(',');
+      p.ms == null ? '' : (p.ms / 1000).toFixed(1), p.ok ? (g != null ? g : pts[p.type]) : 0].map(q).join(',');
   });
   return '﻿' + [head.join(','), ...lines].join('\r\n') + '\r\n';
 }

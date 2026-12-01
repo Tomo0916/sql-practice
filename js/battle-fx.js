@@ -30,7 +30,8 @@ export function fxHit(kind, html, ms = 1600) {
   void r.offsetWidth;   // the animation again
   r.classList.add('hit-' + kind);
   const shake = ['atk', 'big', 'passed', 'surge'].includes(kind) ? (kind === 'big' ? 'shake-big' : 'shake') : '';
-  const box = document.querySelector('main') || document.body;   // not the body: its fixed bars would move
+  // not the body (its fixed bars would move), and not a page where a problem is being answered (回答中のズレ): then only the board shakes
+  const box = document.querySelector('.session-layout') ? (document.querySelector('#qb-live') || r) : (document.querySelector('main') || document.body);
   if (shake) { box.classList.remove('shake', 'shake-big'); void box.offsetWidth; box.classList.add(shake); }
   p.className = 'fx-pop k-' + kind; p.innerHTML = html; p.hidden = false;
   clearTimeout(bannerT);

@@ -18,7 +18,7 @@
  * Everything comes from the class log (qb:<battle>:<n> rows, with their times) and the teacher's moves
  * (battle.acts = [{ k: 'atk' | 'heal' | 'guard', at }]), so it is the same whenever it is worked out.
  * ========================================================= */
-import { qbPtsOf, qbTp, qbTeacherPts, QB_TEACHER } from './battle.js';
+import { qbPtsOf, qbTp, qbTeacherPts, qbAnswers, QB_TEACHER } from './battle.js';
 
 export const RAID_BOSSES = ['cpu', 'teacher'];
 export const RAID_LEVELS = ['easy', 'normal', 'hard'];
@@ -78,22 +78,16 @@ export const raidTunedRate = (rate, level) => Math.round(rate * (RAID_LV_MUL[lev
  * rows: the class log (the teacher's page has every row); members: [{ user_id, nickname }].
  */
 export function raidState(b, rows, members, now) {
-  const lv = RAID_LV[raidLevel(b)], PTS = qbPtsOf(b), pre = `qb:${b.id}:`, nick = new Map((members || []).map(m => [m.user_id, m.nickname]));
-  const t0 = b.start || 0, tEnd = Math.min(b.end || now, now), ev = [], who = new Set(), seen = new Set();
-  (rows || []).forEach(a => {
-    if (!a || typeof a.problem_id !== 'string' || !a.problem_id.startsWith(pre) || !nick.has(a.user_id)) return;
-    if (/:(join|res)$/.test(a.problem_id)) { who.add(a.user_id); return; }
-    const type = String(a.reason || '').split(':')[0], at = Date.parse(a.created_at) || 0;
-    if (!PTS[type] || at < t0 || at > tEnd + GRACE) return;
-    who.add(a.user_id);
-    const k = `${a.user_id}|${a.problem_id}|${a.ok ? 1 : 0}`; if (seen.has(k)) return; seen.add(k);
-    ev.push({ at, k: a.ok ? 'hit' : 'miss', u: a.user_id, pts: PTS[type] });
+  const lv = RAID_LV[raidLevel(b)], pre = `qb:${b.id}:`, nick = new Map((members || []).map(m => [m.user_id, m.nickname]));
+  const t0 = b.start || 0, tEnd = Math.min(b.end || now, now), ev = [], who = new Set();
+  (rows || []).forEach(a => { if (a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre) && nick.has(a.user_id) && /:(join|res)$/.test(a.problem_id)) who.add(a.user_id); });
+  const withT = b.boss !== 'teacher' && b.tplay;   // 先生も解く with a CPU boss: the teacher is one of the party (not counted for the boss's HP)
+  if (withT) nick.set(QB_TEACHER, QB_TEACHER);
+  qbAnswers(withT ? b : Object.assign({}, b, { tplay: false }), rows).forEach(x => {   // the points with the battle's bonuses
+    if (!nick.has(x.user) || x.skip || x.at < t0 || x.at > tEnd + GRACE || (!x.ok && x.user === QB_TEACHER)) return;
+    if (x.user !== QB_TEACHER) who.add(x.user);
+    ev.push({ at: x.at, k: x.ok ? 'hit' : 'miss', u: x.user, pts: x.pts });
   });
-  if (b.boss !== 'teacher' && b.tplay) {   // 先生も解く: the teacher is one of the party (not counted for the boss's HP)
-    const P = qbPtsOf(b), sn = new Set();
-    qbTp(b).forEach(x => { if (!x.ok || x.at < t0 || x.at > tEnd + GRACE || sn.has(x.n)) return; sn.add(x.n); ev.push({ at: x.at, k: 'hit', u: QB_TEACHER, pts: P[x.type] }); });
-    nick.set(QB_TEACHER, QB_TEACHER);
-  }
   if (b.boss !== 'teacher') for (let i = 1; t0 && t0 + i * RAID_EVERY <= tEnd; i++) ev.push(raidIsBig(b, i) ? { at: t0 + i * RAID_EVERY, k: 'big', d: raidBigDmg(b) } : { at: t0 + i * RAID_EVERY, k: 'atk', d: raidCpuDmg(b) });
   else (Array.isArray(b.acts) ? b.acts : []).forEach(x => {
     if (!x || !RAID_SKILLS[x.k] || !Number.isFinite(x.at) || x.at < t0) return;

@@ -934,7 +934,7 @@ console.log('15c. Shorter joins');
   const hv = QB.qbFeed({ id: 'b1', mode: 'raid' }, fr.slice(2, 3), name, () => true);
   if (hv[0].pts !== 25) err('feed: a guarded hit is not halved');
   const cl = QB.qbFeedClean([...QB.qbFeedPack(f), ['<b>', 'evil', 1], 'x', ['a'.repeat(99), 'write', 9999, 99, 5, 1]]);
-  if (cl.length !== 6 || cl[5].nick.length !== 40 || cl[5].pts !== 400 || cl[5].t !== -1 || QB.qbFeedClean('x').length) err('feed: the feed over the network is not checked');
+  if (cl.length !== 6 || cl[5].nick.length !== 40 || cl[5].pts !== 2000 || cl[5].t !== -1 || QB.qbFeedClean('x').length) err('feed: the feed over the network is not checked');
 }
 
 /* ---------- 15m. 先生も解く: the teacher's answers in the battle (battle.tp) ---------- */
@@ -956,6 +956,40 @@ console.log('15c. Shorter joins');
   if (st.n !== 1 || st.dmg !== 60 || st.top[0].nick !== QB.QB_TEACHER) err(`teacher plays: the teacher does not hit the CPU boss (${st.n} ${st.dmg})`);
   const tb = Object.assign({}, rb, { boss: 'teacher', acts: [{ k: 'atk', at: T0 + 21000 }] });
   if (RD.raidEnergy(tb) !== 40 || RD.raidEnergy(tb, T0 + 20500) !== 60 || RD.raidEnergy(Object.assign({}, tb, { tplay: false })) !== null || RD.raidState(tb, rows, members, T0 + 25000).dmg !== 0) err('teacher plays: the teacher boss\'s energy is wrong');
+}
+
+/* ---------- 15n. ボーナス: chapter ×, speed, streak, the last minute ×2 ---------- */
+{
+  const QB = await import('../js/battle.js'), RD = await import('../js/raid.js'), QS = await import('../js/qbstats.js');
+  const T0 = Date.parse('2026-12-01T01:00:00Z'), iso = s => new Date(T0 + s * 1000).toISOString();
+  const all = { ch: true, streak: true, speed: true, last: true };
+  const b = { id: 'b1', mode: 'solo', start: T0, end: T0 + 300000, lastFrom: T0 + 240000, bonus: all };
+  const P = x => QB.qbPoints(b, x);
+  // join (subquery) ×1.5; write 50 → 75; speed: 45 s of 90 → +75×0.5×0.5 = 19 (round 18.75); streak 3 → +5
+  const p1 = P({ type: 'write', lesson: 'inner', ms: 45000, streak: 3, at: T0 + 60000 });
+  if (p1.mul !== 1.5 || p1.speed !== 19 || p1.streak !== 5 || p1.last || p1.pts !== 75 + 19 + 5) err(`bonus: one answer's points are wrong (${JSON.stringify(p1)})`);
+  const p2 = P({ type: 'choice', lesson: 'select', ms: 60000, streak: 5, at: T0 + 250000 });
+  if (p2.mul !== 1 || p2.speed !== 0 || p2.streak !== 10 || !p2.last || p2.pts !== 40) err(`bonus: the last minute or the streak is wrong (${JSON.stringify(p2)})`);
+  if (QB.qbPoints({ id: 'x' }, { type: 'write', lesson: 'inner', ms: 0, streak: 9, at: T0 }).pts !== 50) err('bonus: a battle without bonuses is not plain');
+  if (QB.qbPoints(Object.assign({}, b, { chMul: { join: 2 }, speedRef: { write: 10000 } }), { type: 'write', lesson: 'inner', ms: 20000, streak: 1, at: T0 }).pts !== 100) err('bonus: the class\'s own multipliers / times are not used');
+  // stopping early does not move the last minute (lastFrom)
+  if (QB.qbPoints(Object.assign({}, b, { end: T0 + 100000 }), { type: 'choice', lesson: 'select', ms: null, streak: 1, at: T0 + 90000 }).last) err('bonus: stopping early moves the last minute');
+  // the run of right answers from the class log: a wrong answer or a skip starts again
+  const row = (u, s, n, type, ok, ms, skip) => Object.assign({ user_id: u, created_at: iso(s) }, skip ? QB.qbSkipRow('b1', n, type, 'select', ms) : QB.qbRow('b1', n, type, ok, 'select', null, ms));
+  const rows = [row('u1', 10, 0, 'choice', true, 99000), row('u1', 20, 1, 'choice', true, 99000), row('u1', 30, 2, 'choice', true, 99000), row('u1', 40, 3, 'choice', false, 99000), row('u1', 41, 3, 'choice', true, 99000), row('u1', 50, 4, 'choice', true, 99000, true), row('u1', 60, 5, 'choice', true, 99000)];
+  const ans = QB.qbAnswers(b, rows).filter(x => x.ok).map(x => x.streak + ':' + x.pts).join(' ');
+  if (ans !== '1:10 2:10 3:15 1:10 1:10') err(`bonus: the runs are wrong (${ans})`);
+  if (QB.qbScores(rows, b).get('u1').pts !== 55 || QB.qbResults(b, rows, [{ user_id: 'u1', nickname: 'aki' }]).people[0].pts !== 55) err('bonus: the scores do not use the bonuses');
+  const rb = Object.assign({}, b, { mode: 'raid', boss: 'cpu', level: 'normal', sec: 300, rate: 100 });
+  const rs = RD.raidState(Object.assign({}, rb, { id: 'b1' }), rows, [{ user_id: 'u1', nickname: 'aki' }], T0 + 70000);
+  if (rs.dmg !== 55) err(`bonus: the boss does not take the bonuses (${rs.dmg})`);
+  // the suggested chapter multiplier: join problems take twice the time
+  const r2 = [];
+  for (let i = 0; i < 10; i++) { r2.push(Object.assign({ user_id: 'u' + i, created_at: iso(i) }, QB.qbRow('b2', 0, 'write', true, 'select', null, 30000))); r2.push(Object.assign({ user_id: 'u' + i, created_at: iso(50 + i) }, QB.qbRow('b2', 1, 'write', true, 'inner', null, 60000))); }
+  const st = QS.qbStats(r2);
+  if (st.byCh.join.mulSuggest !== 1.3 || st.byCh.basics.mulSuggest !== 0.7 || st.byType.write.refSuggest !== 45000) err(`bonus: the suggested multipliers are wrong (${st.byCh.join.mulSuggest} ${st.byCh.basics.mulSuggest} ${st.byType.write.refSuggest})`);
+  const csv = QS.qbCsv(rows, [{ user_id: 'u1', nickname: 'aki' }], [QS.qbHistEntry(b)], ch => ch);
+  if (!/,right,99\.0,15\r\n/.test(csv)) err('bonus: the CSV does not give the points with the bonuses');
 }
 
 /* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
