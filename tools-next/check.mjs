@@ -813,6 +813,29 @@ console.log('15c. Shorter joins');
   console.log(`   rank tests: ${RK.RK_CHAPTERS.length} subjects × ${RK.RK_TIERS.length} tiers, problems until the time is up; most pieces ${JSON.stringify(Object.fromEntries(Object.entries(maxPieces).map(([k, v]) => [k, `${v.beginner}/${v.intermediate}`])))}`);
 }
 
+/* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
+{
+  const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');
+  const keys = ch => LS.LESSONS.filter(l => l.ch === ch).map(l => l.key);
+  const refs = HE.heroGoalRefs();
+  if (refs.length !== 9 + 8 * 3 + HE.HERO_GOAL_LVS.length + 1 || refs.some(r => !HE.heroGoalParse(r))) err('hero goals: the list is wrong');
+  if (['region:x', 'weapon:join:4', 'weapon:analysis:1', 'lv:0', 'lv:99', 'avatar2', ''].some(r => HE.heroGoalParse(r))) err('hero goals: a bad goal is read');
+  const lessons = Object.fromEntries(keys('basics').map(k => [k, { done: true }]));
+  const beat = { 'basics-beginner': { best: 70, hist: [{ s: 70, r: 'B', pass: 0 }] } };
+  const g = (r, p) => { const x = HE.heroGoal(r, p); return x ? x.n + '/' + x.m : 'null'; };
+  const nb = keys('basics').length;
+  if (g('region:basics', { lessons }) !== `${nb}/${nb + 1}` || g('region:basics', { lessons, rank: beat }) !== `${nb + 1}/${nb + 1}`) err('hero goals: conquering a region is counted wrong');
+  if (g('region:analysis', {}) !== `0/${keys('analysis').length}`) err('hero goals: the analysis region has no boss');
+  if (g('weapon:basics:1', { rank: beat }) !== '1/1' || g('weapon:basics:2', { rank: beat }) !== '1/2' || g('lv:4', { rank: beat }) !== '1/4') err('hero goals: weapons or the level are counted wrong');
+  if (g('avatar', { hero: { a: HE.AV_TEMPLATES[Object.keys(HE.AV_TEMPLATES)[0]] } }) !== '0/1' || g('avatar', {}) !== '0/1' || g('nope', {}) !== 'null') err('hero goals: the avatar goal is wrong');
+  if (!AS.ASG_TYPES.includes('hero') || AS.asgHash({ type: 'hero', ref: 'weapon:join:2' }) !== '#/rank/join/intermediate' || AS.asgHash({ type: 'hero', ref: 'region:sort' }) !== '#/learn/sort') err('hero goals: where the student goes is wrong');
+  for (const lang of ['ja', 'en', 'my']) {
+    await I18.loadLang(lang);
+    const bad = refs.find(r => { const h = AS.heroGoalHTML(r, lang); return !h || /\{\w+\}|undefined/.test(h); });
+    if (bad) err(`hero goals: the words of ${bad} (${lang}) are broken`);
+  }
+}
+
 /* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
 {
   const MP = await import('../js/map.js'), LS = await import('../js/lessons.js'), HE = await import('../js/hero.js');

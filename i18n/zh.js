@@ -2980,5 +2980,17 @@ export default {
   "hero.tr.mapAll.n": "征服世界",
   "hero.tr.mapAll.d": "征服地图上全部 9 个区域",
   "ex.tc.demo": "放大展示例题",
-  "ex.tc.demoTip": "在新标签页中用大字打开本课的例题（与学生看到的相同）。用“分步讲解”在大家面前一步步写出 SQL。"
+  "ex.tc.demoTip": "在新标签页中用大字打开本课的例题（与学生看到的相同）。用“分步讲解”在大家面前一步步写出 SQL。",
+  "as.type.hero": "冒险任务",
+  "tc.send.g.hero": "⚔ 冒险",
+  "as.hero.how": "冒险推进后自动完成",
+  "as.tc.heroNote": "冒险任务：发送一个目标——征服区域、武器形态、等级或绘制头像。根据学生的进度自动完成，也能看到中途进度。",
+  "hero.goal.region": "征服 {r}",
+  "hero.goal.weapon": "{x} 武器：获得「{w}」（通过{tier}）",
+  "hero.goal.lv": "达到 Lv.{n}",
+  "hero.goal.avatar": "画出自己的头像",
+  "as.hero.g.region": "征服区域",
+  "as.hero.g.weapon": "武器形态",
+  "as.hero.g.lv": "等级",
+  "as.hero.g.avatar": "头像"
 };

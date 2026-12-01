@@ -296,7 +296,7 @@ export function countPickHTML(o) {
 
 /* ---------- emoji → line icons: every emoji that reaches the page (texts, toasts, partial redraws) is drawn as a simple icon ---------- */
 const EMOJI_ICON = { '🎉': 'sparkle', '🧱': 'blocks', '🧩': 'puzzle', '📽': 'present', '📝': 'clip', '🎯': 'target', '🎚': 'sliders', '🗂': 'table', '📬': 'inbox', '📌': 'pin', '⏱': 'timer', '🌐': 'globe', '🔒': 'lock', '🏅': 'medal', '🐍': 'code', '🪜': 'stairs', '💾': 'save', '📂': 'folder', '⛶': 'expand', '📖': 'words', '📊': 'chart', '🔥': 'fire', '👀': 'eye', '⚡': 'bolt', '📈': 'chart', '✏️': 'clip', '✏': 'clip', '📋': 'clip', '🏠': 'home', '📚': 'layers', '🔁': 'repeat', '🔀': 'shuffle', '🖨': 'print', '👥': 'users', '⚙': 'gear', '⚙️': 'gear',
-  '🟩': 'target', '💬': 'chat', '▶': 'play', '✍': 'pen', '💼': 'brief', '⏭': 'next', '🔢': 'lock', '⏸': 'pause', '🙈': 'eyeOff', '⚠': 'alert', '⬇': 'download', '⬆': 'up', '🗑': 'trash', '🏆': 'trophy' };
+  '🟩': 'target', '💬': 'chat', '▶': 'play', '✍': 'pen', '💼': 'brief', '⏭': 'next', '🔢': 'lock', '⏸': 'pause', '🙈': 'eyeOff', '⚠': 'alert', '⬇': 'download', '⬆': 'up', '🗑': 'trash', '🏆': 'trophy', '⚔': 'sword' };
 const EMOJI_RE = /(?:\p{Extended_Pictographic}|⛶)\uFE0F?/gu;
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'INPUT']);
 function iconizeText(node) {

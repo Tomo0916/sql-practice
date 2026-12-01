@@ -2980,5 +2980,17 @@ export default {
   "hero.tr.mapAll.n": "Chinh phục thế giới",
   "hero.tr.mapAll.d": "Chinh phục cả 9 vùng trên bản đồ",
   "ex.tc.demo": "Mở ví dụ cỡ lớn",
-  "ex.tc.demoTip": "Mở ví dụ của bài này trong tab mới, giống màn hình học sinh, chữ lớn. Dùng “Từng bước” để dựng SQL trước cả lớp."
+  "ex.tc.demoTip": "Mở ví dụ của bài này trong tab mới, giống màn hình học sinh, chữ lớn. Dùng “Từng bước” để dựng SQL trước cả lớp.",
+  "as.type.hero": "Mục tiêu phiêu lưu",
+  "tc.send.g.hero": "⚔ Phiêu lưu",
+  "as.hero.how": "Tự hoàn thành khi cuộc phiêu lưu tiến triển",
+  "as.tc.heroNote": "Mục tiêu phiêu lưu: gửi một mục tiêu — chinh phục vùng đất, dạng vũ khí, cấp độ hoặc vẽ avatar. Tự hoàn thành theo tiến độ của học sinh, và bạn có thể xem tiến độ giữa chừng.",
+  "hero.goal.region": "Chinh phục {r}",
+  "hero.goal.weapon": "Vũ khí {x}: có {w} (đạt {tier})",
+  "hero.goal.lv": "Đạt Lv.{n}",
+  "hero.goal.avatar": "Vẽ avatar của riêng bạn",
+  "as.hero.g.region": "Chinh phục vùng đất",
+  "as.hero.g.weapon": "Dạng vũ khí",
+  "as.hero.g.lv": "Cấp độ",
+  "as.hero.g.avatar": "Avatar"
 };

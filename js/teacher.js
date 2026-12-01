@@ -15,7 +15,7 @@ import { TEXTBOOKS } from './book.js';
 import { hasLecture } from './lectures.js';
 import { altAnswers } from './alt.js';
 import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
-import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse } from './assign.js';
+import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, heroGoalHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse } from './assign.js';
 import { CQ_SETS, KW } from './clauses.js';
 import { installExplain, explainTcHTML, explainActions, explainInput, explainKey, explainStop } from './explain-tc.js';
 import { installBattleTc, battleTcHTML, battleEnsure } from './battle-tc.js';
@@ -24,7 +24,7 @@ import { isQuestRow, questsByUser } from './questlog.js';
 import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
-import { heroSVG, heroClean } from './hero.js';
+import { heroSVG, heroClean, heroGoalRefs } from './hero.js';
 import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
 import { QUICK_COUNTS, QUICK_LIMITS, QUICK_PRESETS, KINDS, kindsOf, quickOn, newQuick, quickProblems, quickProgress, quickPhase, passOf, simpleSlots, detailSlots, applySwaps, nextFree, slotProblems, levelSlots, tableLessons, spanText, limitSecOf, QUICK_MAX_SEC, QUICK_COUNTDOWN, logPut, logDrop, quickStats, quickCSV, slotsShape, shapeSlots, SHAPE_KINDS, SHAPE_COUNTS, DIF_RATIOS, KIND_RATIOS, QK, splitBy, spreadGrid, gridSlots, shapeCountSlots, shapeCountsOf } from './quick.js';
@@ -644,8 +644,8 @@ function assignHTML(c) {
 /* ---------- 配信: everything sent to the class in one place: the live lessons, the shape mix, tests, practice,
  * documents and certification practice; who has done what in one table ---------- */
 const PRACTICE_TYPES = new Set(['basics', 'clauses', 'drill', 'practice', 'table']);   // the practice corner (features.js)
-const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['rankup', 'rank', 'check', 'level']], ['g.cert', ['hr', 'pz']]]
-  .map(([g, ts]) => [g, FEATURES.practice ? ts : ts.filter(t => !PRACTICE_TYPES.has(t))]);   // hidden from the students: not offered (items sent before still open)
+const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
+  .map(([g, ts]) => [g, (FEATURES.practice ? ts : ts.filter(t => !PRACTICE_TYPES.has(t))).filter(t => t !== 'hero' || FEATURES.hero)]).filter(([, ts]) => ts.length);   // hidden from the students: not offered (items sent before still open)
 const SEND_ICON = Object.assign({ lessons: '📚', mix: '🧱' }, ASG_ICON);
 const typeName = t => plainT(t === 'lessons' ? 'tc.send.lessons' : t === 'mix' ? 'tc.task.title' : 'as.type.' + t);
 function sendTypeHTML() {
@@ -682,7 +682,7 @@ function sendCell(it, m) {
   if (it.type === 'rankup') { const r = ruResults(S.asAtt || [], [m], it)[0]; const n = RK_TIERS.filter(t => r.tiers[t] && r.tiers[t].clear).length; return [n === RK_TIERS.length ? '✓' : `${n}/${RK_TIERS.length}`, n === RK_TIERS.length ? 'done' : r.n ? 'mid' : 'none']; }
   const r = asgResults(S.asAtt || [], [m], it)[0];
   if (r.done) return [r.reason || '✓', 'done'];
-  if (it.type === 'hr' || it.type === 'pz') { const pr = hrProgress(it)[m.user_id]; if (pr) return [pr.replace(/\s/g, ''), 'mid']; }
+  if (it.type === 'hr' || it.type === 'pz' || it.type === 'hero') { const pr = hrProgress(it)[m.user_id]; if (pr) return [pr.replace(/\s/g, ''), 'mid']; }
   if (r.started) return [plainT(it.type === 'read' ? 'as.tc.st.opened' : 'as.tc.st.started'), 'mid'];
   return ['—', 'none'];
 }
@@ -755,6 +755,7 @@ function asgChoices(type) {
     case 'read': return READ_PRESETS.map(k => [k, plainT('as.rd.' + k)]);
     case 'hr': return [...['sel', 'rel', 'agg'].map(a => [a, plainT('hr.area.' + a)]), ['mock', plainT('hr.mockH')]];
     case 'pz': return [1, 2, 3, 4, 5].map(n => [String(n), `Lv.${n} ${plainT('pz.lv.' + n)}`]);
+    case 'hero': return heroGoalRefs().map(r => [r, heroGoalHTML(r, L()).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'), plainT('as.hero.g.' + r.split(':')[0])]);
     default: return [];
   }
 }
@@ -766,7 +767,9 @@ function asgFormHTML() {
   if (asD.type === 'check') what = ck ? `<p class="small">${H('as.tc.checkNow', { l: ck.lessons, n: ck.n })} <a href="#/check">${H('as.tc.checkEdit')}</a></p>
       <label class="as-lim"><span>${H('as.tc.limitMin')}</span><input type="number" min="0" max="180" value="${asD.limit || 0}" data-as="limit"></label>` : `<p class="small muted">${H('as.tc.checkNone')} <a href="#/check">${H('ck.title')}</a></p>`;
   else if (asD.type === 'level') what = `<p class="small muted">${H('as.noLimit')}</p>`;
-  else what = `<select data-as="ref">${ch.map(([v, lab]) => `<option value="${esc(v)}" ${v === asD.ref ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</select>${asD.type === 'rankup'
+  else what = `<select data-as="ref">${(() => { const opt = ([v, lab]) => `<option value="${esc(v)}" ${v === asD.ref ? 'selected' : ''}>${esc(lab)}</option>`;
+      if (!ch.some(x => x[2])) return ch.map(opt).join('');
+      const gs = [...new Set(ch.map(x => x[2]))]; return gs.map(g => `<optgroup label="${esc(g)}">${ch.filter(x => x[2] === g).map(opt).join('')}</optgroup>`).join(''); })()}</select>${asD.type === 'rankup'
       ? ` <label class="as-lim"><span>${H('as.ru.passLabel')}</span><select data-as="pass">${RK_RANKS.slice(1).map(r => `<option value="${r}" ${r === asD.pass ? 'selected' : ''}>${r}</option>`).join('')}</select></label>` : ''}`;
   if (asD.type === 'read') {
     const u = asD.ref === 'url' ? '' : asgReadUrl({ ref: asD.ref }, L());
@@ -781,7 +784,7 @@ function asgFormHTML() {
       ${sendTypeHTML()}
       <div class="as-what">${what}</div>
       <button type="button" class="btn btn-primary" data-act="asSend" ${ok ? '' : 'disabled'}>📬 ${H('as.tc.send')}</button></div>
-    <p class="muted small">${asD.type === 'rankup' ? H('as.ru.tcNote', { r: esc(asD.pass) }) : asD.type === 'read' ? H('as.tc.rdNote') : asD.type === 'hr' ? H('as.tc.hrNote') : asD.type === 'pz' ? H('as.tc.pzNote') : ASG_TEST.has(asD.type) ? `${H('as.tc.testNote')}${lim ? ` ${H('as.limit', { m: lim / 60 })}` : ''}` : H('as.tc.pracNote')}</p>`;
+    <p class="muted small">${asD.type === 'rankup' ? H('as.ru.tcNote', { r: esc(asD.pass) }) : asD.type === 'read' ? H('as.tc.rdNote') : asD.type === 'hr' ? H('as.tc.hrNote') : asD.type === 'pz' ? H('as.tc.pzNote') : asD.type === 'hero' ? H('as.tc.heroNote') : ASG_TEST.has(asD.type) ? `${H('as.tc.testNote')}${lim ? ` ${H('as.limit', { m: lim / 60 })}` : ''}` : H('as.tc.pracNote')}</p>`;
 }
 function ruItemTcHTML(it) {
   const rs = ruResults(S.asAtt || [], S.members || [], it), all = rs.filter(r => !r.next).length;
@@ -802,7 +805,7 @@ function hrProgress(it) {
 function asgItemTcHTML(it) {
   if (it.type === 'rankup') return ruItemTcHTML(it);
   const rs = asgResults(S.asAtt || [], S.members || [], it), done = rs.filter(r => r.done).length, mid = rs.filter(r => r.started && !r.done).length, test = ASG_TEST.has(it.type);
-  const prog = it.type === 'hr' || it.type === 'pz' ? hrProgress(it) : {};
+  const prog = it.type === 'hr' || it.type === 'pz' || it.type === 'hero' ? hrProgress(it) : {};
   const res = r => { if (!r.done) return prog[r.m.user_id] ? `<span class="tag">${esc(prog[r.m.user_id])}</span>` : r.started ? `<span class="tag">${H(it.type === 'read' ? 'as.tc.st.opened' : 'as.tc.st.started')}</span>` : `<span class="muted">${H('as.tc.st.none')}</span>`;
     if (it.type === 'rank' && r.d && r.d.rank) return `<span class="rk-badge sm r-${esc(r.d.rank)}">${esc(r.d.rank)}</span>${r.d.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''} <b>${esc(String(r.d.score))}</b>`;
     return `✓ ${r.reason ? `<b>${esc(r.reason)}</b>` : H('as.done')}`; };

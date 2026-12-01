@@ -10,6 +10,8 @@
  *         read                           — a document to read: ref = a preset (READ_PRESETS) or 'url' (+ url, title); note = the teacher's message
  *                                          start = opened, done = the student pressed "read"
  *         pz                             — paiza practice: ref = a level (1–5); done when the level is cleared
+ *         hero                           — an adventure goal: ref = region:<ch> | weapon:<ch>:<form> | lv:<n> | avatar (hero.js heroGoal);
+ *                                          done when the student's own progress reaches it; as:<id>:try rows carry { n, m } on the way
  *         hr                             — HackerRank practice: ref = an area (sel | rel | agg) or 'mock';
  *                                          done when every problem of the area is solved / a mock test is finished;
  *                                          as:<id>:try rows carry the progress { n, m } on the way
@@ -20,7 +22,7 @@
  *   as:<id>:done  — finished; reason = a short summary, sql = JSON details
  *   as:<id>:try   — rankup: one finished rank test; sql = { tier, score, rank, passed, clear }
  * ========================================================= */
-import { raw, rubyHTML, esc } from './i18n.js';
+import { raw, rubyHTML, esc, th } from './i18n.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { PD_BY_KEY } from './pandas.js';
 import { BASIC_BY_KEY } from './basics.js';
@@ -28,10 +30,11 @@ import { KW } from './clauses.js';
 import { rankParse, RK_SEC, RK_TIERS, RK_RANKS } from './rank.js';
 import { hrDrill } from './hr.js';
 import { pzLevel } from './pz.js';
+import { heroGoalParse, SYNTAX_OF, WEAPON_OF } from './hero.js';
 
-export const ASG_TYPES = ['read', 'hr', 'pz', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py'];
+export const ASG_TYPES = ['read', 'hero', 'hr', 'pz', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py'];
 export const ASG_TEST = new Set(['rank', 'check', 'level']);
-export const ASG_ICON = { read: '📖', hr: '🟩', pz: '🪜', rankup: '🪜', rank: '🏅', check: '📝', level: '🎯', basics: '🧱', clauses: '🧩', drill: '⇅', practice: '🎚', table: '🗂', lecture: '📽', py: '🐍' };
+export const ASG_ICON = { read: '📖', hero: '⚔', hr: '🟩', pz: '🪜', rankup: '🪜', rank: '🏅', check: '📝', level: '🎯', basics: '🧱', clauses: '🧩', drill: '⇅', practice: '🎚', table: '🗂', lecture: '📽', py: '🐍' };
 
 /** the class's items (open and closed), newest first */
 export const asgList = k => (k && k.tasks && Array.isArray(k.tasks.items) ? k.tasks.items.slice().sort((a, b) => (b.at || 0) - (a.at || 0)) : []);
@@ -95,6 +98,8 @@ export function asgHash(it) {
     case 'hr': return it.ref === 'mock' ? '#/hr/mock' : `#/hr/${asgHrIds(it)[0] || ''}`;
     case 'pz': return `#/pz/${(pzLevel(+it.ref)[0] || {}).id || ''}`;
     case 'read': return asgReadUrl(it).startsWith('#') ? asgReadUrl(it) : '#/live';
+    case 'hero': { const g = heroGoalParse(it.ref);
+      return !g ? '#/hero' : g.kind === 'region' ? `#/learn/${g.ch}` : g.kind === 'weapon' ? `#/rank/${g.ch}/${RK_TIERS[g.form - 1]}` : g.kind === 'lv' ? '#/rank' : '#/hero/edit'; }
     default: return '#/';
   }
 }
@@ -115,8 +120,18 @@ function labelCore(it, lang) {
     case 'hr': return it.ref === 'mock' ? R('hr.mockH') : `${R('hr.title')} · ${R('hr.area.' + it.ref)}`;
     case 'pz': return `${R('pz.title')} · Lv.${esc(it.ref)} ${R('pz.lv.' + it.ref)}`;
     case 'read': return it.ref === 'url' ? esc(it.title || it.url || '') : R('as.rd.' + it.ref);
+    case 'hero': return heroGoalHTML(it.ref, lang);
     default: return lesson(it.ref);
   }
+}
+
+/** an adventure goal's words (HTML) */
+export function heroGoalHTML(ref, lang) {
+  const g = heroGoalParse(ref); if (!g) return esc(ref);
+  if (g.kind === 'region') return th('hero.goal.region', lang, { r: th('map.r.' + g.ch, lang) });
+  if (g.kind === 'weapon') return th('hero.goal.weapon', lang, { x: esc(SYNTAX_OF[g.ch]), w: th(`hero.f.${WEAPON_OF[g.ch]}.${g.form}`, lang), tier: th('rk.tier.' + RK_TIERS[g.form - 1], lang) });
+  if (g.kind === 'lv') return th('hero.goal.lv', lang, { n: String(g.n) });
+  return th('hero.goal.avatar', lang);
 }
 
 /* ---------- the class log ---------- */
