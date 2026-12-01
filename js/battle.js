@@ -8,6 +8,7 @@
  * A team's score is the average of the members who took part, so a smaller team is not behind.
  * The battle lives in classes.tasks.battle (the teacher writes it); the answers are rows of the class log
  * (qb:<battle>:<n>), which the teacher's page adds up.
+ * mode: 'team' · 'solo' · 'raid' (ボス戦: the whole class against one boss, CPU or the teacher — raid.js).
  * ========================================================= */
 import { LESSONS, bandLevel } from './lessons.js';
 import { LESSON_BY_KEY, splitClauses, makeRng, grade } from './engine.js';
@@ -151,7 +152,7 @@ export function qbResults(battle, rows, members) {
     const n = nick.get(u), tm = battle.mode === 'team' && battle.assign && Number.isInteger(battle.assign[n]) ? battle.assign[n] : -1;
     return Object.assign({ nick: n, user: u, t: tm }, s);
   }).sort((a, b) => b.pts - a.pts || b.ok - a.ok || (a.last || Infinity) - (b.last || Infinity) || String(a.nick).localeCompare(String(b.nick)));
-  const teams = battle.mode === 'team' ? Array.from({ length: battle.teams }, (_, t) => {
+  const teams = battle.mode === 'team' && battle.teams > 0 ? Array.from({ length: battle.teams }, (_, t) => {
     const ms = people.filter(p => p.t === t), sum = ms.reduce((x, p) => x + p.pts, 0);
     return { t, n: ms.length, sum, avg: ms.length ? Math.round(sum / ms.length * 10) / 10 : 0, mvp: ms.length && ms[0].pts > 0 ? ms[0].nick : null, members: ms };
   }).sort((a, b) => b.avg - a.avg || b.sum - a.sum || a.t - b.t) : [];
@@ -166,6 +167,10 @@ export function qbPublish(res) {
 /** a student's outcome of a finished battle, from its published result: { top: 1st (with points), mvp } — null if not in it */
 export function qbOutcome(b, nick) {
   const res = b && b.result; if (!res || !nick) return null;
+  if (b.mode === 'raid') {   // ボス戦: everyone who took part wins together; the last hit is the MVP
+    if (!res.raid || !Array.isArray(res.people) || !res.people.some(x => x.nick === nick)) return null;
+    return { top: !!res.raid.win, mvp: !!res.raid.win && res.raid.lastHit === nick };
+  }
   if (b.mode === 'team' && Array.isArray(res.teams)) {
     const pl = places(res.teams, x => x.avg), i = res.teams.findIndex(tm => (tm.members || []).some(m => m.nick === nick));
     return i < 0 ? null : { top: pl[i] === 1 && res.teams[i].avg > 0, mvp: res.teams[i].mvp === nick };

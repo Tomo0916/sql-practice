@@ -848,6 +848,36 @@ console.log('15c. Shorter joins');
   if (!/add column if not exists anon boolean/.test(sch) || (sch.match(/public\.rank_name\(p_class/g) || []).length < 3) err('anon: schema.sql does not hide names in rank_board / rank_total / class_heroes');
 }
 
+/* ---------- 15k. ボス戦 (raid.js): the boss's HP, the class's HP, the CPU's attacks, the teacher's moves, the end ---------- */
+{
+  const RD = await import('../js/raid.js'), QB = await import('../js/battle.js');
+  const T0 = Date.parse('2026-12-01T01:00:00Z'), iso = s => new Date(T0 + s * 1000).toISOString();
+  const members = [{ user_id: 'u1', nickname: 'aki' }, { user_id: 'u2', nickname: 'ben' }];
+  const row = (u, s, n, type, ok) => ({ user_id: u, problem_id: `qb:r1:${n}`, reason: `${type}:where`, ok, created_at: iso(s) });
+  const base = { id: 'r1', mode: 'raid', boss: 'cpu', level: 'normal', sec: 300, start: T0, end: T0 + 300000 };
+  const rows = [{ user_id: 'u1', problem_id: 'qb:r1:join', reason: 'join', ok: true, created_at: iso(1) }, row('u1', 10, 0, 'write', true), row('u2', 20, 0, 'fill', true), row('u1', 25, 1, 'order', false), row('u1', 26, 1, 'order', false), row('x9', 27, 0, 'write', true)];
+  const st = RD.raidState(base, rows, members, T0 + 35000);
+  if (st.n !== 2 || st.max !== 240 || st.dmg !== 80 || st.hp !== 160) err(`raid: the boss's HP is wrong (${st.n} ${st.max} ${st.dmg})`);
+  if (RD.raidCpuDmg(base) !== 6 || st.party !== 93 || st.next !== 25000 || st.out) err(`raid: the CPU's attack or the counter is wrong (${st.party} ${st.next})`);
+  if (st.top[0].nick !== 'aki' || st.top[0].d !== 50 || st.log[st.log.length - 1].k !== 'atk') err('raid: who hit how much is wrong');
+  const win = RD.raidState(base, [...rows, row('u1', 40, 2, 'write', true), row('u1', 50, 3, 'write', true), row('u2', 60, 1, 'write', true), row('u2', 61, 2, 'write', true), row('u1', 70, 4, 'write', true)], members, T0 + 90000);
+  if (!win.out || !win.out.win || win.lastHit !== 'ben' || win.out.at !== T0 + 61000 || win.hp !== 0) err('raid: the boss does not fall at the right hit');
+  if (RD.raidState(base, rows, members, T0 + 300000).out.why !== 'time') err('raid: time up is not a loss');
+  if (RD.raidState(Object.assign({}, base, { n: 8 }), rows.slice(0, 2), members, T0 + 35000).max !== 6 * 24 * 5) err('raid: the boss is not made for 3/4 of the class');
+  const tb = Object.assign({}, base, { boss: 'teacher', acts: [{ k: 'guard', at: T0 + 40000 }, { k: 'heal', at: T0 + 50000 }, { k: 'atk', at: T0 + 55000 }] });
+  const t1 = RD.raidState(tb, [...rows, row('u1', 45, 2, 'write', true)], members, T0 + 60000);
+  if (t1.dmg !== 80 + 25 - 14 || t1.party !== 91 || t1.next !== null) err(`raid: the teacher's moves are wrong (${t1.dmg} ${t1.party})`);
+  const dead = RD.raidState(Object.assign({}, tb, { acts: Array.from({ length: 13 }, (_, i) => ({ k: 'atk', at: T0 + 30000 + i * 1000 })) }), rows, members, T0 + 60000);
+  if (!dead.out || dead.out.win || dead.out.why !== 'party' || dead.party !== 0) err('raid: the class does not fall');
+  if (RD.raidCooldown(tb, 'atk', T0 + 60000) !== 25000 || RD.raidCooldown(tb, 'heal', T0 + 120000) !== 0) err('raid: the cooldown is wrong');
+  const c = RD.raidClean(RD.raidPayload(base, st).raid);
+  if (!c || c.hp !== 160 || c.party !== 93 || RD.raidClean({ hp: 'x', log: [['evil', '<b>', 1]] }).log.length !== 0) err('raid: the board over the network is not checked');
+  const res = { people: [{ nick: 'aki', pts: 100 }, { nick: 'ben', pts: 80 }], raid: RD.raidPublish(win) };
+  const o1 = QB.qbOutcome({ mode: 'raid', result: res }, 'ben'), o2 = QB.qbOutcome({ mode: 'raid', result: res }, 'aki'), o3 = QB.qbOutcome({ mode: 'raid', result: res }, 'cho');
+  if (!o1 || !o1.top || !o1.mvp || !o2.top || o2.mvp || o3) err('raid: the outcome for the adventure is wrong');
+  for (const k of ['cpu', 'teacher']) if (RD.RAID_SPRITES[k].length !== 16 || RD.RAID_SPRITES[k].some(r => r.length !== 16)) err('raid: a boss is not 16 × 16');
+}
+
 /* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
 {
   const MP = await import('../js/map.js'), LS = await import('../js/lessons.js'), HE = await import('../js/hero.js');
