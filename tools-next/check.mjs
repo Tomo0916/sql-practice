@@ -858,7 +858,7 @@ console.log('15c. Shorter joins');
   const rows = [{ user_id: 'u1', problem_id: 'qb:r1:join', reason: 'join', ok: true, created_at: iso(1) }, row('u1', 10, 0, 'write', true), row('u2', 20, 0, 'fill', true), row('u1', 25, 1, 'order', false), row('u1', 26, 1, 'order', false), row('x9', 27, 0, 'write', true)];
   const st = RD.raidState(base, rows, members, T0 + 35000);
   if (st.n !== 2 || st.max !== 240 || st.dmg !== 80 || st.hp !== 160) err(`raid: the boss's HP is wrong (${st.n} ${st.max} ${st.dmg})`);
-  if (RD.raidCpuDmg(base) !== 6 || st.party !== 93 || st.next !== 25000 || st.out) err(`raid: the CPU's attack or the counter is wrong (${st.party} ${st.next})`);
+  if (RD.raidCpuDmg(base) !== 4 || RD.raidIsBig(base, 1) || st.party !== 95 || st.next !== 25000 || st.out) err(`raid: the CPU's attack or the counter is wrong (${st.party} ${st.next})`);
   if (st.top[0].nick !== 'aki' || st.top[0].d !== 50 || st.log[st.log.length - 1].k !== 'atk') err('raid: who hit how much is wrong');
   const win = RD.raidState(base, [...rows, row('u1', 40, 2, 'write', true), row('u1', 50, 3, 'write', true), row('u2', 60, 1, 'write', true), row('u2', 61, 2, 'write', true), row('u1', 70, 4, 'write', true)], members, T0 + 90000);
   if (!win.out || !win.out.win || win.lastHit !== 'ben' || win.out.at !== T0 + 61000 || win.hp !== 0) err('raid: the boss does not fall at the right hit');
@@ -871,10 +871,23 @@ console.log('15c. Shorter joins');
   if (!dead.out || dead.out.win || dead.out.why !== 'party' || dead.party !== 0) err('raid: the class does not fall');
   if (RD.raidCooldown(tb, 'atk', T0 + 60000) !== 25000 || RD.raidCooldown(tb, 'heal', T0 + 120000) !== 0) err('raid: the cooldown is wrong');
   const c = RD.raidClean(RD.raidPayload(base, st).raid);
-  if (!c || c.hp !== 160 || c.party !== 93 || RD.raidClean({ hp: 'x', log: [['evil', '<b>', 1]] }).log.length !== 0) err('raid: the board over the network is not checked');
+  if (!c || c.hp !== 160 || c.party !== 95 || RD.raidClean({ hp: 'x', log: [['evil', '<b>', 1]] }).log.length !== 0) err('raid: the board over the network is not checked');
   const res = { people: [{ nick: 'aki', pts: 100 }, { nick: 'ben', pts: 80 }], raid: RD.raidPublish(win) };
   const o1 = QB.qbOutcome({ mode: 'raid', result: res }, 'ben'), o2 = QB.qbOutcome({ mode: 'raid', result: res }, 'aki'), o3 = QB.qbOutcome({ mode: 'raid', result: res }, 'cho');
   if (!o1 || !o1.top || !o1.mvp || !o2.top || o2.mvp || o3) err('raid: the outcome for the adventure is wrong');
+  // 必殺技: 1/3 of the CPU's attacks (drawn from the id), shown 10 s before; enough damage in those 10 s halves it
+  let nb = 0; for (let i = 1; i <= 3000; i++) if (RD.raidIsBig({ id: 'zz' + (i % 7) }, i)) nb++;
+  if (nb < 850 || nb > 1150 || RD.raidIsBig(base, 2) !== RD.raidIsBig(Object.assign({}, base), 2)) err(`raid: the 必殺技 is not drawn 1/3 of the time (${nb})`);
+  const bigAt = Array.from({ length: 10 }, (_, i) => i + 1).find(i => RD.raidIsBig(base, i));
+  const cb = RD.raidBigComing(base, T0 + bigAt * 30000 - 8000), cn = RD.raidBigComing(base, T0 + bigAt * 30000 - 12000);
+  if (!cb || cb.at !== T0 + bigAt * 30000 || cn) err('raid: the 必殺技 is not shown 10 s before');
+  const tbig = Object.assign({}, base, { boss: 'teacher', acts: [{ k: 'big', at: T0 + 30000 }] }), need = RD.raidBigNeed(2);
+  const sb = RD.raidState(tbig, rows.slice(0, 3), members, T0 + 35000);
+  if (!sb.big || sb.big.need !== need || sb.big.in !== 5000 || sb.big.d !== 20) err('raid: the teacher 必殺技 is not coming');
+  const hitIn = [row('u1', 32, 5, 'write', true), row('u2', 33, 5, 'fill', true)];
+  const s1 = RD.raidState(tbig, rows.slice(0, 3), members, T0 + 45000), s2 = RD.raidState(tbig, [...rows.slice(0, 3), ...hitIn], members, T0 + 45000);
+  if (s1.party !== 80 || s1.log[s1.log.length - 1].k !== 'big' || s2.party !== 90 || s2.log[s2.log.length - 1].k !== 'broke' || need > 80) err(`raid: the 必殺技 or the flinch is wrong (${s1.party} ${s2.party} ${need})`);
+  if (RD.raidCooldown(tbig, 'big', T0 + 60000) !== 90000) err('raid: the 必殺技 does not wait');
   for (const k of ['cpu', 'teacher']) if (RD.RAID_SPRITES[k].length !== 16 || RD.RAID_SPRITES[k].some(r => r.length !== 16)) err('raid: a boss is not 16 × 16');
 }
 

@@ -15,7 +15,8 @@ import { nowMs } from './timer.js';
 import * as backend from './backend.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack } from './battle.js';
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN } from './qbstats.js';
-import { raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel } from './raid.js';
+import { fxDanger, fxHit, fxOff } from './battle-fx.js';
+import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel } from './raid.js';
 
 /** from teacher.js: { S, toast, refreshTab } */
 let C = null;
@@ -95,7 +96,9 @@ function ensureTick() {
   if (tick) return;
   tick = setInterval(() => {
     const c = C.S.klass, b = qbOf(c);
-    if (!b || b.state !== 'run' || C.S.route.view !== 'class') { clearInterval(tick); tick = null; return; }
+    if (!b || b.state !== 'run' || C.S.route.view !== 'class') { clearInterval(tick); tick = null; fxOff(); return; }
+    if (C.S.route.tab !== 'battle') fxOff();
+    else if (b.mode === 'team' && qbPhase(b) === 'run' && !qbHidden(b, now0())) leadFx(b);
     const ph = qbPhase(b), now = nowMs(), onTab = C.S.route.tab === 'battle', el = onTab && document.getElementById('qbt-time');
     if (el) {
       const left = ph === 'count' ? b.start - now : b.end - now, w = el.closest('.qbt-time');
@@ -121,7 +124,17 @@ function sendBoard(c, b, now) {
   sent = { sig, at: now };
   backend.battleBroadcast(c.id, p);
 }
+const now0 = () => nowMs();
+let leadSeen = { id: null, t: null };
+/** the projector: a new team in the lead (逆転！) */
+function leadFx(b) {
+  const res = qbResults(b, C.S.qbAtt || [], C.S.members), top = res.teams[0];
+  if (!top || !top.avg || (res.teams[1] && res.teams[1].avg === top.avg)) return;
+  if (leadSeen.id !== b.id) { leadSeen = { id: b.id, t: top.t }; return; }
+  if (leadSeen.t !== top.t) { leadSeen.t = top.t; fxHit('lead', H('qb.fx.leadTc', { t: teamName(top.t) })); }
+}
 function finish(b, at) {
+  fxOff();
   const end = Math.min(b.end, at || nowMs()), x = Object.assign({}, b, { end });
   Object.assign(x, { state: 'done', result: publishOf(x) });
   return put(x, { qbHist: qbHistAdd(histOf(C.S.klass), x) });   // kept after the battle is cleared: for 記録と調整
@@ -142,6 +155,9 @@ function resultsOf(b) {
 }
 /* ---------- ボス戦 on the teacher's screen ---------- */
 const raidNow = (b, now) => raidState(b, C.S.qbAtt || [], C.S.members, now);
+/** how many of the boss's attacks have landed (to show each one once) */
+const raidNowLog = (b, now) => { if (!b.start) return 0; if (b.boss !== 'teacher') return Math.max(0, Math.floor((Math.min(now, b.end || now) - b.start) / RAID_EVERY));
+  return (b.acts || []).filter(a => a && ((a.k === 'atk' && a.at <= now) || (a.k === 'big' && a.at + RAID_BIG.warn <= now))).length; };
 const bossName = b => T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'));
 const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
 const secs = ms => Math.max(0, Math.ceil(ms / 1000));
@@ -151,7 +167,7 @@ function raidLogHTML(st) {
 /** the fight: the boss and its HP, the class's HP, what just happened (redrawn in place every half second) */
 function raidBoardHTML(b, st, now) {
   const warn = st.next != null && st.next <= RAID_WARN;
-  return `<div class="raid-arena ${warn ? 'warn' : ''} ${st.guard ? 'guard' : ''} ${st.out ? (st.out.win ? 'won' : 'lost') : ''}">
+  return `<div class="raid-arena ${warn ? 'warn' : ''} ${st.big ? 'big' : ''} ${st.guard ? 'guard' : ''} ${st.out ? (st.out.win ? 'won' : 'lost') : ''}">
       <div class="raid-boss-col">${raidSVG(b.boss, 200, esc(bossName(b)))}${st.guard ? `<span class="raid-shield">🛡</span>` : ''}</div>
       <div class="raid-bars">
         <p class="raid-name"><b>${esc(bossName(b))}</b> <small class="muted">${H('raid.lv.' + raidLevel(b))}</small></p>
@@ -161,15 +177,24 @@ function raidBoardHTML(b, st, now) {
         ${st.out ? `<p class="raid-out">${H(st.out.win ? 'raid.won' : st.out.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>`
           : st.next != null ? `<p class="raid-next ${warn ? 'warn' : ''}">${H(warn ? 'raid.charging' : 'raid.nextAtk', { n: secs(st.next), d: raidCpuDmg(b) })}</p>`
           : st.guard ? `<p class="raid-next">${H('raid.guarding', { n: secs(st.guard) })}</p>` : ''}
+        ${st.big && !st.out ? `<div class="raid-bigbar"><b>💥 ${H('raid.fx.bigComing', { b: bossName(b) })} ${secs(st.big.in)}${T('qs.s')}</b>
+          <div class="fx-gauge ${st.big.got >= st.big.need ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(st.big.got / st.big.need * 100))}%"></i></div>
+          <small>${H(st.big.got >= st.big.need ? 'raid.fx.ready' : 'raid.fx.gauge', { g: st.big.got, n: st.big.need })} · ${H('raid.fx.bigDmg', { n: st.big.d })}</small></div>` : ''}
         <ul class="raid-log">${raidLogHTML(st)}</ul></div></div>`;
 }
 function raidSkillsHTML(b, now) {
   if (b.boss !== 'teacher') return '';
   return `<div class="raid-skills"><b>${H('raid.tc.moves')}</b>${RAID_SKILL_KEYS.map(k => { const cd = raidCooldown(b, k, now);
-    return `<button type="button" class="btn ${k === 'atk' ? 'btn-primary' : 'btn-ghost'} raid-sk" data-qbt-do="skill" data-k="${k}" ${cd ? 'disabled' : ''}>${H('raid.sk.' + k, { n: k === 'atk' ? RAID_SKILLS.atk.dmg : k === 'heal' ? Math.round(RAID_SKILLS.heal.part * 100) : RAID_SKILLS.guard.ms / 1000 })}<small data-cd="${k}">${cd ? secs(cd) + 's' : ''}</small></button>`; }).join('')}</div>`;
+    return `<button type="button" class="btn ${k === 'atk' || k === 'big' ? 'btn-primary' : 'btn-ghost'} raid-sk" data-qbt-do="skill" data-k="${k}" ${cd ? 'disabled' : ''}>${H('raid.sk.' + k, { n: k === 'atk' ? RAID_SKILLS.atk.dmg : k === 'big' ? RAID_SKILLS.big.dmg : k === 'heal' ? Math.round(RAID_SKILLS.heal.part * 100) : RAID_SKILLS.guard.ms / 1000 })}<small data-cd="${k}">${cd ? secs(cd) + 's' : ''}</small></button>`; }).join('')}</div>`;
 }
+let fxSeen = { id: null, n: 0 };
 function raidPaint(b, st, now) {
   const el = document.getElementById('raid-board'); if (el) el.innerHTML = raidBoardHTML(b, st, now);
+  // ドキドキ on the projector too: the boss's moves as they land
+  const moves = st.log.filter(e => e.k !== 'hit'), all = raidNowLog(b, now);
+  if (fxSeen.id !== b.id) fxSeen = { id: b.id, n: all };
+  else if (all > fxSeen.n) { const e = moves[moves.length - 1]; fxSeen.n = all; if (e && ['atk', 'big', 'broke'].includes(e.k)) fxHit(e.k, H(e.k === 'big' ? 'raid.fx.bigHit' : e.k === 'broke' ? 'raid.fx.broke' : 'raid.fx.hit', { n: e.d }), e.k === 'atk' ? 1200 : 1900); }
+  fxDanger(st.big && !st.out ? `<b class="fx-t">💥 ${H('raid.fx.bigComing', { b: bossName(b) })}</b><span class="fx-sec">${secs(st.big.in)}</span>` : null);
   RAID_SKILL_KEYS.forEach(k => { const bt = document.querySelector(`.raid-sk[data-k="${k}"]`); if (!bt) return; const cd = raidCooldown(b, k, now); bt.disabled = !!cd || !!st.out; const sm = bt.querySelector('small'); if (sm) sm.textContent = cd ? secs(cd) + 's' : ''; });
 }
 
@@ -208,7 +233,7 @@ function setupHTML(c, d) {
 export function raidRulesHTML(b) {
   return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p><b>${H('raid.vs', { b: bossName(b) })}</b></p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
-      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
+      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 function teamsHTML(b, score) {
   const by = Array.from({ length: b.teams }, () => []);
