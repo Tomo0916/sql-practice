@@ -3,7 +3,7 @@
  * a test (#/rank/<subject>/<tier>) and its result. The rules and scores are in rank.js.
  * student.js gives this module its state and a few helpers with installRank().
  * ========================================================= */
-import { RK_N, RK_SEC, RK_TIERS, RK_CHAPTERS, RK_RANKS, RK_FROM, rankKey, rankParse, rankOf, rankToNext, rankProblems, rankScore, rankRow, rankBetter, totalBoardHTML, RK_PTS, rankTyped, anonNameHTML } from './rank.js';
+import { RK_COUNT, RK_TIME_BONUS, RK_SEC, RK_TIERS, RK_CHAPTERS, RK_RANKS, RK_FROM, rankKey, rankParse, rankOf, rankToNext, rankProblems, rankScore, rankRow, rankBetter, totalBoardHTML, RK_PTS, rankTyped, anonNameHTML } from './rank.js';
 import { htmlLang, t, th, esc } from './i18n.js';
 import { I, highlightSQL, lessonTitleHTML, problemHTML } from './ui.js';
 import { LESSON_BY_KEY, randomCode } from './engine.js';
@@ -83,7 +83,7 @@ export function rkStart(test) {
   rkStopTick();
   const { ch, tier } = rankParse(test);
   const seed = randomCode(5), seen = new Set();
-  C.S.session = { kind: 'rank', test, ch, tier, seed, seen, limit: RK_SEC[tier] * 1000, phase: 'count', n: 3, items: rankProblems(C.S.engine, ch, tier, seed, RK_N, 0, seen), made: 0, i: 0, done: {}, miss: {}, pass: {}, dur: {}, t0: 0, tShow: 0, tEnd: 0 };
+  C.S.session = { kind: 'rank', test, ch, tier, seed, seen, limit: RK_SEC[tier] * 1000, phase: 'count', n: 3, items: rankProblems(C.S.engine, ch, tier, seed, RK_COUNT[tier], 0, seen), made: 0, picked: {}, i: 0, done: {}, miss: {}, pass: {}, dur: {}, t0: 0, tShow: 0, tEnd: 0 };
   C.S.session.made = C.S.session.items.length ? C.S.session.items[C.S.session.items.length - 1].rn + 1 : 0;
   C.render(); window.scrollTo(0, 0);
   const ses = C.S.session;
@@ -105,20 +105,19 @@ export function rkNext() {
   const ses = C.S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return;
   if (rkLeft(ses) <= 0) return rkFinish();
   const p = ses.items[ses.i]; ses.dur[p.id] = Date.now() - ses.tShow;
-  if (ses.i + 3 >= ses.items.length) { const more = rankProblems(C.S.engine, ses.ch, ses.tier, ses.seed, 5, ses.made, ses.seen); if (more.length) { ses.items.push(...more); ses.made = more[more.length - 1].rn + 1; } }
-  if (ses.i + 1 >= ses.items.length) return rkFinish();
+  if (ses.i + 1 >= ses.items.length) return rkFinish();   // the set number of problems: all answered or passed
   ses.i += 1; ses.tShow = Date.now(); C.S.tab = 'user'; C.render(); window.scrollTo(0, 0);
 }
 /** the end: the time is up (the problem on screen counts only if it was solved) */
 function rkFinish() {
   const ses = C.S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return;
-  ses.tEnd = Date.now(); ses.phase = 'done'; rkStopTick();
+  ses.left = rkLeft(ses); ses.tEnd = Date.now(); ses.phase = 'done'; rkStopTick();
   const dr = C.S.progress.drafts || {}; Object.keys(dr).forEach(k => { if (/^(o:|f:)?rank:/.test(k)) delete dr[k]; });   // the answers typed or placed during the test
   const cur = ses.items[ses.i]; if (cur && ses.dur[cur.id] === undefined) ses.dur[cur.id] = ses.tEnd - ses.tShow;
   ses.items = ses.items.slice(0, ses.i + 1);   // the problems that were shown
   const solved = ses.items.filter(p => ses.done[p.id]).length;
   const misses = Object.values(ses.miss).reduce((s, n) => s + n, 0), passed = ses.items.filter(p => ses.pass[p.id]).length;
-  const r = Object.assign(rankScore(solved, misses, ses.tier), { test: ses.test, solved, passed, misses, ms: ses.limit, at: Date.now() });
+  const r = Object.assign(rankScore(solved, misses, ses.tier, ses.left), { test: ses.test, solved, passed, misses, ms: ses.limit - ses.left, at: Date.now(), n: ses.items.length });
   const nextT = RK_TIERS[RK_TIERS.indexOf(ses.tier) + 1], wasOpen = nextT ? tierOpen(ses.ch, nextT) : true, wasClear = tierCleared(ses.ch, ses.tier);
   const rec = rkRec(ses.test), prev = rec.hist.length ? { score: rec.best, passed: rec.bestP || 0 } : null;
   r.newBest = !!prev && rankBetter(r, prev);
@@ -135,16 +134,15 @@ const rkName = ses => `${C.chName(ses.ch)} · ${H('rk.tier.' + ses.tier)}`;
 function rankHubHTML() {
   rkClean();
   return `<main class="wrap rk-page">
-    <section class="card rk-head"><h1>🏅 ${H('rk.title')}</h1><p class="muted">${H('rk.sub', { n: RK_N })}</p>
-      <ul class="rk-rules"><li>${H('rk.rule1')}</li><li>${H('rk.rule2')}</li><li>${H('rk.rule3')}</li><li>${H('rk.rule4')}</li><li><b>${H('rk.self.rule', { r: SELF_PASS })}</b></li></ul></section>
+    <section class="card rk-head"><h1>🏅 ${H('rk.title')}</h1><p class="muted">${H('rk.sub2')}</p>
+      <details class="rk-rules-box"><summary>${H('rk.rulesOpen')}</summary><ul class="rk-rules"><li>${H('rk.ruleN', { n: RK_COUNT.beginner, m: rkMin('beginner'), p: RK_PTS.beginner })}</li><li>${H('rk.ruleBonus')}</li><li>${H('rk.rule2short')}</li><li>${H('rk.rule3')}</li><li><b>${H('rk.self.rule', { r: SELF_PASS })}</b></li></ul></details></section>
     ${totalHTML()}
-    <section class="card rk-grid-card"><table class="rk-grid"><thead><tr><th>${H('rk.chapter')}</th>${RK_TIERS.map((t, i) => `<th class="t${i}">${H('rk.tier.' + t)} <span class="tag">⏱ ${H('rk.limit', { m: rkMin(t) })}</span><small>${H('rk.tierDesc.' + t)}</small></th>`).join('')}</tr></thead><tbody>
-      ${RK_CHAPTERS.map((ch, ci) => `<tr style="--cc:var(--c-${ch})"><th><span class="rk-chdot"></span>${H('home.chapter', { n: ci + 1 })} ${C.chName(ch)}</th>${RK_TIERS.map(t => { const rec = rkRec(rankKey(ch, t));
-        const i = RK_TIERS.indexOf(t);
-        if (!tierOpen(ch, t)) return `<td><span class="rk-cell locked" title="${esc(T('rk.self.locked', { t: tierName(RK_TIERS[i - 1]), r: SELF_PASS }))}">🔒</span></td>`;
-        return `<td><a class="rk-cell ${tierCleared(ch, t) ? 'cleared' : ''}" href="#/rank/${ch}/${t}">${tierCleared(ch, t) ? '<i class="rk-ok">✓</i>' : ''}${rec.hist.length ? `<span>${rkBadge(rankOf(rec.best), rec.bestP)}</span><b>${rec.best}</b>` : `<span class="muted">${H('rk.start')}</span>`}</a></td>`; }).join('')}</tr>`).join('')}
-    </tbody></table></section>
-    <section class="card"><h3>${H('rk.ranks')}</h3><div class="rk-scale">${RK_RANKS.map((r, i) => `<span><span class="rk-badge r-${r}">${r}</span><small>${RK_FROM[i]}${i + 1 < RK_RANKS.length ? '–' + (RK_FROM[i + 1] - 1) : '+'}</small></span>`).join('')}</div><p class="muted small">${H('rk.formula')}</p></section>
+    <section class="rk-cards">${RK_CHAPTERS.map((ch, ci) => `<div class="card rk-chcard" style="--cc:var(--c-${ch})"><h3><span class="rk-chdot"></span>${H('home.chapter', { n: ci + 1 })} ${C.chName(ch)}</h3>
+      <div class="rk-tiers">${RK_TIERS.map((t, i) => { const rec = rkRec(rankKey(ch, t)), name = `<small class="rk-tn">${H('rk.tier.' + t)}</small>`;
+        if (!tierOpen(ch, t)) return `<span class="rk-cell locked" title="${esc(T('rk.self.locked', { t: tierName(RK_TIERS[i - 1]), r: SELF_PASS }))}">${name}🔒</span>`;
+        return `<a class="rk-cell ${tierCleared(ch, t) ? 'cleared' : ''}" href="#/rank/${ch}/${t}">${name}${tierCleared(ch, t) ? '<i class="rk-ok">✓</i>' : ''}${rec.hist.length ? `<span>${rkBadge(rankOf(rec.best), rec.bestP)}</span><b>${rec.best}</b>` : `<span class="rk-try">${H('rk.try')}</span>`}</a>`; }).join('')}</div></div>`).join('')}
+      <p class="muted small rk-tierinfo">${RK_TIERS.map(t => `<b>${H('rk.tier.' + t)}</b> ${H('rk.tierLine', { n: RK_COUNT[t], m: rkMin(t) })} · ${H('rk.tierDesc.' + t)}`).join('<br>')}</p></section>
+    <section class="card"><h3>${H('rk.ranks')}</h3><div class="rk-scale">${RK_RANKS.map((r, i) => `<span><span class="rk-badge r-${r}">${r}</span><small>${RK_FROM[i]}${i + 1 < RK_RANKS.length ? '–' + (RK_FROM[i + 1] - 1) : '+'}</small></span>`).join('')}</div><p class="muted small">${H('rk.formula2', { p: 10 })}</p></section>
   </main>`;
 }
 export function rankHTML() {
@@ -157,20 +155,17 @@ export function rankHTML() {
       <div class="row-btns"><a class="btn btn-primary" href="#/rank/${want.ch}/${prev}">${H('rk.tier.' + prev)}</a><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a></div></section></main>`; }
   if (fresh) { rkStopTick(); C.S.session = Object.assign({ kind: 'rank', test, phase: 'ready', items: [], i: 0, done: {}, miss: {}, pass: {}, dur: {} }, rankParse(test)); }
   const ses = C.S.session, tier = ses.tier;
-  const head = `<div class="session-head rk-bar"><h1>🏅 ${rkName(ses)}</h1>${ses.phase === 'run' ? `${rkCountsHTML(ses)}<span class="rk-time${rkLeft(ses) <= 15000 ? ' low' : ''}">⏱ ${H('rk.left')} <b id="rk-time">${fmtMs(rkLeft(ses))}</b></span>` : ''}</div>`;
+  const head = `<div class="session-head rk-bar"><h1>🏅 ${rkName(ses)}</h1>${ses.phase === 'run' ? `<span class="rk-qn-top">Q${ses.i + 1}<small> / ${ses.items.length}</small></span>${rkCountsHTML(ses)}<span class="rk-time${rkLeft(ses) <= 15000 ? ' low' : ''}">⏱ <b id="rk-time">${fmtMs(rkLeft(ses))}</b></span>
+      <button class="btn btn-ghost btn-sm rk-passbtn" data-act="rkPass">${H('rk.pass')} ⏭</button>` : ''}</div>`;
   if (ses.phase === 'ready') return `<main class="wrap narrow">${head}<section class="card rk-ready"><p>${H('rk.readyAbout', { c: T('ch.' + ses.ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'), m: rkMin(tier) })}</p><p class="muted">${H('rk.tierDesc.' + tier)}</p>
-      <ul class="rk-rules"><li>${H('rk.rule1')}</li><li>${H(rankTyped(tier) ? 'rk.rule2typed' : 'rk.rule2', { p: RK_PTS[tier] })}</li><li>${H('rk.rule3')}</li><li>${H('rk.rule4')}</li></ul>
+      <ul class="rk-rules"><li>${H('rk.ruleN', { n: RK_COUNT[tier], m: rkMin(tier), p: RK_PTS[tier] })}</li><li>${H('rk.ruleBonus')}</li><li>${H(rankTyped(tier) ? 'rk.rule2typed' : 'rk.rule2short', { p: RK_PTS[tier] })}</li><li>${H('rk.rule3')}</li></ul>
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-act="rkGo">${H('rk.go')}</button><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a></div></section></main>`;
   if (ses.phase === 'count') return `<main class="wrap narrow">${head}<section class="card rk-ready"><div class="rk-countdown" id="rk-count">${ses.n}</div><p class="muted center">${H('rk.readySub')}</p></section></main>`;
   if (ses.phase === 'done' && ses.res) return rankDoneHTML(ses);
-  const prob = ses.items[ses.i], lesson = LESSON_BY_KEY[prob.lesson];
-  return `<main class="wrap">${head}
-    <div class="session-layout">
-      <aside class="card side-card" style="--cc:var(--c-${lesson.ch})"><div class="rk-qn">Q${ses.i + 1}</div><div class="chap">${C.chName(lesson.ch)}</div><h2>${lessonTitleHTML(lesson, L())}</h2>
-        ${ses.miss[prob.id] ? `<p class="rk-misscount">${H('rk.missN', { n: ses.miss[prob.id] })}</p>` : ''}
-        <p class="muted small">${H('rk.passHint')}</p><button class="btn btn-ghost" data-act="rkPass">${H('rk.pass')} ⏭</button></aside>
-      <div class="main" id="ws">${C.workspaceHTML(prob)}</div>
-    </div></main>`;
+  const prob = ses.items[ses.i];   // one problem on one screen: the question, the pieces (the time counts)
+  return `<main class="wrap narrow rk-run">${head}
+    ${ses.miss[prob.id] ? `<p class="rk-misscount">${H('rk.missN', { n: ses.miss[prob.id] })}</p>` : ''}
+    <div class="main" id="ws">${C.workspaceHTML(prob)}</div></main>`;
 }
 function rankDoneHTML(ses) {
   const r = ses.res, next = rankToNext(r.score), rec = rkRec(ses.test);
@@ -186,8 +181,9 @@ function rankDoneHTML(ses) {
       ${ses.self && (ses.self.opened || (!ses.self.was && ses.self.next && !tierOpen(ses.ch, ses.self.next)) || (ses.self.clear && !ses.self.was && !ses.self.next)) ? `<p class="ru-msg ${ses.self.clear ? 'ok' : ''}">${ses.self.opened ? `${H('rk.self.unlock', { t: tierName(ses.self.next) })} <a href="#/rank/${ses.ch}/${ses.self.next}">${H('rk.tier.' + ses.self.next)} →</a>` : ses.self.clear ? H('as.ru.allClear') : H('rk.self.need', { t: tierName(ses.self.next), r: SELF_PASS })}</p>` : ''}
       ${ses.ru ? `<p class="ru-msg ${ses.ru.clear ? 'ok' : ''}">${ses.ru.clear ? (ses.ru.next ? H('as.ru.clearNext', { t: T('rk.tier.' + ses.ru.next).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }) : H('as.ru.allClear')) : H('as.ru.notClear', { r: ses.ru.pass })}</p>` : ''}
       <p class="muted">${next === null ? H('rk.top') : H('rk.toNext', { n: next, r: RK_RANKS[RK_RANKS.indexOf(r.rank) + 1] })}</p>
-      <div class="rk-figs"><span><small>${H('rk.solved')}</small><b>${r.solved}</b></span><span><small>${H('rk.acc')}</small><b>${r.acc}%</b></span><span><small>${H('rk.time')}</small><b>${fmtMs(r.ms)}</b></span><span><small>${H('rk.passed')}</small><b>${r.passed}</b></span><span><small>${H('rk.misses')}</small><b>${r.misses}</b></span></div>
-      <p class="muted small">${H('rk.formula', { p: RK_PTS[ses.tier] || 10 })}</p>
+      <div class="rk-figs"><span><small>${H('rk.solved')}</small><b>${r.solved}</b></span><span><small>${H('rk.acc')}</small><b>${r.acc}%</b></span><span><small>${H('rk.used')}</small><b>${fmtMs(r.ms)}</b></span><span><small>${H('rk.passed')}</small><b>${r.passed}</b></span><span><small>${H('rk.misses')}</small><b>${r.misses}</b></span></div>
+      ${r.bonus ? `<p class="rk-bonus">⚡ ${H('rk.bonusGot', { n: r.bonus, t: fmtMs(ses.left) })}</p>` : r.solved >= r.n ? '' : `<p class="muted small">${H('rk.bonusHint')}</p>`}
+      <p class="muted small">${H('rk.formula2', { p: RK_PTS[ses.tier] || 10 })}</p>
       ${ses.asg ? `<div class="row-btns"><a class="btn btn-primary" href="#/live">📬 ${H('as.back')}</a></div>` : `<div class="row-btns"><button class="btn btn-primary" data-act="rkAgain">${I.repeat}${H('rk.again')}</button><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a></div>`}
       ${C.S.klass ? `<p class="muted small">${H('rk.sent')}</p>` : ''}
     </section>

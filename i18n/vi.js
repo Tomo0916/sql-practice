@@ -3165,5 +3165,18 @@ export default {
   "qs.speedRef": "Tốc độ: thời gian chuẩn",
   "qs.recorded": "ghi nhận",
   "qs.speedHow": "Đúng ở mức thời gian này thì thưởng tốc độ là 0; đúng ngay thì được nửa điểm. Có thể lấy thời gian ghi nhận.",
-  "qs.useRef": "Dùng thời gian ghi nhận"
+  "qs.useRef": "Dùng thời gian ghi nhận",
+  "rk.sub2": "Bài kiểm tra theo chủ đề, 3 cấp: số câu cố định trong thời gian giới hạn. Giải hết thì thời gian còn lại thành điểm thưởng.",
+  "rk.rulesOpen": "Luật",
+  "rk.ruleN": "{n} câu trong {m} phút (mỗi câu {p} điểm).",
+  "rk.ruleBonus": "Đúng hết mà còn thời gian: thời gian còn lại thành điểm thưởng (xong trong nửa thời gian: +60).",
+  "rk.rule2short": "Xếp mảnh: mảnh cuối tự chấm. Sai là một lỗi (−3). Câu chọn: một lần.",
+  "rk.formula2": "Điểm = đúng × {p} − lỗi × 3 + thưởng thời gian",
+  "rk.bonusGot": "Đúng hết! Còn {t} → thưởng +{n}",
+  "rk.bonusHint": "Giải hết kịp giờ, thời gian còn lại thành điểm thưởng.",
+  "rk.showData": "Xem dữ liệu",
+  "rk.pickSql": "Chọn SQL đúng (một lần)",
+  "rk.tierLine": "{n} câu · {m} phút",
+  "rk.used": "Thời gian dùng",
+  "rk.try": "Thử"
 };

@@ -3165,5 +3165,18 @@ export default {
   "qs.speedRef": "Kecepatan: waktu biasa",
   "qs.recorded": "tercatat",
   "qs.speedHow": "Pada waktu ini bonus kecepatan 0; langsung benar = setengah poin. Bisa memakai waktu tercatat.",
-  "qs.useRef": "Pakai waktu tercatat"
+  "qs.useRef": "Pakai waktu tercatat",
+  "rk.sub2": "Tes per topik dalam 3 tingkat: sejumlah soal dalam batas waktu. Selesaikan semua, sisa waktu jadi poin bonus.",
+  "rk.rulesOpen": "Aturan",
+  "rk.ruleN": "{n} soal dalam {m} menit ({p} poin per soal).",
+  "rk.ruleBonus": "Semua benar dengan sisa waktu: sisanya jadi bonus (selesai setengah waktu: +60).",
+  "rk.rule2short": "Susun potongan: yang terakhir memeriksa jawaban. Salah = kesalahan (−3). Soal pilihan: sekali coba.",
+  "rk.formula2": "Skor = benar × {p} − kesalahan × 3 + bonus waktu",
+  "rk.bonusGot": "Semua benar! Sisa {t} → bonus +{n}",
+  "rk.bonusHint": "Selesaikan semua tepat waktu, sisa waktu jadi bonus.",
+  "rk.showData": "Lihat data",
+  "rk.pickSql": "Pilih SQL yang benar (sekali)",
+  "rk.tierLine": "{n} soal · {m} menit",
+  "rk.used": "Waktu terpakai",
+  "rk.try": "Coba"
 };

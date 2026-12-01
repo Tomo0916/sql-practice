@@ -3165,5 +3165,18 @@ export default {
   "qs.speedRef": "Vitesse : temps habituel",
   "qs.recorded": "mesuré",
   "qs.speedHow": "À ce temps le bonus de vitesse est 0 ; tout de suite, la moitié des points. Vous pouvez prendre le temps mesuré.",
-  "qs.useRef": "Utiliser les temps mesurés"
+  "qs.useRef": "Utiliser les temps mesurés",
+  "rk.sub2": "Des tests par thème en 3 niveaux : un nombre fixe de problèmes en temps limité. Tout résoudre transforme le temps restant en bonus.",
+  "rk.rulesOpen": "Règles",
+  "rk.ruleN": "{n} problèmes en {m} min ({p} points chacun).",
+  "rk.ruleBonus": "Tout résolu avec du temps restant : il devient du bonus (en moitié de temps : +60).",
+  "rk.rule2short": "Placez les pièces : la dernière vérifie. Une erreur = une faute (−3). Un choix : un seul essai.",
+  "rk.formula2": "Score = réussites × {p} − fautes × 3 + bonus de temps",
+  "rk.bonusGot": "Tout résolu ! {t} restant → bonus +{n}",
+  "rk.bonusHint": "Résolvez tout à temps : le temps restant devient un bonus.",
+  "rk.showData": "Voir les données",
+  "rk.pickSql": "Choisissez le bon SQL (un essai)",
+  "rk.tierLine": "{n} problèmes · {m} min",
+  "rk.used": "Temps utilisé",
+  "rk.try": "Essayer"
 };

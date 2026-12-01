@@ -3165,5 +3165,18 @@ export default {
   "qs.speedRef": "速度：基准时间",
   "qs.recorded": "记录",
   "qs.speedHow": "在此时间答对速度奖励为0，立即答对为分数的一半。可使用记录的答对用时。",
-  "qs.useRef": "使用记录的时间"
+  "qs.useRef": "使用记录的时间",
+  "rk.sub2": "按领域分3个等级的测试：在限时内解答固定数量的题目。全部答完，剩余时间变成奖励分。",
+  "rk.rulesOpen": "规则",
+  "rk.ruleN": "共 {n} 题，限时 {m} 分钟（每题 {p} 分）。",
+  "rk.ruleBonus": "全部答对且有剩余时间，剩余时间换成奖励分（用一半时间完成：+60）。",
+  "rk.rule2short": "放好片段后自动判定。答错算失误（−3分）。选择题只能选一次。",
+  "rk.formula2": "分数 = 答对 × {p} − 失误 × 3 + 时间奖励",
+  "rk.bonusGot": "全部答对！剩余 {t} → 时间奖励 +{n}",
+  "rk.bonusHint": "限时内全部答对，剩余时间就变成奖励分。",
+  "rk.showData": "查看数据",
+  "rk.pickSql": "选出正确的SQL（只能选一次）",
+  "rk.tierLine": "{n} 题 · {m} 分钟",
+  "rk.used": "用时",
+  "rk.try": "挑战"
 };

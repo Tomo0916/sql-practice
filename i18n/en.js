@@ -3166,5 +3166,18 @@ export default {
   "qs.speedRef": "Speed: the usual time",
   "qs.recorded": "recorded",
   "qs.speedHow": "At this time the speed bonus is 0; right at once it is half the points. You can take the recorded time to right.",
-  "qs.useRef": "Use the recorded times"
+  "qs.useRef": "Use the recorded times",
+  "rk.sub2": "Tests for each subject in 3 tiers: a set number of problems within a time limit. Solve them all and the time left becomes bonus points.",
+  "rk.rulesOpen": "Rules",
+  "rk.ruleN": "{n} problems in {m} min ({p} points each).",
+  "rk.ruleBonus": "Solve them all with time left: the time left becomes bonus points (finish in half the time: +60).",
+  "rk.rule2short": "Place the pieces: the last one checks the answer. A wrong one is a miss (−3). A choice problem: one try.",
+  "rk.formula2": "Score = right × {p} − misses × 3 + time bonus",
+  "rk.bonusGot": "All solved! {t} left → time bonus +{n}",
+  "rk.bonusHint": "Solve them all in time and the time left becomes a bonus.",
+  "rk.showData": "Show the data",
+  "rk.pickSql": "Pick the right SQL (one try)",
+  "rk.tierLine": "{n} problems · {m} min",
+  "rk.used": "Time used",
+  "rk.try": "Try"
 };

@@ -781,13 +781,19 @@ console.log('15c. Shorter joins');
           try { if (!grade(eng.runUser(p.sql), eng.exec(p.sql), p.ordered).ok) err(`rank ${ch}-${t}: the model answer is not right: ${p.sql}`); } catch (e) { err(`rank ${ch}-${t}: the model answer fails: ${p.sql}`); }
           return;
         }
+        if (p.choice) {   // 選択 (the subjects of RK_FOCUS): four SQL, one right
+          if (!RK.RK_FOCUS[ch] || p.choice.options.length !== 4 || p.choice.options[p.choice.answer] !== p.sql) err(`rank ${ch}-${t}: a bad choice problem ${p.id}`);
+          return;
+        }
         const task = eng.orderTask(p); if (!task || !task.fine) { err(`rank ${ch}-${t}: no ordering task for ${p.id}`); return; }
+        if (RK.RK_FOCUS[ch] && !(task.fixed && task.focus)) err(`rank ${ch}-${t}: not built around its clause: ${p.sql}`);
         if (t === 'beginner' && task.chunks.some(c => c.distractor)) err(`rank ${ch}-beginner: a trap piece`);
         if (task.answer.length > RK.RK_PIECES[t] + 3) err(`rank ${ch}-${t}: too many pieces (${task.answer.length})`);   // more only where every clause is one piece already
-        const byId = Object.fromEntries(task.chunks.map(c => [c.id, c])); const sql = task.answer.map(id => byId[id].text).join(' ') + ';';
-        if (task.chunks.some(c => c.distractor) && !task.chunks.some(c => c.id === task.twin)) err(`rank ${ch}-${t}: the trap piece copies a piece that was joined`);
+        const byId = Object.fromEntries(task.chunks.map(c => [c.id, c]));
+        if (!task.focus && task.chunks.some(c => c.distractor) && !task.chunks.some(c => c.id === task.twin)) err(`rank ${ch}-${t}: the trap piece copies a piece that was joined`);
+        const sql = (task.fixed ? task.fixed + ' ' : '') + task.answer.map(id => byId[id].text).join(' ') + ';';
         try { if (!grade(eng.runUser(sql), eng.exec(p.sql), p.ordered).ok) err(`rank ${ch}-${t}: the right order is not right: ${p.sql}`); } catch (e) { err(`rank ${ch}-${t}: the right order fails: ${p.sql}`); } });
-      if (!RK.rankTyped(t)) { const n = ps.map(p => eng.orderTask(p).answer.length); pieces[t] = Math.max(pieces[t] || 0, ...n); }
+      if (!RK.rankTyped(t)) { const n = ps.filter(p => !p.choice).map(p => eng.orderTask(p).answer.length); pieces[t] = Math.max(pieces[t] || 0, ...n); }
       avg[t] = (avg[t] || 0) + ps.reduce((s, p) => s + (p.p.lv || 1), 0);   // the lessons' levels (難易度)
     }
     if (!(avg.beginner <= avg.intermediate && avg.intermediate <= avg.advanced && avg.beginner < avg.advanced)) err(`rank ${ch}: the tiers do not get harder (${JSON.stringify(avg)})`);
@@ -798,6 +804,20 @@ console.log('15c. Shorter joins');
   const a = RK.rankScore(12, 0), b = RK.rankScore(12, 4), z = RK.rankScore(0, 5);
   if (a.score !== 120 || b.score !== 108 || z.score !== 0 || a.acc !== 100 || RK.rankOf(0) !== 'E' || RK.rankOf(100000) !== 'SS') err('rank: scores / ranks are wrong');
   if (RK.rankScore(5, 1, 'advanced').score !== 97 || RK.rankScore(5, 0, 'beginner').score !== 50) err('rank: the points of a tier are wrong');
+  // a set number of problems; all of them solved with time left: the time bonus (half the time: +60)
+  if (RK.RK_COUNT.beginner * RK.RK_PTS.beginner !== 80 || RK.RK_COUNT.intermediate * RK.RK_PTS.intermediate !== 80 || RK.RK_COUNT.advanced * RK.RK_PTS.advanced !== 80) err('rank: all the problems are not 80 points (A)');
+  const hb = RK.rankScore(8, 0, 'beginner', 60000), hm = RK.rankScore(8, 2, 'intermediate', 45000), h7 = RK.rankScore(7, 0, 'beginner', 60000);
+  if (hb.score !== 140 || hb.rank !== 'SS' || hb.bonus !== 60 || hm.score !== 104 || h7.bonus !== 0 || h7.score !== 70) err(`rank: the time bonus is wrong (${hb.score} ${hm.score} ${h7.score})`);
+  // the problems built around WHERE: the rest given; 初級 without traps, 中級 with the mistakes people make
+  for (const t of ['beginner', 'intermediate']) {
+    const ps = RK.rankProblems(eng, 'filter', t, 'F7', RK.RK_COUNT[t]);
+    if (ps.length !== RK.RK_COUNT[t] || ps.filter(p => p.choice).length !== 2) err(`rank filter-${t}: ${ps.length} problems, ${ps.filter(p => p.choice).length} to choose`);
+    ps.filter(p => !p.choice).forEach(p => { const f = p._order; if (!/^SELECT .* FROM \w+$/.test(f.fixed) || !/^WHERE/.test(f.chunks.find(c => c.id === f.answer[0]).text)) err(`rank filter-${t}: the given part is wrong: ${f.fixed}`);
+      if ((t === 'beginner') !== !f.chunks.some(c => c.distractor) && t === 'beginner') err('rank filter-beginner: a trap piece'); });
+    if (t === 'intermediate' && !ps.some(p => p._order && p._order.chunks.some(c => c.distractor))) err('rank filter-intermediate: no trap pieces');
+  }
+  const ft = RK.focusTask(eng, { sql: "SELECT name FROM volunteers WHERE email IS NULL;", lesson: 'null', ordered: false }, 'WHERE', 'intermediate', 'x');
+  if (!ft || ft.fixed !== 'SELECT name FROM volunteers' || !ft.chunks.some(c => c.distractor && c.text === '= NULL')) err('rank: = NULL is not a trap for IS NULL');
   // fewer pieces: joined only inside a clause, never the piece a trap copies
   const tk = { chunks: ['SELECT', 'a,', 'b,', 'c', 'FROM', 't', 'ORDER', 'BY', 'x', 'DESC'].map((text, i) => ({ id: 'c' + i, text, distractor: false })).concat([{ id: 'x', text: 'ASC', distractor: true }]), answer: Array.from({ length: 10 }, (_, i) => 'c' + i), fine: true, twin: 'c9' };
   const cp = RK.capPieces(tk, 5), cpBy = Object.fromEntries(cp.chunks.map(c => [c.id, c.text]));
