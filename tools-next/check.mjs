@@ -836,6 +836,18 @@ console.log('15c. Shorter joins');
   }
 }
 
+/* ---------- 15j. 匿名表示: the rankings show '' as 匿名, never an empty name; the teacher sees 🔒 beside a name ---------- */
+{
+  const RK = await import('../js/rank.js'), I18 = await import('../js/i18n.js');
+  await I18.loadLang('ja');
+  const a = RK.anonNameHTML({ nickname: '' }, 'ja'), b = RK.anonNameHTML({ nickname: '<b>x' }, 'ja'), c = RK.anonNameHTML({ nickname: 'aki', anon: true }, 'ja');
+  if (!/匿名/.test(a) || /匿名/.test(b) || !b.includes('&lt;b&gt;x') || !/aki.*🔒/.test(c)) err('anon: the names in the rankings are wrong');
+  const tot = RK.classTotals([{ user_id: 'u1', problem_id: 'rk:join-beginner:70:B', sql: '', created_at: '2026-12-01T00:00:00Z' }].map(x => Object.assign({ class_id: 'k', lesson: 'rank', stage: 'review', ok: true }, x)), [{ user_id: 'u1', nickname: 'aki', anon: true }]);
+  if (!tot.length || tot[0].anon !== true) err('anon: the teacher\'s totals lose who chose 匿名');
+  const sch = fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  if (!/add column if not exists anon boolean/.test(sch) || (sch.match(/public\.rank_name\(p_class/g) || []).length < 3) err('anon: schema.sql does not hide names in rank_board / rank_total / class_heroes');
+}
+
 /* ---------- 15h. the lessons' map (講座の地図): regions, the road, where the hero stands, conquering ---------- */
 {
   const MP = await import('../js/map.js'), LS = await import('../js/lessons.js'), HE = await import('../js/hero.js');

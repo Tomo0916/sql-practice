@@ -2992,5 +2992,20 @@ export default {
   "as.hero.g.region": "Taklukkan wilayah",
   "as.hero.g.weapon": "Bentuk senjata",
   "as.hero.g.lv": "Level",
-  "as.hero.g.avatar": "Avatar"
+  "as.hero.g.avatar": "Avatar",
+  "rk.anon": "Anonim",
+  "rk.anonMark": "Siswa ini memilih anonim (siswa lain tidak melihat namanya)",
+  "rk.anonMe": "Jangan tampilkan namaku di peringkat (anonim)",
+  "rk.anonNote": "Siswa lain melihat \"Anonim\" di peringkat, dan kamu tidak muncul di kelompok petualangan. Kamu dan gurumu tetap melihat namamu.",
+  "rk.anonClass": "Di kelas ini, gurumu menampilkan semua nama di peringkat sebagai anonim.",
+  "rk.anonDb": "Mode anonim belum tersedia (bisa dipakai setelah gurumu memperbarui database).",
+  "rk.anonOn": "Namamu sekarang disembunyikan di peringkat",
+  "rk.anonOff": "Namamu ditampilkan lagi di peringkat",
+  "rk.anonHint": "Tidak ingin namamu tampil di peringkat? Kamu bisa ditampilkan sebagai anonim.",
+  "rk.anonHintBtn": "Atur",
+  "tc.anonRank": "Tampilkan semua nama sebagai anonim di peringkat siswa",
+  "tc.anonRankNote": "Nama di peringkat yang dilihat siswa (tes peringkat, keseluruhan, kelompok petualangan) dan di proyektor menjadi \"Anonim\". Anda tetap melihatnya di sini. Siswa juga bisa memilih anonim sendiri.",
+  "tc.anonCount": "({n} memilih anonim 🔒)",
+  "tc.anonRankOn": "Semua nama kini anonim di peringkat siswa",
+  "tc.anonRankOff": "Nama ditampilkan lagi di peringkat siswa"
 };

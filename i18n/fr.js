@@ -2992,5 +2992,20 @@ export default {
   "as.hero.g.region": "Conquérir une région",
   "as.hero.g.weapon": "Forme d'arme",
   "as.hero.g.lv": "Niveau",
-  "as.hero.g.avatar": "Avatar"
+  "as.hero.g.avatar": "Avatar",
+  "rk.anon": "Anonyme",
+  "rk.anonMark": "Cet élève a choisi l'anonymat (les autres élèves ne voient pas le nom)",
+  "rk.anonMe": "Ne pas afficher mon nom dans les classements (anonyme)",
+  "rk.anonNote": "Les autres élèves voient « Anonyme » dans les classements et tu n'apparais plus dans le groupe d'aventure. Toi et ton professeur voyez toujours ton nom.",
+  "rk.anonClass": "Dans cette classe, ton professeur affiche tous les noms des classements en anonyme.",
+  "rk.anonDb": "L'anonymat n'est pas encore disponible (il fonctionnera quand ton professeur aura mis à jour la base de données).",
+  "rk.anonOn": "Ton nom est maintenant masqué dans les classements",
+  "rk.anonOff": "Ton nom apparaît de nouveau dans les classements",
+  "rk.anonHint": "Tu ne veux pas que ton nom apparaisse ? Tu peux être affiché en anonyme.",
+  "rk.anonHintBtn": "Régler",
+  "tc.anonRank": "Afficher tous les noms en anonyme dans les classements des élèves",
+  "tc.anonRankNote": "Les noms des classements vus par les élèves (tests de rang, général, groupe d'aventure) et au projecteur deviennent « Anonyme ». Vous les voyez toujours ici. Les élèves peuvent aussi choisir l'anonymat eux-mêmes.",
+  "tc.anonCount": "({n} ont choisi l'anonymat 🔒)",
+  "tc.anonRankOn": "Tous les noms sont désormais anonymes dans les classements des élèves",
+  "tc.anonRankOff": "Les noms réapparaissent dans les classements des élèves"
 };

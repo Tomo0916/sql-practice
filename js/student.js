@@ -2632,6 +2632,7 @@ document.addEventListener('change', e => {
   const el = e.target;
   if (el.matches('[data-act="lang"]')) { setLang(el.value); return; }
   if (el.dataset.file === 'backup') { backupLoad(el); return; }
+  if (el.matches('[data-anon-me]')) { anonSet(el.checked); return; }
   if (el.dataset.setting) {
     const k = el.dataset.setting;
     S.settings[k] = el.type === 'checkbox' ? el.checked : el.value === '' ? null : el.value;
@@ -2885,14 +2886,31 @@ async function restoreFromServer() {
   LESSONS.forEach(l => { if (ownStateOf(l).done) markLessonDone(S.progress, l.key); });
   save();
 }
+/* ---------- 匿名表示: my name out of the rankings the class sees (members.anon); the teacher may hide every name (tasks.anonRank) ---------- */
+let anonMe;   // undefined = not asked yet, null = the database has no anon column yet, true / false
+const anonClass = () => !!(S.klass && S.klass.tasks && S.klass.tasks.anonRank === true);
+function anonBoxHTML() {
+  if (anonClass()) return `<p class="small">🔒 ${H('rk.anonClass')}</p>`;
+  if (anonMe === undefined) return `<p class="muted small">${H('rk.loading')}</p>`;
+  if (anonMe === null) return `<p class="muted small">🔒 ${H('rk.anonDb')}</p>`;
+  return `<label class="chk"><input type="checkbox" data-anon-me ${anonMe ? 'checked' : ''}><span>🔒 ${H('rk.anonMe')}</span></label><p class="muted small">${H('rk.anonNote')}</p>`;
+}
+const anonRedraw = () => { const el = document.querySelector('[data-anon-box]'); if (el) el.innerHTML = anonBoxHTML(); };
+function anonLoad() { if (!S.klass || !backend.enabled || anonClass()) return; backend.myAnon(S.klass.id).then(v => { anonMe = v; }, () => { anonMe = null; }).then(anonRedraw); }
+async function anonSet(v) {
+  try { const ok = await backend.setAnon(S.klass.id, v); anonMe = ok ? v : null; toast(T(!ok ? 'rk.anonDb' : v ? 'rk.anonOn' : 'rk.anonOff')); }
+  catch (e) { toast(T('class.netError')); }
+  anonRedraw();
+}
 function openClassInfo() {
-  const k = S.klass;
+  const k = S.klass; anonLoad();
   modal(`<div class="modal-head"><h2>${I.users} ${esc(k.name)}</h2><button class="icon-btn" data-act="closeModal" aria-label="${esc(T('btn.close'))}">${I.x}</button></div>
     <div class="modal-body form">
       <p class="muted">${H('class.code')}: <b class="mono">${esc(k.code)}</b> · ${H('set.code')}: <b class="mono">${esc(k.set_code || '')}</b></p>
       <button class="btn btn-ghost btn-sm" data-act="setPin">🔢 ${H(S.pinNeeded ? 'pin.setNow' : 'pin.change')}</button>
       <form data-form="rename" class="inline-form"><input name="nick" maxlength="30" value="${esc(k.nickname)}" aria-label="${esc(T('class.nickname'))}"><button class="btn btn-ghost btn-sm">${H('class.rename')}</button></form>
       <p class="muted small">${H('class.privacy')}</p>
+      <div class="anon-box" data-anon-box>${anonBoxHTML()}</div>
       <hr><button class="btn btn-ghost" data-act="leave">${I.door}${H('class.leave')}</button>
     </div>`);
 }

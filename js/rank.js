@@ -12,7 +12,7 @@
  * Pure functions (check.mjs tests them); the screen is in student.js.
  * ========================================================= */
 import { LESSONS, bandLevel } from './lessons.js';
-import { th, esc } from './i18n.js';
+import { th, t, esc } from './i18n.js';
 import { LESSON_BY_KEY } from './engine.js';
 
 export const RK_N = 10;   // problems made at the start (more are made as they are used)
@@ -176,7 +176,7 @@ export function totalBoardHTML(rows, o) {
       <ol class="rk-total">${show.map(i => { const r = rows[i];
         return `${i === mi && i >= top ? '<li class="gap" aria-hidden="true">⋯</li>' : ''}<li class="${r.me ? 'me' : ''} ${r.same ? '' : 'other'} ${place[i] <= 3 ? 'top top' + place[i] : ''}">
           <span class="rt-place">${place[i] <= 3 ? `<span class="place p${place[i]}">${place[i]}</span>` : place[i]}</span>
-          <span class="rt-name">${o.avatar && r.same ? o.avatar(r.nickname) : ''}${esc(r.nickname)}${r.me ? ` <span class="tag">${H('rk.you')}</span>` : ''}</span>
+          <span class="rt-name">${o.avatar && r.same && r.nickname ? o.avatar(r.nickname) : ''}${anonNameHTML(r, L)}${r.me ? ` <span class="tag">${H('rk.you')}</span>` : ''}</span>
           <span class="rt-bar"><i style="width:${Math.round(r.total / max * 100)}%"></i></span>
           <span class="rt-pts"><b>${r.total}</b><small>${H('rk.total.pt')}</small></span>
           <span class="rt-tests muted small">${H('rk.total.tests', { n: r.tests, m: RK_TESTS })}${r.passed ? ` · ${H('rk.total.withPass', { n: r.passed })}` : ''}</span></li>`; }).join('')}</ol>`;
@@ -184,13 +184,15 @@ export function totalBoardHTML(rows, o) {
   return `<div class="rk-tboard"><div class="rk-thead"><div><h3>${H('rk.total.title')}</h3><p class="muted small">${H('rk.total.sub', { m: RK_TESTS })}</p></div>${seg}</div>
     ${o.all ? `<p class="muted small rk-tnote">🔒 ${H('rk.total.allNote')}</p>` : ''}${body}</div>`;
 }
+/** a name in a ranking: '' = 匿名 (the database hides it); anon = the teacher sees the name and that the student chose 匿名 */
+export const anonNameHTML = (r, L) => (r.nickname ? `${esc(r.nickname)}${r.anon ? ` <span class="rk-anon" title="${esc(t('rk.anonMark', L))}">🔒</span>` : ''}` : `<span class="rk-anon">🔒 ${th('rk.anon', L)}</span>`);
 /** the class's 総合ランキング from its own rows (the teacher has them): the same as rank_total(class) */
 export function classTotals(rows, members) {
   const best = {};
   rows.filter(isRankRow).map(rankFromRow).filter(r => rankParse(r.test)).forEach(r => { const k = r.user + '|' + r.test, b = best[k]; if (rankBetter(r, b) || (!rankBetter(b, r) && r.at < b.at)) best[k] = r; });
   const tot = {};
   Object.values(best).forEach(r => { const t = (tot[r.user] = tot[r.user] || { user: r.user, total: 0, tests: 0, passed: 0, last_at: r.at }); t.total += r.score; t.tests++; if (r.passed) t.passed++; if (r.at > t.last_at) t.last_at = r.at; });
-  const nick = u => (members.find(m => m.user_id === u) || {}).nickname;
+  const mem = u => members.find(m => m.user_id === u) || {}, nick = u => mem(u).nickname;
   return Object.values(tot).filter(t => nick(t.user)).sort((a, b) => b.total - a.total || a.passed - b.passed || (a.last_at < b.last_at ? -1 : 1))
-    .map(t => ({ nickname: nick(t.user), total: t.total, tests: t.tests, passed: t.passed, last_at: t.last_at, me: false, same: true }));
+    .map(t => ({ nickname: nick(t.user), anon: !!mem(t.user).anon, total: t.total, tests: t.tests, passed: t.passed, last_at: t.last_at, me: false, same: true }));
 }

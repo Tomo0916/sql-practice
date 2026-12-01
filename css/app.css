@@ -2430,3 +2430,10 @@ body.map-full .m-top, body.map-full .tabbar, body.map-full .foot { display: none
 .map-float .seg button { color: #fff; }
 .map-float .seg button.on { background: rgba(255,255,255,.2); }
 body.map-full .map-card { bottom: 12px; }
+/* 匿名表示 (rankings) */
+.rk-anon { color: var(--ink-3); font-size: .92em; }
+.anon-box { margin: 6px 0 2px; }
+.anon-box .chk { display: flex; gap: 8px; align-items: flex-start; }
+.bd-anon { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.bd-anon p { margin: 4px 0 0; }
+.rk-anonhint { margin: 10px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

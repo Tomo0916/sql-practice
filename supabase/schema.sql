@@ -467,6 +467,20 @@ alter table public.classes add column if not exists quick_log jsonb check (quick
 alter table public.classes add column if not exists tasks jsonb check (tasks is null or jsonb_typeof(tasks) = 'object');
 
 -- ---------- rank tests: the class ranking for students (2026-11) ----------
+-- ---------- (2026-12) 匿名表示: a student can keep their name out of the rankings other students see ----------
+-- members.anon = the student's own choice; classes.tasks.anonRank = true: the teacher hides every name of the class.
+-- The rankings then give '' as the name (the app shows "匿名"); the student themself and the teacher still see the name.
+alter table public.members add column if not exists anon boolean not null default false;
+grant update (anon) on public.members to authenticated;
+create or replace function public.rank_name(p_class uuid, p_user uuid, p_nick text, p_anon boolean) returns text
+  language sql stable security definer set search_path = public as $$
+  select case when p_user = auth.uid() or public.is_teacher_of(p_class) then p_nick
+              when coalesce(p_anon, false) or exists (select 1 from public.classes c where c.id = p_class and c.tasks -> 'anonRank' = 'true'::jsonb) then ''
+              else p_nick end;
+$$;
+revoke all on function public.rank_name(uuid, uuid, text, boolean) from public, anon;
+grant execute on function public.rank_name(uuid, uuid, text, boolean) to authenticated;
+
 -- Each student's best result of one rank test ('join-advanced') in the class, high to low;
 -- at the same score a result without passes comes first. Only members and the teacher of the class can read it.
 -- The rows come from attempts with problem_id 'rk:<test>:<score>:<rank>' (details in sql: {"pass": n, ...}).
@@ -484,7 +498,7 @@ returns table (nickname text, score integer, rank text, passed integer, at times
   ), best as (
     select distinct on (user_id) * from r order by user_id, score desc, (passed > 0), created_at
   )
-  select m.nickname, b.score, b.rank, b.passed, b.created_at, b.user_id = auth.uid()
+  select public.rank_name(p_class, b.user_id, m.nickname, m.anon), b.score, b.rank, b.passed, b.created_at, b.user_id = auth.uid()
   from best b join public.members m on m.class_id = p_class and m.user_id = b.user_id
   order by b.score desc, (b.passed > 0), b.created_at
   limit 200;
@@ -511,7 +525,9 @@ returns table (nickname text, total integer, tests integer, passed integer, last
     select class_id, user_id, sum(score)::int as total, count(*)::int as tests, (count(*) filter (where passed > 0))::int as passed, max(created_at) as last_at
     from best group by class_id, user_id
   )
-  select case when t.class_id = p_class then m.nickname else left(m.nickname, 1) || '******' end,
+  select case when t.class_id = p_class then public.rank_name(p_class, t.user_id, m.nickname, m.anon)
+              when m.anon or exists (select 1 from public.classes c where c.id = t.class_id and c.tasks -> 'anonRank' = 'true'::jsonb) then ''
+              else left(m.nickname, 1) || '******' end,
          t.total, t.tests, t.passed, t.last_at, (t.class_id = p_class and t.user_id = auth.uid()), t.class_id = p_class
   from tot t join public.members m on m.class_id = t.class_id and m.user_id = t.user_id
   order by t.total desc, t.passed, t.last_at
@@ -530,7 +546,8 @@ returns table (nickname text, hero jsonb)
   language sql stable security definer set search_path = public as $$
   select m.nickname, m.hero from public.members m
   where m.class_id = p_class and m.hero is not null
-    and (public.is_member_of(p_class) or public.is_teacher_of(p_class));
+    and (public.is_member_of(p_class) or public.is_teacher_of(p_class))
+    and public.rank_name(p_class, m.user_id, m.nickname, m.anon) <> '';   -- 匿名: not in the party either
 $$;
 revoke all on function public.class_heroes(uuid) from public, anon;
 grant execute on function public.class_heroes(uuid) to authenticated;

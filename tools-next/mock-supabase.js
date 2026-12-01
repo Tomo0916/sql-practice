@@ -169,9 +169,12 @@ export function createClient() {
         save(db); bc.postMessage({ table: 'classes', type: 'UPDATE', row: c });
         return ok(c);
       }
+      // 匿名 (rank_name in supabase/schema.sql): '' for a student who chose it, or everyone of a class whose teacher chose it; not for themself or the teacher
+      const anonOf = (c, u) => { const m = db.members.find(x => x.class_id === c && x.user_id === u) || {}, k = db.classes.find(x => x.id === c) || {};
+        return u !== s.user.id && k.teacher_id !== s.user.id && (!!m.anon || !!(k.tasks && k.tasks.anonRank === true)); };
       if (name === 'class_heroes') {   // the same as supabase/schema.sql
         const mine = db.members.some(m => m.class_id === args.p_class && m.user_id === s.user.id) || db.classes.some(c => c.id === args.p_class && c.teacher_id === s.user.id);
-        return ok(mine ? db.members.filter(m => m.class_id === args.p_class && m.hero).map(m => ({ nickname: m.nickname, hero: m.hero })) : []);
+        return ok(mine ? db.members.filter(m => m.class_id === args.p_class && m.hero && !anonOf(m.class_id, m.user_id)).map(m => ({ nickname: m.nickname, hero: m.hero })) : []);
       }
       if (name === 'rank_board' || name === 'rank_total') {   // the same as supabase/schema.sql
         const mine = db.members.some(m => m.class_id === args.p_class && m.user_id === s.user.id) || db.classes.some(c => c.id === args.p_class && c.teacher_id === s.user.id);
@@ -185,11 +188,12 @@ export function createClient() {
         });
         const nick = (c, u) => (db.members.find(m => m.class_id === c && m.user_id === u) || {}).nickname;
         if (name === 'rank_board') return ok(Object.values(best).filter(r => nick(r.cls, r.user)).sort((a, b) => b.score - a.score || (a.passed > 0) - (b.passed > 0) || (a.at < b.at ? -1 : 1))
-          .map(r => ({ nickname: nick(r.cls, r.user), score: r.score, rank: r.rank, passed: r.passed, at: r.at, me: r.user === s.user.id })));
+          .map(r => ({ nickname: anonOf(r.cls, r.user) ? '' : nick(r.cls, r.user), score: r.score, rank: r.rank, passed: r.passed, at: r.at, me: r.user === s.user.id })));
         const tot = {};
         Object.values(best).forEach(r => { const k = r.cls + '|' + r.user, t = (tot[k] = tot[k] || { cls: r.cls, user: r.user, total: 0, tests: 0, passed: 0, last_at: r.at }); t.total += r.score; t.tests++; if (r.passed) t.passed++; if (r.at > t.last_at) t.last_at = r.at; });
         return ok(Object.values(tot).filter(t => nick(t.cls, t.user)).sort((a, b) => b.total - a.total || a.passed - b.passed || (a.last_at < b.last_at ? -1 : 1))
-          .map(t => { const same = t.cls === args.p_class, n = nick(t.cls, t.user); return { nickname: same ? n : [...n][0] + '******', total: t.total, tests: t.tests, passed: t.passed, last_at: t.last_at, me: same && t.user === s.user.id, same }; }));
+          .map(t => { const same = t.cls === args.p_class, n = nick(t.cls, t.user); const k = db.classes.find(x => x.id === t.cls) || {}, m = db.members.find(x => x.class_id === t.cls && x.user_id === t.user) || {};
+            return { nickname: same ? (anonOf(t.cls, t.user) ? '' : n) : m.anon || (k.tasks && k.tasks.anonRank === true) ? '' : [...n][0] + '******', total: t.total, tests: t.tests, passed: t.passed, last_at: t.last_at, me: same && t.user === s.user.id, same }; }));
       }
       return fail('unknown rpc');
     },
