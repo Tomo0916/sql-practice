@@ -3117,5 +3117,22 @@ export default {
   "qb.fx.surge": "{t}の猛攻！",
   "qb.fx.close": "⚠ {t}が迫ってきた！",
   "qb.fx.passedSolo": "{n} に抜かれた！",
-  "qb.fx.closeSolo": "⚠ {n} が迫ってきた！"
+  "qb.fx.closeSolo": "⚠ {n} が迫ってきた！",
+  "qb.teacher": "先生",
+  "qb.teacherRes": "先生の得点 {n}点(正解 {k}問)",
+  "qb.tc.tplay": "先生も解く",
+  "qb.tc.tplayOn": "解く",
+  "qb.tc.tplayOff": "解かない",
+  "qb.tc.tplayRival": "先生も1人のプレイヤーとしてボードに出ます(「先生に勝て！」)。トロフィーの順位は生徒だけで決まります。",
+  "qb.tc.tplayParty": "先生もクラスの仲間としてボスを攻撃します(ボスのHPは生徒の人数で決まります)。",
+  "qb.tc.tplayBoss": "正解すると⚡エネルギーがたまり、技はエネルギーを使って出します(攻撃20・回復30・防御30・必殺技60)。",
+  "qb.tc.tplayHow": "問題は先生ページのバトル画面に出ます(選択・全部入力)。",
+  "qb.tc.tplayTitle": "先生も解く",
+  "qb.tc.tplayPhone": "答えを映したくないときは、スマホで先生ページのバトルタブを開いて解けます",
+  "qb.tc.tqRun": "実行して答える",
+  "qb.tc.tqNext": "次の問題へ",
+  "raid.energy": "エネルギー {n}",
+  "qb.tplayRivalS": "先生も参加します。先生に勝とう！",
+  "qb.tplayPartyS": "先生も一緒にボスと戦います！",
+  "qb.tplayBossS": "先生も問題を解いて、技のエネルギーをためてきます！"
 };

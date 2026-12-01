@@ -3117,5 +3117,22 @@ export default {
   "qb.fx.surge": "{t} is on a rampage!",
   "qb.fx.close": "⚠ {t} is closing in!",
   "qb.fx.passedSolo": "{n} passed you!",
-  "qb.fx.closeSolo": "⚠ {n} is closing in!"
+  "qb.fx.closeSolo": "⚠ {n} is closing in!",
+  "qb.teacher": "Teacher",
+  "qb.teacherRes": "Teacher: {n} pts ({k} right)",
+  "qb.tc.tplay": "Teacher plays too",
+  "qb.tc.tplayOn": "Yes",
+  "qb.tc.tplayOff": "No",
+  "qb.tc.tplayRival": "You appear on the board as a player (\"beat the teacher!\"). Trophies go by the students' places only.",
+  "qb.tc.tplayParty": "You attack the boss with the class (the boss's HP depends on the students only).",
+  "qb.tc.tplayBoss": "Right answers give ⚡ energy; the moves cost energy (attack 20 · heal 30 · guard 30 · special 60).",
+  "qb.tc.tplayHow": "The problems appear on this battle screen (choice · write).",
+  "qb.tc.tplayTitle": "You play too",
+  "qb.tc.tplayPhone": "To keep your answers off the projector, open this battle tab on your phone",
+  "qb.tc.tqRun": "Run and answer",
+  "qb.tc.tqNext": "Next problem",
+  "raid.energy": "Energy {n}",
+  "qb.tplayRivalS": "Your teacher plays too. Beat the teacher!",
+  "qb.tplayPartyS": "Your teacher fights the boss with you!",
+  "qb.tplayBossS": "Your teacher solves problems too, to power the boss's moves!"
 };

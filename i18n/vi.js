@@ -3116,5 +3116,22 @@ export default {
   "qb.fx.surge": "{t} đang tăng tốc!",
   "qb.fx.close": "⚠ {t} đang đuổi sát!",
   "qb.fx.passedSolo": "{n} đã vượt bạn!",
-  "qb.fx.closeSolo": "⚠ {n} đang đuổi sát!"
+  "qb.fx.closeSolo": "⚠ {n} đang đuổi sát!",
+  "qb.teacher": "Giáo viên",
+  "qb.teacherRes": "Giáo viên: {n} điểm ({k} câu đúng)",
+  "qb.tc.tplay": "Giáo viên cùng chơi",
+  "qb.tc.tplayOn": "Có",
+  "qb.tc.tplayOff": "Không",
+  "qb.tc.tplayRival": "Bạn xuất hiện trên bảng như một người chơi (\"hãy thắng giáo viên!\"). Cúp chỉ tính thứ hạng học sinh.",
+  "qb.tc.tplayParty": "Bạn cùng lớp tấn công boss (HP boss chỉ tính theo số học sinh).",
+  "qb.tc.tplayBoss": "Trả lời đúng được ⚡ năng lượng; chiêu tiêu năng lượng (tấn công 20 · hồi 30 · thủ 30 · tuyệt chiêu 60).",
+  "qb.tc.tplayHow": "Câu hỏi hiện trên màn hình này (chọn · viết).",
+  "qb.tc.tplayTitle": "Bạn cùng chơi",
+  "qb.tc.tplayPhone": "Để không chiếu đáp án, hãy mở tab này trên điện thoại",
+  "qb.tc.tqRun": "Chạy và trả lời",
+  "qb.tc.tqNext": "Câu tiếp theo",
+  "raid.energy": "Năng lượng {n}",
+  "qb.tplayRivalS": "Giáo viên cũng chơi. Hãy thắng giáo viên!",
+  "qb.tplayPartyS": "Giáo viên cùng đánh boss với các bạn!",
+  "qb.tplayBossS": "Giáo viên cũng giải bài để nạp năng lượng cho chiêu của boss!"
 };

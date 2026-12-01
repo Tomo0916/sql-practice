@@ -18,7 +18,7 @@
  * Everything comes from the class log (qb:<battle>:<n> rows, with their times) and the teacher's moves
  * (battle.acts = [{ k: 'atk' | 'heal' | 'guard', at }]), so it is the same whenever it is worked out.
  * ========================================================= */
-import { qbPtsOf } from './battle.js';
+import { qbPtsOf, qbTp, qbTeacherPts, QB_TEACHER } from './battle.js';
 
 export const RAID_BOSSES = ['cpu', 'teacher'];
 export const RAID_LEVELS = ['easy', 'normal', 'hard'];
@@ -28,6 +28,14 @@ export const RAID_PARTY = 100;
 export const RAID_EVERY = 30000;   // the CPU boss attacks every 30 s
 export const RAID_WARN = 5000;     // … shown this long before
 export const RAID_SKILLS = { atk: { cd: 30000, dmg: 8 }, big: { cd: 120000, dmg: 20 }, heal: { cd: 60000, part: 0.06 }, guard: { cd: 60000, ms: 15000 } };
+/** 先生も解く with the teacher as the boss: the moves cost energy (the points of the teacher's right answers) */
+export const RAID_COST = { atk: 20, big: 60, heal: 30, guard: 30 };
+/** the teacher boss's energy now: points earned − moves used (only when the teacher plays) */
+export function raidEnergy(b, now = Infinity) {
+  const t = qbTeacherPts(b); if (!t || b.boss !== 'teacher') return null;
+  const spent = (Array.isArray(b.acts) ? b.acts : []).filter(a => a && RAID_COST[a.k] && a.at <= now).reduce((s, a) => s + RAID_COST[a.k], 0);
+  return Math.max(0, t.pts - spent);
+}
 export const RAID_BIG = { chance: 1 / 3, mul: 2.5, warn: 10000, need: 15 };   // need: damage per student in the 10 s to make the boss flinch
 export const RAID_SKILL_KEYS = Object.keys(RAID_SKILLS);
 const GRACE = 3000;
@@ -81,6 +89,11 @@ export function raidState(b, rows, members, now) {
     const k = `${a.user_id}|${a.problem_id}|${a.ok ? 1 : 0}`; if (seen.has(k)) return; seen.add(k);
     ev.push({ at, k: a.ok ? 'hit' : 'miss', u: a.user_id, pts: PTS[type] });
   });
+  if (b.boss !== 'teacher' && b.tplay) {   // 先生も解く: the teacher is one of the party (not counted for the boss's HP)
+    const P = qbPtsOf(b), sn = new Set();
+    qbTp(b).forEach(x => { if (!x.ok || x.at < t0 || x.at > tEnd + GRACE || sn.has(x.n)) return; sn.add(x.n); ev.push({ at: x.at, k: 'hit', u: QB_TEACHER, pts: P[x.type] }); });
+    nick.set(QB_TEACHER, QB_TEACHER);
+  }
   if (b.boss !== 'teacher') for (let i = 1; t0 && t0 + i * RAID_EVERY <= tEnd; i++) ev.push(raidIsBig(b, i) ? { at: t0 + i * RAID_EVERY, k: 'big', d: raidBigDmg(b) } : { at: t0 + i * RAID_EVERY, k: 'atk', d: raidCpuDmg(b) });
   else (Array.isArray(b.acts) ? b.acts : []).forEach(x => {
     if (!x || !RAID_SKILLS[x.k] || !Number.isFinite(x.at) || x.at < t0) return;

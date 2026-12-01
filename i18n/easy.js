@@ -3117,5 +3117,22 @@ export default {
   "qb.fx.surge": "{t}の もうこう！",
   "qb.fx.close": "⚠ {t}が せまって きた！",
   "qb.fx.passedSolo": "{n} に ぬかれた！",
-  "qb.fx.closeSolo": "⚠ {n} が せまって きた！"
+  "qb.fx.closeSolo": "⚠ {n} が せまって きた！",
+  "qb.teacher": "{先生|せんせい}",
+  "qb.teacherRes": "{先生|せんせい}の てんすう {n}てん(せいかい {k}もん)",
+  "qb.tc.tplay": "{先生|せんせい}も とく",
+  "qb.tc.tplayOn": "とく",
+  "qb.tc.tplayOff": "とかない",
+  "qb.tc.tplayRival": "{先生|せんせい}も ボードに でます。",
+  "qb.tc.tplayParty": "{先生|せんせい}も なかまとして こうげき します。",
+  "qb.tc.tplayBoss": "せいかいすると エネルギーが たまり、わざに つかいます。",
+  "qb.tc.tplayHow": "もんだいは {先生|せんせい}ページに でます。",
+  "qb.tc.tplayTitle": "{先生|せんせい}も とく",
+  "qb.tc.tplayPhone": "スマホでも とけます",
+  "qb.tc.tqRun": "じっこう",
+  "qb.tc.tqNext": "つぎの もんだい",
+  "raid.energy": "エネルギー {n}",
+  "qb.tplayRivalS": "{先生|せんせい}も さんか します。{先生|せんせい}に かとう！",
+  "qb.tplayPartyS": "{先生|せんせい}も いっしょに たたかいます！",
+  "qb.tplayBossS": "{先生|せんせい}も もんだいを といて、わざの エネルギーを ためて きます！"
 };
