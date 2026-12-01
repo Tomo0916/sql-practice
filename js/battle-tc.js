@@ -14,7 +14,7 @@ import { grade } from './engine.js';
 import { LESSONS } from './lessons.js';
 import { nowMs } from './timer.js';
 import * as backend from './backend.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute } from './battle.js';
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN } from './qbstats.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel, raidEnergy, RAID_COST } from './raid.js';
@@ -43,6 +43,8 @@ function draft(c) {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY(c.id))); } catch (e) { d = null; }
   d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, live: 'show', boss: 'cpu', level: 'normal', tplay: 'off' }, d || {});
   if (!['on', 'off'].includes(d.tplay)) d.tplay = 'off';
+  const bo = d.bonus && typeof d.bonus === 'object' ? d.bonus : (tuneOf(c).bonus || {});   // ボーナス: on unless turned off
+  d.bonus = Object.fromEntries(QB_BONUS_KEYS.map(k => [k, bo[k] !== false]));
   if (!['team', 'solo', 'raid'].includes(d.mode)) d.mode = 'team';
   if (!RAID_BOSSES.includes(d.boss)) d.boss = 'cpu';
   if (!RAID_LEVELS.includes(d.level)) d.level = 'normal';
@@ -110,7 +112,10 @@ function ensureTick() {
     const c = C.S.klass, b = qbOf(c);
     if (!b || b.state !== 'run' || C.S.route.view !== 'class') { clearInterval(tick); tick = null; fxOff(); return; }
     if (C.S.route.tab !== 'battle') fxOff();
-    else if (b.mode === 'team' && qbPhase(b) === 'run' && !qbHidden(b, now0())) leadFx(b);
+    else {
+      if (b.mode === 'team' && qbPhase(b) === 'run' && !qbHidden(b, now0())) leadFx(b);
+      if (qbPhase(b) === 'run' && qbLastMinute(b, now0()) && lastTc !== b.id) { lastTc = b.id; fxHit('lead', H('qb.fx.last'), 2200); }   // ラスト1分は得点2倍
+    }
     const ph = qbPhase(b), now = nowMs(), onTab = C.S.route.tab === 'battle', el = onTab && document.getElementById('qbt-time');
     if (el) {
       const left = ph === 'count' ? b.start - now : b.end - now, w = el.closest('.qbt-time');
@@ -137,7 +142,7 @@ function sendBoard(c, b, now) {
   backend.battleBroadcast(c.id, p);
 }
 const now0 = () => nowMs();
-let leadSeen = { id: null, t: null };
+let leadSeen = { id: null, t: null }, lastTc = null;
 /** the projector: a new team in the lead (逆転！) */
 function leadFx(b) {
   const res = qbResults(b, C.S.qbAtt || [], C.S.members), top = res.teams[0];
@@ -236,7 +241,7 @@ function tqHTML(b) {
 const tqPaint = b => { const el = document.getElementById('tq-box'); if (el) el.innerHTML = tqHTML(b); };
 /** one answer of the teacher into the battle: read the class again first (another device of the teacher may have written) */
 function tqLog(b, ok) {
-  const q = tq(b), x = { n: q.prob.qbN, type: q.prob.qbType, ok: !!ok, at: nowMs(), ms: Date.now() - q.t0 };
+  const q = tq(b), x = { n: q.prob.qbN, type: q.prob.qbType, lesson: q.prob.lesson, ok: !!ok, at: nowMs(), ms: Date.now() - q.t0 };
   const c = C.S.klass, here = qbOf(c); if (here && here.id === b.id) here.tp = [...(here.tp || []), x].slice(-300);   // at once on this page
   saving = saving.then(async () => {
     const fresh = await backend.getClass(c.id), fb = qbOf(fresh);
@@ -279,6 +284,7 @@ export function battleTcHTML() {
 }
 const seg = (k, vals, cur, name) => `<div class="seg">${vals.map(v => `<button type="button" class="seg-b ${String(v) === String(cur) ? 'on' : ''}" data-qbt-set="${k}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${name(v)}</button>`).join('')}</div>`;
 const rulesHTML = (pts = QB_PTS) => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: pts[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>`;
+const bonusRulesHTML = b => qbBonusRulesHTML(b, H, ch => T('ch.' + ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'));
 function setupHTML(c, d) {
   const groups = lessonGroups(LESSONS.filter(l => qbLessons([l.key]).length), L());
   return `<section class="card qb-setup"><h2>${I.trophy}${H('qb.title')}</h2><p class="muted">${H('qb.tc.lead')}</p>
@@ -288,13 +294,14 @@ function setupHTML(c, d) {
         ${d.mode === 'raid' ? `<div class="fld"><span>${H('raid.tc.boss')}</span>${seg('boss', RAID_BOSSES, d.boss, v => H('raid.boss.' + v))}</div>
           <div class="fld"><span>${H('raid.tc.level')}</span>${seg('level', RAID_LEVELS, d.level, v => H('raid.lv.' + v))}</div>` : ''}
         <div class="fld"><span>${H('qb.tc.time')}</span>${seg('sec', QB_SECS, d.sec, v => H('qb.tc.min', { n: v / 60 }))}</div>
+        <div class="fld"><span>${H('qb.bonus.title')}</span><div class="seg qb-bonus-seg">${QB_BONUS_KEYS.map(k => `<button type="button" class="seg-b ${d.bonus[k] ? 'on' : ''}" data-qbt-set="bonus" data-v="${k}" aria-pressed="${d.bonus[k]}">${H('qb.bonus.' + k)}</button>`).join('')}</div></div>
         <div class="fld"><span>${H('qb.tc.tplay')}</span>${seg('tplay', ['off', 'on'], d.tplay, v => H(v === 'on' ? 'qb.tc.tplayOn' : 'qb.tc.tplayOff'))}</div>
         ${d.mode === 'raid' ? '' : `<div class="fld"><span>${H('qb.tc.live')}</span>${seg('live', ['show', 'last'], d.live, v => H(v === 'show' ? 'qb.tc.liveShow' : 'qb.tc.liveLast'))}</div>`}
       </div>
       ${d.mode === 'raid' ? raidRulesHTML(d) : ''}
       ${d.tplay === 'on' ? `<p class="muted small">🧑‍🏫 ${H(d.mode === 'raid' && d.boss === 'teacher' ? 'qb.tc.tplayBoss' : d.mode === 'raid' ? 'qb.tc.tplayParty' : 'qb.tc.tplayRival')} ${H('qb.tc.tplayHow')}</p>` : ''}
       <div class="fld"><span>${H('qb.tc.scope')}</span>${lessonPickHTML({ id: 'qb', lang: L(), chosen: d.lessons, groups })}</div>
-      <h3 class="qb-h3">${H('qb.tc.points')}${tuneOf(c).pts ? ` <span class="tag ok">${H('qs.tuned')}</span>` : ''}</h3>${rulesHTML(qbPtsOf(tuneOf(c)))}
+      <h3 class="qb-h3">${H('qb.tc.points')}${tuneOf(c).pts ? ` <span class="tag ok">${H('qs.tuned')}</span>` : ''}</h3>${rulesHTML(qbPtsOf(tuneOf(c)))}${bonusRulesHTML(Object.assign({ bonus: d.bonus }, tuned(c)))}
       <p class="muted small">${H(d.mode === 'raid' ? 'raid.ptsNote' : 'qb.avgNote')}</p>
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="make" ${d.lessons.length && nicks().length ? '' : 'disabled'}>${I.users}${H(d.mode === 'team' ? 'qb.tc.make' : 'qb.tc.ready')}</button>
         ${!nicks().length ? `<span class="muted small">${H('qb.tc.noMembers')}</span>` : !d.lessons.length ? `<span class="muted small">${H('qb.tc.needLessons')}</span>` : ''}</div></section>${statsHTML(c)}`;
@@ -314,7 +321,7 @@ function teamsHTML(b, score) {
 function readyHTML(b) {
   return `<section class="card qb-stage"><div class="qbt-top"><h2>${I.trophy}${H('qb.title')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : b.mode === 'raid' ? 'raid.tc.mode' : 'qb.tc.solo', { n: b.teams })}</span><span class="tag">${H('qb.tc.min', { n: Math.round(b.sec / 60) })}</span><span class="tag">${H('qb.tc.lessonsN', { n: (b.lessons || []).length })}</span>${b.hideLast ? `<span class="tag">${H('qb.tc.liveLast')}</span>` : ''}</div>
       <p class="muted">${H(b.mode === 'team' ? 'qb.tc.recruit' : 'qb.tc.recruitSolo')}</p>
-      ${b.mode === 'raid' ? raidRulesHTML(b) : ''}
+      ${b.mode === 'raid' ? raidRulesHTML(b) : ''}${bonusRulesHTML(b)}
       ${(js => `<p class="qbt-joined"><b>${H('qb.tc.joinedN', { n: js.length, m: nicks().length })}</b>${b.mode === 'team' ? '' : ` <span class="muted">${js.map(esc).join('、')}</span>`}</p>`)(joinedNicks(b))}
       ${b.mode === 'team' ? teamsHTML(b) : ''}
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="start" ${joinedNicks(b).length || b.tplay ? '' : 'disabled'}>${I.play}${H('qb.tc.start')}</button>
@@ -363,6 +370,8 @@ function doneHTML(b) {
 function tuned(c, level) {
   const x = tuneOf(c), o = {};
   if (x.pts) o.pts = qbPtsOf({ pts: x.pts });
+  if (x.chMul && typeof x.chMul === 'object') o.chMul = qbBonusOf({ chMul: x.chMul }).chMul;
+  if (x.speedRef && typeof x.speedRef === 'object') o.speedRef = qbBonusOf({ speedRef: x.speedRef }).ref;
   if (level && Number.isFinite(x.rate)) o.rate = raidTunedRate(x.rate, level);
   return o;
 }
@@ -372,6 +381,7 @@ const sec1 = ms => (ms == null ? '—' : (ms / 1000).toFixed(1) + T('qs.s'));
 const pc = x => (x == null ? '—' : Math.round(x * 100) + '%');
 function statsHTML(c) {
   const rows = C.S.qbAtt || [], tune = tuneOf(c), cur = qbPtsOf(tune), st = qbStats(rows, cur), sug = qbSuggestPts(st), rs = raidStats(histOf(c), rows, C.S.members);
+  const bo = qbBonusOf(tuned(c)), muls = bo.chMul, refs = bo.ref;
   const chs = Object.keys(st.byCh).sort((a, b) => LESSONS.findIndex(l => l.ch === a) - LESSONS.findIndex(l => l.ch === b));
   const body = !st.problems ? `<p class="muted">${H('qs.none')}</p>` : `
     <p class="muted small">${H('qs.lead', { b: st.battles, n: st.problems })}</p>
@@ -383,9 +393,15 @@ function statsHTML(c) {
     <p class="muted small">${H('qs.how')}</p>
     <div class="row-btns">${sug ? `<button class="btn btn-primary" data-qbt-do="tunePts">${H('qs.useSuggest')}</button>` : `<span class="muted small">${H('qs.notYet', { n: QS_MIN })}</span>`}
       <button class="btn btn-ghost" data-qbt-do="tunePtsSave">${H('qs.saveOwn')}</button>${tune.pts ? `<button class="btn btn-ghost" data-qbt-do="tunePtsReset">${H('qs.reset')}</button>` : ''}</div>
-    ${chs.length ? `<h3 class="qb-h3">${H('qs.byCh')}</h3><div class="table-wrap"><table class="wtable qs-tbl"><thead><tr><th></th>${QB_TYPES.map(t => `<th class="n">${H('qb.type.' + t)}</th>`).join('')}<th class="n">${H('qs.all')}</th></tr></thead>
-      <tbody>${chs.map(ch => `<tr><th>${esc(T('ch.' + ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</th>${[...QB_TYPES, 'all'].map(t => { const x = st.byCh[ch][t]; return `<td class="n">${x.n ? `${sec1(x.med)} <small class="muted">${pc(x.rate)}</small>` : '—'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="muted small">${H('qs.chNote')}</p>` : ''}`;
+    ${chs.length ? `<h3 class="qb-h3">${H('qs.byCh')}</h3><div class="table-wrap"><table class="wtable qs-tbl"><thead><tr><th></th>${QB_TYPES.map(t => `<th class="n">${H('qb.type.' + t)}</th>`).join('')}<th class="n">${H('qs.all')}</th><th class="n">${H('qs.mul')}</th><th class="n">${H('qs.suggest')}</th></tr></thead>
+      <tbody>${chs.map(ch => `<tr><th>${esc(T('ch.' + ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</th>${[...QB_TYPES, 'all'].map(t => { const x = st.byCh[ch][t]; return `<td class="n">${x.n ? `${sec1(x.med)} <small class="muted">${pc(x.rate)}</small>` : '—'}</td>`; }).join('')}
+        <td class="n">×<input type="number" min="0.5" max="3" step="0.1" value="${muls[ch]}" data-qbt-mul="${ch}"></td><td class="n">${st.byCh[ch].mulSuggest ? `<b>×${st.byCh[ch].mulSuggest}</b>` : `<small class="muted">${H('qs.few', { n: QS_MIN })}</small>`}</td></tr>`).join('')}</tbody></table></div>
+      <p class="muted small">${H('qs.chNote')} ${H('qs.mulHow')}</p>
+      <div class="row-btns">${chs.some(ch => st.byCh[ch].mulSuggest) ? `<button class="btn btn-primary" data-qbt-do="tuneMul">${H('qs.useMul')}</button>` : ''}<button class="btn btn-ghost" data-qbt-do="tuneMulSave">${H('qs.saveMul')}</button>${tune.chMul ? `<button class="btn btn-ghost" data-qbt-do="tuneMulReset">${H('qs.reset')}</button>` : ''}</div>` : ''}
+    <h3 class="qb-h3">${H('qs.speedRef')}</h3>
+    <p class="small">${QB_TYPES.map(t => `${H('qb.type.' + t)} <b>${sec1(refs[t])}</b>${st.byType[t].refSuggest ? ` <small class="muted">(${H('qs.recorded')} ${sec1(st.byType[t].refSuggest)})</small>` : ''}`).join(' · ')}</p>
+    <p class="muted small">${H('qs.speedHow')}</p>
+    <div class="row-btns">${QB_TYPES.some(t => st.byType[t].refSuggest) ? `<button class="btn btn-primary" data-qbt-do="tuneRef">${H('qs.useRef')}</button>` : ''}${tune.speedRef ? `<button class="btn btn-ghost" data-qbt-do="tuneRefReset">${H('qs.reset')}</button>` : ''}</div>`;
   const raid = !rs.list.length ? '' : `<h3 class="qb-h3">${H('qs.raids')}</h3><div class="table-wrap"><table class="wtable qs-tbl"><thead><tr><th>${H('qs.when')}</th><th>${H('raid.tc.boss')}</th><th class="n">${H('qs.people')}</th><th>${H('qs.result')}</th><th class="n">${H('qs.used')}</th><th class="n">${H('qs.hpLeft')}</th><th class="n">${H('raid.party')}</th><th class="n" title="${esc(T('qs.paceTip'))}">${H('qs.pace')}</th><th class="n">${H('qs.rateCol')}</th></tr></thead>
       <tbody>${rs.list.slice().reverse().map(r => `<tr><td>${esc(new Date(r.at).toLocaleString(L() === 'my' ? 'en' : L() === 'easy' ? 'ja' : L(), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }))}</td><td>${H('raid.boss.' + (r.boss === 'teacher' ? 'teacher' : 'cpu'))} <small class="muted">${H('raid.lv.' + r.level)}</small></td><td class="n">${r.n}</td>
         <td>${r.win ? `<span class="tag ok">${H('qs.win')}</span>` : `<span class="tag">${H(r.why === 'party' ? 'qs.losePt' : 'qs.loseTime')}</span>`}</td><td class="n">${pc(r.used)}</td><td class="n">${pc(r.hpLeft)}</td><td class="n">${r.party}</td><td class="n"><b>${r.pace}</b></td><td class="n">${r.rate}</td></tr>`).join('')}</tbody></table></div>
@@ -402,7 +418,7 @@ function saveTune(patch, msg) {
   Object.keys(x).forEach(k => { if (x[k] === null) delete x[k]; });
   const tasks = Object.assign({}, c.tasks || {}, { qbTune: x });
   c.tasks = tasks; C.refreshTab();
-  backend.updateClass(c.id, { tasks }).then(k => { if (C.S.klass && k && k.id === c.id) C.S.klass.tasks = k.tasks; C.toast(T(msg)); }, () => C.toast(T('class.netError')));
+  backend.updateClass(c.id, { tasks }).then(k => { if (C.S.klass && k && k.id === c.id) C.S.klass.tasks = k.tasks; if (msg) C.toast(T(msg)); }, () => C.toast(T('class.netError')));
 }
 function downloadCsv() {
   const c = C.S.klass, csv = qbCsv(C.S.qbAtt || [], C.S.members, histOf(c), ch => T('ch.' + ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1'));
@@ -431,6 +447,15 @@ function act(what, el) {
     saveTune({ pts }, 'qs.saved'); return;
   }
   if (what === 'tunePtsReset') { saveTune({ pts: null }, 'qs.resetDone'); return; }
+  if (what === 'tuneMul' || what === 'tuneMulSave') {
+    const st = qbStats(C.S.qbAtt || [], qbPtsOf(tuneOf(c))), cur = qbBonusOf(tuned(c)).chMul;
+    const chMul = Object.fromEntries(Object.keys(QB_CH_MUL).map(ch => { const el = document.querySelector(`[data-qbt-mul="${ch}"]`);
+      const v = what === 'tuneMul' ? ((st.byCh[ch] || {}).mulSuggest || cur[ch]) : +(el && el.value); return [ch, Number.isFinite(v) && v ? Math.min(3, Math.max(0.5, Math.round(v * 10) / 10)) : cur[ch]]; }));
+    saveTune({ chMul }, 'qs.saved'); return;
+  }
+  if (what === 'tuneMulReset') { saveTune({ chMul: null }, 'qs.resetDone'); return; }
+  if (what === 'tuneRef') { const st = qbStats(C.S.qbAtt || [], qbPtsOf(tuneOf(c))), cur = qbBonusOf(tuned(c)).ref; saveTune({ speedRef: Object.fromEntries(QB_TYPES.map(t => [t, st.byType[t].refSuggest || cur[t]])) }, 'qs.saved'); return; }
+  if (what === 'tuneRefReset') { saveTune({ speedRef: null }, 'qs.resetDone'); return; }
   if (what === 'tuneRate') { const r = raidStats(histOf(c), C.S.qbAtt || [], C.S.members).suggest; if (r) saveTune({ rate: r.rate }, 'qs.saved'); return; }
   if (what === 'tuneRateReset') { saveTune({ rate: null }, 'qs.resetDone'); return; }
   if (what === 'full') { const el = document.getElementById('tab-body'); if (document.fullscreenElement) document.exitFullscreen(); else if (el && el.requestFullscreen) el.requestFullscreen().catch(() => {}); return; }
@@ -439,7 +464,7 @@ function act(what, el) {
     if (!d.lessons.length || !nicks().length) return;
     const id = qbNewId();
     put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, sec: d.sec, lessons: d.lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null },
-      d.tplay === 'on' ? { tplay: true, tp: [] } : {},
+      d.tplay === 'on' ? { tplay: true, tp: [] } : {}, { bonus: d.bonus },
       d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [] } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
     return;
   }
@@ -451,12 +476,12 @@ function act(what, el) {
     return;
   }
   if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(joinedNicks(b), b.teams, qbNewId()) }));
-  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000 }, b.mode === 'raid' ? { n: joinedNicks(b).length, acts: [] } : {})).then(() => ensureTick()); }
-  else if (what === 'more') put(Object.assign({}, b, { end: Math.max(b.end, nowMs()) + 60000 }));
+  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000, lastFrom: start + b.sec * 1000 - QB_LAST_MS }, b.mode === 'raid' ? { n: joinedNicks(b).length, acts: [] } : {})).then(() => ensureTick()); }
+  else if (what === 'more') { const end = Math.max(b.end, nowMs()) + 60000; put(Object.assign({}, b, { end, lastFrom: end - QB_LAST_MS })); }
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
   else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, sec: b.sec, lessons: b.lessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null },
-      b.tplay ? { tplay: true, tp: [] } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [] } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
+      b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [] } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }
 if (typeof document !== 'undefined') {
@@ -471,6 +496,7 @@ if (typeof document !== 'undefined') {
     else if (k === 'teams') d.teams = parseInt(v, 10);
     else if (k === 'sec') d.sec = parseInt(v, 10);
     else if (k === 'live') d.live = v === 'last' ? 'last' : 'show';
+    else if (k === 'bonus' && QB_BONUS_KEYS.includes(v)) { d.bonus[v] = !d.bonus[v]; saveTune({ bonus: d.bonus }, null); }
     keepDraft(c, d); C.refreshTab();
   });
   document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('[data-tq-sql]') && TQ) TQ.sql = e.target.value; });

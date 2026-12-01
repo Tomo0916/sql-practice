@@ -2560,3 +2560,33 @@ body.map-full .map-card { bottom: 12px; }
 .raid-energy { font-weight: 800; color: #b7791f; }
 .raid-cost { font-size: .75rem; margin-right: 6px; opacity: .85; }
 .qbt-tres { font-weight: 700; margin: 6px 0 10px; }
+/* ボーナス */
+.qb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; }
+.qb-chip { font-size: .78rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; color: #fff; }
+.qb-chip.k-ch { background: #3e63dd; } .qb-chip.k-speed { background: #0d9488; } .qb-chip.k-streak { background: linear-gradient(90deg, #ff7a18, #ff2d55); } .qb-chip.k-last { background: #b45309; }
+.qb-x2 { font-weight: 900; color: #fff; background: linear-gradient(90deg, #f97316, #dc2626); padding: 2px 10px; border-radius: 999px; animation: raid-blink .6s infinite alternate; }
+.qb-bonus-rules { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 3px; font-size: .92rem; }
+.qb-bonus-seg .seg-b.on { font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .qb-x2 { animation: none; } }
+/* 回答中のズレ: the live area keeps its height */
+.qb-live-fix { min-height: 0; }
+.qb-live-fix.solve { height: 44px; overflow: hidden; margin-bottom: 10px; }
+.qb-live-fix.team, .qb-live-fix.solo { min-height: 150px; }
+.qb-live.compact { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 14px; margin: 0; white-space: nowrap; overflow: hidden; }
+.qb-compact-feed { overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--ink-2); font-size: .9rem; }
+.qb-compact-feed.fresh { animation: qb-pop .5s ease-out; }
+.qb-feed { height: calc(3 * 34px + 8px); overflow: hidden; }
+.raid-last { display: block; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-live .raid-next { display: inline-block; min-height: 1.4em; }
+#raid-next { display: block; min-height: 1.4em; }
+.qb-x2 { visibility: hidden; }
+.qb-x2.on { visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .qb-compact-feed.fresh { animation: none; } }
+.qb-live.raid-live { height: 118px; overflow: hidden; box-sizing: border-box; }
+.raid-live .raid-bars { gap: 4px; }
+/* the battle's banner floats (it appears while others are answering their lessons: it must not push the page) */
+.qb-banner-slot { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; z-index: 40; width: min(560px, calc(100% - 24px)); pointer-events: none; }
+.qb-banner-slot:empty { display: none; }
+.qb-banner-slot .live-banner { position: static; pointer-events: auto; border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .18); }
+@media (max-width: 860px) { .qb-banner-slot { bottom: calc(env(safe-area-inset-bottom, 0px) + 74px); } }
+@media print { .qb-banner-slot { display: none; } }
