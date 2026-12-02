@@ -3226,5 +3226,7 @@ export default {
   "qb.st.hideModel": "Sembunyikan jawaban contoh",
   "qb.st.wrong": "Contoh jawaban salah (tanpa nama)",
   "qb.st.skipped": "Soal ini dilewati tanpa jawaban.",
-  "qb.st.none": "Tidak ada pelajaran yang menonjol (pelajaran muncul di sini jika ada jawaban untuk 3 soal atau lebih)."
+  "qb.st.none": "Tidak ada pelajaran yang menonjol (pelajaran muncul di sini jika ada jawaban untuk 3 soal atau lebih).",
+  "qb.tc.soundOn": "Suara: nyala",
+  "qb.tc.soundOff": "Suara: mati"
 };
