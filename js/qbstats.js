@@ -10,7 +10,7 @@
  * The bosses: how much damage a student deals per minute (pace); the boss's HP per student per minute (rate) is set so
  * that a class at that pace beats it at about 85% of the time.
  * ========================================================= */
-import { QB_TYPES, QB_PTS, qbParse, qbPtsOf, qbAnswers, qbChOf } from './battle.js';
+import { QB_TYPES, QB_PTS, qbParse, qbPtsOf, qbAnswers, qbChOf, qbScores } from './battle.js';
 import { raidState, raidRate, RAID_LV } from './raid.js';
 
 export const QS_MIN = 8;          // right answers a kind needs before its points are suggested
@@ -109,4 +109,28 @@ export function qbCsv(rows, members, hist, chName) {
       p.ms == null ? '' : (p.ms / 1000).toFixed(1), p.ok ? (g != null ? g : pts[p.type]) : 0].map(q).join(',');
   });
   return '﻿' + [head.join(','), ...lines].join('\r\n') + '\r\n';
+}
+
+/* ---------- 実力でチーム分け: each student's strength from what the teacher's page has ---------- */
+const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+/**
+ * nicks → Map nick → strength (1 = the class's middle): the last 5 battles kept in 記録 (points against that battle's average),
+ * 65 %, and the lessons (problems answered right against the class's average), 35 %. A student with neither: the middle of the others.
+ * attempts: the class's lesson log; qbRows: its battle log; hist: classes.tasks.qbHist.
+ */
+export function qbSkills(nicks, members, attempts, qbRows, hist) {
+  const idOf = new Map((members || []).map(m => [m.nickname, m.user_id])), right = new Map(), rel = new Map();
+  (attempts || []).forEach(a => { if (a && a.ok && a.user_id && a.problem_id) { let s = right.get(a.user_id); if (!s) right.set(a.user_id, s = new Set()); s.add(a.problem_id); } });
+  const ids = (nicks || []).map(n => idOf.get(n)).filter(Boolean), avgRight = avg(ids.map(u => (right.get(u) || new Set()).size).filter(x => x > 0));
+  (Array.isArray(hist) ? hist : []).forEach(h => {
+    if (!h || !h.id) return;
+    const list = [...qbScores(qbRows || [], h, h.pts).entries()].filter(([, x]) => x.tried > 0), m = avg(list.map(([, x]) => x.pts));
+    if (m > 0) list.forEach(([u, x]) => { const r = rel.get(u) || []; r.push(x.pts / m); rel.set(u, r); });
+  });
+  const raw = new Map((nicks || []).map(n => {
+    const u = idOf.get(n), b = rel.get(u), p = right.has(u) && avgRight ? right.get(u).size / avgRight : null, bb = b && b.length ? avg(b.slice(-5)) : null;
+    return [n, bb !== null && p !== null ? 0.65 * bb + 0.35 * p : bb !== null ? bb : p];
+  }));
+  const known = [...raw.values()].filter(v => v !== null).sort((a, b) => a - b), mid = known.length ? (known[(known.length - 1) >> 1] + known[known.length >> 1]) / 2 : 1;
+  return new Map([...raw].map(([n, v]) => [n, Math.min(3, v === null ? mid : v)]));
 }

@@ -3228,5 +3228,10 @@ export default {
   "qb.st.skipped": "这道题没有作答就被跳过了。",
   "qb.st.none": "没有特别容易卡住的题（某课程有 3 道以上的作答时才会显示）。",
   "qb.tc.soundOn": "音效：开",
-  "qb.tc.soundOff": "音效：关"
+  "qb.tc.soundOff": "音效：关",
+  "qb.tc.split": "分组",
+  "qb.tc.split.skill": "按实力平均",
+  "qb.tc.split.random": "随机",
+  "qb.tc.shuffleSkill": "按实力重新分组",
+  "qb.tc.splitNote": "已按实力平均分组（依据以往对战的得分和课程中答对的题数）。"
 };
