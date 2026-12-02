@@ -37,7 +37,7 @@ const loadEditor = () => import('./editor.js').then(m => { createEditor = m.crea
 import { textbookPage } from './book.js';
 import { syncClock, secondsLeft, fmtClock, timerState, liveOn, liveMinutesLeft, nowMs } from './timer.js';
 import { isAnalysis, statCardHTML, resultChartHTML, downloadCSV, toolsHTML } from './analysis-ui.js';
-import { hasLecture, lectureOf } from './lectures.js';
+import { hasLecture, lectureOf, ltext } from './lectures.js';
 import { lectureSteps, lectureStepHTML, paintStep, quizPick } from './lecture-ui.js';
 import { altAnswers, shortForms, sqlLines } from './alt.js';
 import { decodeCheck, encodeCheck, buildCheck, checkCounts } from './check.js';
@@ -56,6 +56,7 @@ import { pzRec, pzCheckIds } from './pz.js';
 import { installPy, pyRoute, pyHTML, pyMount, pyActions, pyQuickHTML, pyPrepare } from './py-ui.js';
 import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './tables-ui.js';
+import { lecTrEnsure } from './lec-tr.js';
 import { installExempt, exemptHTML, exStart, exAnswer, exAgain, exLinkHTML, exWhyNot } from './exempt-ui.js';
 import { exDone, exMark, isExRow } from './exempt.js';
 
@@ -1166,7 +1167,7 @@ function pracHTML() {
 /* ---------- review by pattern: the ladder of formats, the result of a round, the mastery map ---------- */
 const LV_KEYS = ['rv.lv0', 'rv.lv1', 'rv.lv2', 'rv.lv3'];
 const stepName = tok => H(tok === 'fill' ? 'stage.fill' : tok.startsWith('order') ? 'stage.order' : tok === 'quiz' ? 'rv.quiz' : 'rv.write');
-const patNameHTML = (key, topic) => { const l = patLabel(key, topic); return l ? rubyHTML(l[L() === 'ja' || L() === 'easy' ? L() : 'en'] || l.en) : lessonTitleHTML(LESSON_BY_KEY[key], L()); };
+const patNameHTML = (key, topic) => { const l = patLabel(key, topic); if (l) lecTrEnsure(L()); return l ? rubyHTML(ltext(l, L())) : lessonTitleHTML(LESSON_BY_KEY[key], L()); };
 const ladderHTML = (lesson, at) => `<div class="rv-ladder">${ladderOf(lesson).map((tok, i) => `<span class="${i < at ? 'done' : i === at ? 'cur' : ''}">${stepName(tok)}</span>`).join('<i>→</i>')}</div>`;
 function patBoxHTML(prob) {
   const lesson = LESSON_BY_KEY[prob.lesson];
@@ -3108,5 +3109,7 @@ function updateBanner() {
   }
 })();
 
+// a lecture's translations arrived (lec-tr.js): draw the page again in that language
+document.addEventListener('lec-tr', e => { if (e.detail === L()) render(); });
 // the lesson picker of the practice set-up
 document.addEventListener('lpchange', e => { if (e.detail.id !== 'prac') return; const c = prConfig(); c.lessons = e.detail.keys; c.fine = 1; Store.set(PR_KEY, c); render(); });

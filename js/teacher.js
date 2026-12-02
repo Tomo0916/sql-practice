@@ -1918,6 +1918,9 @@ async function openQR(c) {
   document.getElementById('modal').classList.add('full');
 }
 
+// a lecture's translations arrived (lec-tr.js): the 説明 tab draws it again in that language
+document.addEventListener('lec-tr', e => { if (e.detail === L() && S.route.tab === 'explain') refreshTab(); });
+
 /* ---------- a new version of the app is ready (sw.js): a small bar offers to reload ---------- */
 function updateBanner() {
   if (document.getElementById('upd-bar')) return;

@@ -8,7 +8,8 @@ import { highlightSQL, highlightPy, fmtCell, syntaxHint } from './ui.js';
 import { lectureOf, ltext } from './lectures.js';
 import { quizAnswer } from './lecture-kit.js';
 
-const cl = lang => (['ja', 'easy', 'en'].includes(lang) ? lang : 'en');
+import { lecTrEnsure } from './lec-tr.js';
+const cl = lang => lang;   // ltext: the language's own text, its translation (lec-tr.js), or English
 const tx = (x, lang) => rubyHTML(ltext(x, cl(lang)));
 
 /** the slides of a lesson's lecture as a flat list of steps: [{slide, frame}] */
@@ -45,6 +46,7 @@ const sideHTML = (side, engine) => (side ? `<div class="lec-side">${side.map(fn 
 
 /** the HTML of one step (the frame of a slide) */
 export function lectureStepHTML(lesson, step, engine, lang) {
+  lecTrEnsure(lang);   // another language: its translations are loaded once, then the page draws again
   const L = lectureOf(lesson.key), s = L.slides[step.slide], hl = L.py ? highlightPy : highlightSQL;
   const code = x => (x.code || x.sql);   // Python lectures show `code`, SQL ones `sql`
   if (s.type === 'syntax') {

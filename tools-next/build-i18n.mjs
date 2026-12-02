@@ -15,7 +15,7 @@ export const ANALYSIS_LANGS = ['en', 'ja', 'easy', 'fr', 'id', 'vi', 'zh', 'ne',
 const MIX_KEYS = ['bs.mix.r.core', 'bs.mix.r.learned', 'bs.mix.r.all', 'bs.mix.f.auto', 'task.again', 'task.continue', 'task.start', 'tc.task.replace', 'tc.task.give', 'tc.task.schema', 'class.netError'];
 export function usedKeys() {
   const keys = new Set();
-  for (const f of fs.readdirSync(path.join(root, 'js'))) {
+  for (const f of fs.readdirSync(path.join(root, 'js')).filter(f => f.endsWith('.js'))) {   // (js/lec-tr/ is a folder of lecture texts)
     const src = fs.readFileSync(path.join(root, 'js', f), 'utf8');
     for (const m of src.matchAll(/\b(?:T|t|H|th|bi|raw|P|two)\(\s*['`]([a-zA-Z0-9_.]+)['`]/g)) if (!m[1].endsWith('.') && !/\.rule$/.test(m[1])) keys.add(m[1]);
     // keys chosen with ?: e.g. T(x ? 'tc.signIn' : 'tc.signUp')
