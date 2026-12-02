@@ -10,13 +10,13 @@
  * ========================================================= */
 import { t, th, esc, raw, rubyHTML, LANGS, htmlLang, hasLang, loadLang } from './i18n.js';
 import { I, lessonPickHTML, lessonGroups, highlightSQL, highlightPy, problemHTML, pyDescHTML } from './ui.js';
-import { PD_LESSONS } from './pandas.js';
+import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { qbPyOk, qbPyLessons, qbLangOf } from './battle-py.js';
 import { grade } from './engine.js';
 import { LESSONS } from './lessons.js';
 import { nowMs } from './timer.js';
 import * as backend from './backend.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles } from './battle.js';
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN } from './qbstats.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel, raidEnergy, RAID_COST } from './raid.js';
@@ -392,7 +392,31 @@ function doneHTML(b) {
   return `<section class="card qb-stage done"><div class="qbt-top"><h2>${I.trophy}${H('qb.result')}</h2><span class="tag">${H(b.mode === 'team' ? 'qb.tc.teamN' : b.mode === 'raid' ? 'raid.tc.mode' : 'qb.tc.solo', { n: b.teams })}</span></div>
       ${raid}${res.teacher ? `<p class="qbt-tres">🧑‍🏫 ${H('qb.teacherRes', { n: res.teacher.pts, k: res.teacher.ok })}</p>` : ''}${teams}${people}
       <div class="row-btns">${shown ? `<span class="tag ok">${I.check}${H('qb.tc.shown')}</span>` : `<button class="btn btn-primary" data-qbt-do="publish">${I.present}${H('qb.tc.publish')}</button>`}
-        <button class="btn btn-ghost" data-qbt-do="full">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost" data-qbt-do="again">${I.repeat}${H('qb.tc.again')}</button><button class="btn btn-ghost" data-qbt-do="clear">${I.trash}${H('qb.tc.clear')}</button></div></section>${statsHTML(C.S.klass)}`;
+        <button class="btn btn-ghost" data-qbt-do="full">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost" data-qbt-do="again">${I.repeat}${H('qb.tc.again')}</button><button class="btn btn-ghost" data-qbt-do="clear">${I.trash}${H('qb.tc.clear')}</button></div></section>${stumbleHTML(b)}${statsHTML(C.S.klass)}`;
+}
+/* ---------- 振り返り: what the class stumbled on (the worst three lessons), an example to explain on the projector ---------- */
+let ST = { bid: null, sel: 0, ex: 0, wrong: false, model: false };
+const unRuby = s => String(s).replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
+const lessonName = (k, lg) => (PD_BY_KEY[k] ? `🐍 Python ${PD_BY_KEY[k].no} · ${unRuby(t('pd.t.' + k, lg))}` : unRuby(t('L.' + k + '.title', lg)));
+const bothText = f => (BI && sec() ? `${esc(f(L()))} <small class="bi2i" lang="${htmlLang(sec())}">${esc(f(sec()))}</small>` : esc(f(L())));
+const nickOf = uid => { const m = (C.S.members || []).find(x => x.user_id === uid); return m ? m.nickname : ''; };
+function stumbleHTML(b) {
+  if (ST.bid !== b.id) ST = { bid: b.id, sel: 0, ex: 0, wrong: false, model: false };
+  const list = qbStumbles(b, C.S.qbAtt || []);
+  const head = `<h2>${I.target}${H('qb.st.title')}</h2>`;
+  if (!list.length) return `<section class="card qb-stumble">${head}<p class="muted">${H('qb.st.none')}</p></section>`;
+  const sel = Math.min(ST.sel, list.length - 1), g = list[sel], i = ST.ex % g.ex.length, ex = g.ex[i], nick = nickOf(ex.user);
+  const p = nick ? qbProblem(C.S.engine, b.lessons, ex.type, `${b.id}|${nick}`, ex.n) : null;
+  const py = !!(p && p.py), hl = py ? highlightPy : highlightSQL, text = lg => (py ? pyDescHTML(p, lg) : problemHTML(p, lg));
+  const tabs = `<div class="seg qb-st-tabs">${list.map((x, k) => `<button type="button" class="seg-b ${k === sel ? 'on' : ''}" data-qbt-do="stSel" data-i="${k}" aria-pressed="${k === sel}"><b>${k + 1}</b> ${bothText(lg => lessonName(x.lesson, lg))} <small>${H('qb.st.rate', { m: x.miss, n: x.tried })}</small></button>`).join('')}</div>`;
+  const panel = !p ? '' : `<div class="qb-st-panel"><div class="qb-st-top"><span class="qb-kind k-${ex.type}">${H('qb.type.' + ex.type)}</span><span class="muted small">${H('qb.st.ex', { i: i + 1, n: g.ex.length })}</span></div>
+      <p class="prob-text qb-st-q">${text(L())}</p>${BI && sec() ? `<p class="prob-text qb-st-q bi2" lang="${htmlLang(sec())}">${text(sec())}</p>` : ''}
+      ${ST.wrong && ex.sql ? `<div class="qb-rv-lbl">${H('qb.st.wrong')}</div><pre class="sql qb-rv-code bad">${hl(ex.sql)}</pre>` : ''}${ST.wrong && !ex.sql ? `<p class="muted small">${H('qb.st.skipped')}</p>` : ''}
+      ${ST.model ? `<div class="qb-rv-lbl">${H('qb.rv.model')}</div><pre class="sql qb-rv-code ok">${hl(py ? p.code : p.sql)}</pre>` : ''}
+      <div class="row-btns"><button type="button" class="btn btn-ghost" data-qbt-do="stWrong" aria-pressed="${ST.wrong}">${H(ST.wrong ? 'qb.st.hideWrong' : 'qb.st.showWrong')}</button>
+        <button type="button" class="btn btn-primary" data-qbt-do="stModel" aria-pressed="${ST.model}">${H(ST.model ? 'qb.st.hideModel' : 'qb.st.showModel')}</button>
+        ${g.ex.length > 1 ? `<button type="button" class="btn btn-ghost" data-qbt-do="stNext">${H('qb.st.next')}${I.next}</button>` : ''}</div></div>`;
+  return `<section class="card qb-stumble">${head}<p class="muted small">${H('qb.st.lead')}</p>${tabs}${panel}</section>`;
 }
 
 /** what a new battle takes from the class's tuning: its points, and (ボス戦) the boss's rate for the level */
@@ -470,6 +494,13 @@ export function raidEndHTML(b, r) {
 function act(what, el) {
   const c = C.S.klass; if (!c) return;
   if (/^tq/.test(what)) { tqAct(what, el); return; }
+  if (/^st[A-Z]/.test(what)) {   // 振り返り: another lesson, the next example, show the wrong answer or the model answer
+    if (what === 'stSel') Object.assign(ST, { sel: +el.dataset.i || 0, ex: 0, wrong: false, model: false });
+    else if (what === 'stNext') Object.assign(ST, { ex: ST.ex + 1, wrong: false, model: false });
+    else if (what === 'stWrong') ST.wrong = !ST.wrong;
+    else if (what === 'stModel') ST.model = !ST.model;
+    C.refreshTab(); return;
+  }
   if (what === 'csv') { downloadCsv(); return; }
   if (what === 'tunePts') { const sug = qbSuggestPts(qbStats(C.S.qbAtt || [], qbPtsOf(tuneOf(c)))); if (sug) saveTune({ pts: sug }, 'qs.saved'); return; }
   if (what === 'tunePtsSave') {

@@ -1227,6 +1227,36 @@ console.log('15c. Shorter joins');
   console.log(`   ${made} python battle problems`);
 }
 
+/* ---------- 15p. 振り返り: the class's stumbles (the teacher), a student's misses into today's review ---------- */
+{
+  const QB = await import('../js/battle.js'), M = await import('../js/mastery.js');
+  const T0 = Date.parse('2026-12-02T01:00:00Z');
+  const row = (u, n, ok, reason, sql, s, bid = 'b1') => ({ user_id: u, problem_id: `qb:${bid}:${n}`, ok, reason, sql, created_at: new Date(T0 + s * 1000).toISOString() });
+  const rows = [
+    row('u1', 0, false, 'write:where:9000', 'SELECT * FROM t WHERE a = 1', 10), row('u1', 0, false, 'skip:write:where:20000', null, 30),   // wrong, then left
+    row('u2', 0, false, 'skip:fill:where:5000', null, 12),                                                                              // left without an answer
+    row('u3', 0, false, 'order:where:5000', 'SELECT a', 14), row('u3', 0, true, 'order:where:8000', 'SELECT * FROM t WHERE a = 2', 18),   // wrong, then right
+    row('u4', 0, true, 'choice:where:3000', 'x', 15),
+    row('u1', 1, true, 'write:sort:1', '', 40), row('u2', 1, true, 'write:sort:1', '', 41), row('u3', 1, false, 'write:sort:1', 'bad', 42),
+    row('u1', 2, false, 'write:agg:1', 'bad', 50), row('u2', 2, false, 'write:agg:1', 'bad', 51),   // 2 tried: too few
+    row('u1', 0, false, 'write:where:1', 'other battle', 5, 'b2'), { user_id: 'u1', problem_id: 'qb:b1:join', ok: true, reason: 'join', created_at: new Date(T0).toISOString() }
+  ];
+  const st = QB.qbStumbles({ id: 'b1' }, rows);
+  if (st.length !== 2 || st[0].lesson !== 'where' || st[0].tried !== 4 || st[0].miss !== 3 || st[1].lesson !== 'sort' || st[1].tried !== 3 || st[1].miss !== 1) err(`stumbles: the lessons are wrong ${JSON.stringify(st.map(x => [x.lesson, x.tried, x.miss]))}`);
+  const ex = (st[0] || { ex: [] }).ex;
+  if (ex.length !== 3 || ex[0].sql !== 'SELECT a' || ex[1].sql !== 'SELECT * FROM t WHERE a = 1' || !ex[2].skip || ex[2].user !== 'u2') err('stumbles: the examples are not in order (wrong answers first, the latest first)');
+  if (QB.qbStumbles({ id: 'b1' }, rows, { min: 2, top: 1 }).length !== 1 || QB.qbStumbles({ id: 'b1' }, rows, { min: 2 })[0].lesson !== 'agg') err('stumbles: min / top are not used');
+  // a student's misses → today's review, also in a lesson not finished yet (only the patterns the battle sent)
+  const t = new Date(2026, 11, 2).getTime(), topics = M.patternsOf('where', eng).list, k = `where|${topics[0]}`;
+  const pat = M.patFromBattle({}, [k], t), w = M.patWaiting({ lessons: {}, pat }, t, eng);
+  if (!pat[k] || pat[k].due !== t || !pat[k].qb || pat[k].ng !== 1) err('review: a missed pattern is not put in today');
+  if (w.due.length !== 1 || w.due[0].key !== k || w.fresh.length) err(`review: an unfinished lesson shows more than the battle sent (${w.due.length} due, ${w.fresh.length} new)`);
+  const w2 = M.patWaiting({ lessons: { where: { done: t - 86400000 } }, pat }, t, eng);
+  if (w2.due.length !== 1 || w2.fresh.length !== topics.length - 1) err('review: a finished lesson lost its new patterns');
+  if (M.patWaiting({ lessons: {}, pat: {} }, t, eng).due.length) err('review: patterns appear without a battle');
+  console.log('   battle review: the class\'s stumbles, misses into today\'s review');
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {
