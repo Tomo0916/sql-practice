@@ -3226,5 +3226,7 @@ export default {
   "qb.st.hideModel": "Masquer la réponse modèle",
   "qb.st.wrong": "Une réponse fausse (anonyme)",
   "qb.st.skipped": "Ce problème a été passé sans réponse.",
-  "qb.st.none": "Aucune leçon ne ressort (une leçon apparaît ici dès qu’elle a des réponses à 3 problèmes ou plus)."
+  "qb.st.none": "Aucune leçon ne ressort (une leçon apparaît ici dès qu’elle a des réponses à 3 problèmes ou plus).",
+  "qb.tc.soundOn": "Son : activé",
+  "qb.tc.soundOff": "Son : coupé"
 };

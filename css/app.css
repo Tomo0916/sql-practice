@@ -2657,3 +2657,7 @@ body.map-full .map-card { bottom: 12px; }
 :fullscreen .qb-stumble .qb-rv-code { font-size: 1.4rem; }
 
 .qb-stumble { margin-top: 14px; }
+/* 効果音: the switch in the corner of the teacher's battle stage */
+.qbt-snd { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.qbt-snd:not(.on) { opacity: .7; }
+.qbt-top .qbt-snd svg { width: 1.1em; height: 1.1em; }

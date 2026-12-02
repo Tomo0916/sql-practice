@@ -3226,5 +3226,7 @@ export default {
   "qb.st.hideModel": "Ẩn đáp án mẫu",
   "qb.st.wrong": "Một câu sai (không tên)",
   "qb.st.skipped": "Bài này đã bị bỏ qua mà không trả lời.",
-  "qb.st.none": "Không có bài nào nổi bật (một bài sẽ hiện ở đây khi có câu trả lời cho từ 3 bài trở lên)."
+  "qb.st.none": "Không có bài nào nổi bật (một bài sẽ hiện ở đây khi có câu trả lời cho từ 3 bài trở lên).",
+  "qb.tc.soundOn": "Âm thanh: bật",
+  "qb.tc.soundOff": "Âm thanh: tắt"
 };

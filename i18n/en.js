@@ -3227,5 +3227,7 @@ export default {
   "qb.st.hideModel": "Hide the model answer",
   "qb.st.wrong": "A wrong answer (no names)",
   "qb.st.skipped": "This problem was skipped without an answer.",
-  "qb.st.none": "No lesson stood out (a lesson shows here once it has answers to 3 or more problems)."
+  "qb.st.none": "No lesson stood out (a lesson shows here once it has answers to 3 or more problems).",
+  "qb.tc.soundOn": "Sound: on",
+  "qb.tc.soundOff": "Sound: off"
 };

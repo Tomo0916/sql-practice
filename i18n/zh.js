@@ -3226,5 +3226,7 @@ export default {
   "qb.st.hideModel": "隐藏示范答案",
   "qb.st.wrong": "错误示例（不显示名字）",
   "qb.st.skipped": "这道题没有作答就被跳过了。",
-  "qb.st.none": "没有特别容易卡住的题（某课程有 3 道以上的作答时才会显示）。"
+  "qb.st.none": "没有特别容易卡住的题（某课程有 3 道以上的作答时才会显示）。",
+  "qb.tc.soundOn": "音效：开",
+  "qb.tc.soundOff": "音效：关"
 };
