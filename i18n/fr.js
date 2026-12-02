@@ -3233,5 +3233,9 @@ export default {
   "qb.tc.split.skill": "Équilibrées par niveau",
   "qb.tc.split.random": "Au hasard",
   "qb.tc.shuffleSkill": "Rééquilibrer par niveau",
-  "qb.tc.splitNote": "Les équipes sont équilibrées par niveau (d’après les points des batailles précédentes et les problèmes résolus dans les leçons)."
+  "qb.tc.splitNote": "Les équipes sont équilibrées par niveau (d’après les points des batailles précédentes et les problèmes résolus dans les leçons).",
+  "qb.tc.qrTitle": "Scannez pour participer",
+  "qb.tc.qrSub": "Cela ouvre cette bataille (les personnes hors de la classe rejoignent d’abord la classe).",
+  "qb.tc.pyReady": "Python prêt : {n} / {m}",
+  "qb.tc.pyReadySub": "Mieux vaut démarrer quand tout le monde est prêt (le premier chargement sur un appareil prend un moment)."
 };

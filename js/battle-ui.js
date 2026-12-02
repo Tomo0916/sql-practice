@@ -10,7 +10,7 @@ import { today } from './store.js';
 import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
@@ -284,7 +284,7 @@ export function battleHTML() {
   const joined = joinedHere(b);   // 参加: only the students who said so (the 参加する button)
   const left = ph === 'run' ? b.end - nowMs() : 0;
   const py = qbPyLessons(b.lessons).length > 0;
-  if (py && joined && ph !== 'done') pyWarm();   // Python in the battle: loaded while the student waits (全部入力 runs it; the others check with it)
+  if (py && joined && ph !== 'done') { pyWarm(); pyReadyLog(b); }   // Python in the battle: loaded while the student waits (全部入力 runs it; the others check with it)
   const head = `<div class="qb-head"><h1>${I.trophy}${H(qbTitleKey(b))}</h1>
       ${b.mode === 'team' ? (tm !== null ? teamTag(tm) : `<span class="tag">${H('qb.noTeamShort')}</span>`) : b.mode === 'raid' ? `<span class="tag raid-tag">⚔ ${H('raid.tc.mode')}</span>` : `<span class="tag">${H('qb.solo')}</span>`}
       <span class="qb-score">${H('qb.score')} <b>${r.score}</b></span>
@@ -340,8 +340,14 @@ function waitHTML(b, tm) {
 let pyStatOn = false;
 function pyStatHTML(b) {
   if (!qbPyLessons(b.lessons).length) return '';
-  if (!pyStatOn) { pyStatOn = true; onPyState(() => { const el = document.getElementById('qb-pystat'); if (el) el.innerHTML = pyStatInner(); }); }
+  if (!pyStatOn) { pyStatOn = true; onPyState(() => { const el = document.getElementById('qb-pystat'); if (el) el.innerHTML = pyStatInner(); const x = qbOf(C.S.klass); if (x) pyReadyLog(x); }); }
   return `<p class="qb-pystat muted small" id="qb-pystat">${pyStatInner()}</p>`;
+}
+/** Python ready on this device (once a battle): the teacher's screen counts it */
+function pyReadyLog(b) {
+  if (pyState() !== 'ready' || !joinedHere(b) || !qbPyLessons(b.lessons).length || qbPhase(b) === 'done') return;
+  const r = rec(b); if (r.pyOk) return;
+  r.pyOk = true; C.save(); log(qbPyRow(b.id));
 }
 const pyStatInner = () => (pyState() === 'ready' ? `🐍 ${H('qb.py.ready')}` : pyState() === 'failed' ? `🐍 ${H('pd.failed')}` : `<i class="spin" aria-hidden="true"></i>🐍 ${H('qb.py.loading')}`);
 const tplayNote = b => (b.tplay ? `<p class="qb-you">🧑‍🏫 ${H(b.mode === 'raid' && b.boss === 'teacher' ? 'qb.tplayBossS' : b.mode === 'raid' ? 'qb.tplayPartyS' : 'qb.tplayRivalS')}</p>` : '');

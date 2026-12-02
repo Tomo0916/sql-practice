@@ -245,6 +245,8 @@ export function qbTeacherPts(b) {
 export const isQbRow = a => /^qb:/.test((a && a.problem_id) || '');
 /** a student opened the battle (taking part, with or without points) */
 export const qbJoinRow = bid => ({ problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason: 'join', sql: null });
+/** Python is ready on this student's device (a battle with Python): the teacher counts them before the start */
+export const qbPyRow = bid => ({ problem_id: `qb:${bid}:py`, lesson: 'battle', stage: 'review', ok: true, reason: 'py', sql: null });
 /** an answer: ok, the kind, the lesson and the time it took (ms, from the problem shown) in reason ("write:where:23450"), the SQL */
 const msOf = ms => (Number.isFinite(ms) && ms >= 0 ? `:${Math.min(Math.round(ms), 3600000)}` : '');
 export const qbRow = (bid, n, type, ok, lesson, sql, ms) => ({ problem_id: `qb:${bid}:${n}`, lesson: 'battle', stage: 'review', ok: !!ok, reason: `${type}:${lesson || ''}${msOf(ms)}`.slice(0, 40), sql: sql ? String(sql).slice(0, 2000) : null });
