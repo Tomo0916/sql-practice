@@ -113,7 +113,7 @@ function openCard(id) {
     const l = LESSON_BY_KEY[s.key];
     body = `<p class="map-card-k">${H('map.r.' + g.ch)} · ${esc(String(s.no))}</p><h3>${lessonTitleHTML(l, C.L())}</h3>
       <p class="map-card-st ${s.done ? 'done' : s.started ? 'started' : ''}">${esc(stateText(s))}${s.assigned ? ` · ${H('map.assigned')}` : ''}</p>${s.due ? `<p class="small">${H('map.due')}</p>` : ''}
-      <div class="row-btns"><a class="btn btn-primary" href="#/l/${s.key}/0">${I.play || ''}${H('map.go')}</a>${s.due ? `<a class="btn" href="#/review">${I.repeat || ''}${H('map.reviewGo')}</a>` : ''}<button class="btn btn-ghost" data-act="mapClose">${H('map.close')}</button></div>`;
+      <div class="row-btns"><a class="btn btn-primary" href="#/l/${s.key}/0">${I.play || ''}${H('map.go')}</a>${!s.done && C.exOk && C.exOk(s.key) ? `<a class="btn" href="#/ex/${s.key}">🎯 ${H('ex.btnShort')}</a>` : ''}${s.due ? `<a class="btn" href="#/review">${I.repeat || ''}${H('map.reviewGo')}</a>` : ''}<button class="btn btn-ghost" data-act="mapClose">${H('map.close')}</button></div>`;
   }
   card.innerHTML = body; card.hidden = false;
   document.querySelectorAll('.mp-spot.sel').forEach(x => x.classList.remove('sel'));

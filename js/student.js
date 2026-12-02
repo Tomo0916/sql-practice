@@ -56,6 +56,8 @@ import { pzRec, pzCheckIds } from './pz.js';
 import { installPy, pyRoute, pyHTML, pyMount, pyActions, pyQuickHTML, pyPrepare } from './py-ui.js';
 import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './tables-ui.js';
+import { installExempt, exemptHTML, exStart, exAnswer, exAgain, exLinkHTML, exWhyNot } from './exempt-ui.js';
+import { exDone, exMark, isExRow } from './exempt.js';
 
 const S = {
   settings: loadSettings(null),
@@ -123,8 +125,10 @@ const isSolved = id => (inRound(String(id).split(':')[0]) ? !!roundMap()[id] : s
 /** the class's own problem format applies to the lessons the class assigned */
 const formatOf = lesson => (S.klass && S.klass.format && (S.klass.lessons || []).includes(lesson.key) ? S.klass.format : null);
 const problemsOf = lesson => S.engine.lessonProblems(lesson, setCode(), formatOf(lesson));
-const stateOf = lesson => lessonState(inRound(lesson.key) ? { solved: roundMap() } : S.progress, problemsOf(lesson));
-const ownStateOf = lesson => lessonState(S.progress, problemsOf(lesson));
+/* 免除 (exempt.js): a lesson passed by its 理解テスト counts as done, here and in the class's round */
+const withEx = (st, key) => (!st.done && exDone(S.progress, key) ? Object.assign({}, st, { done: true, ex: true }) : st);
+const stateOf = lesson => withEx(lessonState(inRound(lesson.key) ? { solved: roundMap() } : S.progress, problemsOf(lesson)), lesson.key);
+const ownStateOf = lesson => withEx(lessonState(S.progress, problemsOf(lesson)), lesson.key);
 function stageLabelH(p) {
   if (p.stage === 'demo') return H('stage.demo');
   if (p.stage === 'fill') return H('stage.fill');
@@ -152,6 +156,7 @@ function parseRoute() {
   if (h[0] === 'drill') return { view: 'session', kind: 'drill', key: LESSON_BY_KEY[h[1]] ? h[1] : null };
   if (h[0] === 'level') return { view: 'session', kind: 'level', sub: h[1] === 'test' || h[1] === 'go' ? h[1] : null };
   if (h[0] === 'rank') { const t = rankParse(`${h[1]}-${h[2]}`); return { view: 'session', kind: 'rank', test: t ? rankKey(t.ch, t.tier) : null }; }
+  if (h[0] === 'ex' && LESSON_BY_KEY[h[1]]) return { view: 'session', kind: 'exempt', key: h[1] };   // a lesson's 理解テスト (免除)
   if (h[0] === 'basics' && h[1] === 'mix') return { view: 'session', kind: 'bsmix', go: h[2] === 'go' || h[2] === 'task', task: h[2] === 'task' };
   if (h[0] === 'basics') return { view: 'session', kind: 'basics', step: BASIC_BY_KEY[h[1]] ? h[1] : null };
   if (h[0] === 'table') return { view: 'session', kind: 'table', ds: h[1] || null };
@@ -221,7 +226,8 @@ function current() {
     return { lesson: LESSON_BY_KEY[prob.lesson], probs: items, prob };
   }
   if (r.view === 'session' && r.kind === 'battle') return battleCurrent();   // the quiz battle: the problem on screen, if any
-  if (r.view === 'session' && S.session && S.session.kind === 'rank' && S.session.phase !== 'run') return null;   // a rank test: the start, countdown and result screens
+  if (r.view === 'session' && S.session && S.session.kind === 'rank' && S.session.phase !== 'run') return null;
+  if (r.view === 'session' && r.kind === 'exempt' && !(S.session && S.session.kind === 'exempt' && S.session.phase === 'run')) return null;   // 理解テスト: the start and the result   // a rank test: the start, countdown and result screens
   if (r.view === 'session' && S.session && S.session.i < S.session.items.length && (r.kind !== 'check' || (S.session.kind === 'check' && S.session.code === r.code))) {   // not on the finish screen
     const prob = S.session.items[S.session.i];
     return { lesson: LESSON_BY_KEY[prob.lesson], probs: S.session.items, prob };
@@ -362,7 +368,7 @@ function lessonLinkHTML(l) {
   const st = stateOf(l);
   return `<li><a class="lesson-link ${st.done ? 'done' : ''}" href="#/l/${l.key}/0">
     <span class="lesson-num">${st.done ? '✓' : l.no}</span>
-    <span class="lesson-name">${lessonTitleHTML(l, L())}</span>
+    <span class="lesson-name">${lessonTitleHTML(l, L())}${st.ex ? ` <small class="ex-tag">${H('ex.tag')}</small>` : ''}</span>
     <span class="dots" aria-label="${st.count}/${st.solved.length}">${problemsOf(l).map((p, i) => `<i class="${p.stage === 'demo' ? 'demo ' : ''}${st.solved[i] ? 'on' : ''}"></i>`).join('')}</span>
   </a></li>`;
 }
@@ -542,8 +548,9 @@ function lessonHTML() {
       <div class="plist-title"><span>${H('lesson.problems')}</span><span>${st.count}/${probs.length}</span></div>
       ${probs.map(p => `<a class="pitem st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}" href="#/l/${lesson.key}/${p.idx}" ${p.idx === prob.idx ? 'aria-current="page"' : ''}>
         <span class="ck"></span><span class="pt"><b>${stageLabelH(p)}</b><span>${esc(p.stage === 'demo' ? T('stage.demoSub') : themeName(p, L()))}</span></span></a>`).join('')}
-      ${st.done ? `<div class="done-banner">✓ ${H('lesson.done')}</div>` : `<div class="rule">${H(probs.some(p => p.fmt) ? 'lesson.ruleAll' : lesson.kind === 'quiz' ? 'lesson.ruleQuiz' : stagesOf(lesson).includes('order') ? 'lesson.rule' : 'lesson.ruleNoOrder')}</div>`}
+      ${st.done ? `<div class="done-banner">✓ ${H(st.ex ? 'ex.doneBanner' : 'lesson.done')}</div>` : `<div class="rule">${H(probs.some(p => p.fmt) ? 'lesson.ruleAll' : lesson.kind === 'quiz' ? 'lesson.ruleQuiz' : stagesOf(lesson).includes('order') ? 'lesson.rule' : 'lesson.ruleNoOrder')}</div>`}
     </nav>
+    ${st.done ? '' : exLinkHTML(lesson)}
     ${PRACTICE && levelsOf(lesson.key).length > 1 ? `<a class="card drill-link" href="#/practice/${lesson.key}"><span class="drill-ic">🎚</span><span><b>${H('pr.btn')}</b><small class="muted">${H('pr.btnSub', { n: levelsOf(lesson.key).length })}</small></span>${I.next}</a>` : ''}
     ${PRACTICE && S.engine.drillLessons().has(lesson.key) ? `<a class="card drill-link" href="#/drill/${lesson.key}"><span class="drill-ic">⇅</span><span><b>${H('drill.btn')}</b><small class="muted">${H('drill.count', { n: (S.progress.drill || {})[lesson.key] || 0 })}</small></span>${I.next}</a>` : ''}
     <div class="lesson-nav">
@@ -604,6 +611,7 @@ function sessionHTML() {
   if (kind === 'prac') return pracHTML();
   if (kind === 'level') return levelHTML();
   if (kind === 'rank') return rankHTML();
+  if (kind === 'exempt') return exemptHTML();
   if (kind === 'battle') return battleHTML();
   if (kind === 'basics') return basicsHTML();
   if (kind === 'bsmix') return bsMixHTML();
@@ -2322,6 +2330,7 @@ function record(prob, ok, run, sql) {
     const ses = S.session;
     if (ses && (ses.kind === 'check' || (ses.kind === 'level' && ses.sub === 'test')) && ses.done[prob.id] === undefined) { ses.done[prob.id] = ok; ses.ans[prob.id] = String(sql).slice(0, 2000); }
     if (prob.qb) qbAnswer(prob, ok, run, sql);   // the quiz battle: points for a right answer
+    if (prob.ex && ses && ses.kind === 'exempt') exAnswer(prob, ok, run);   // a lesson's 理解テスト
     if (ses && ses.kind === 'rank' && prob.rank && ses.phase === 'run' && !ses.done[prob.id]) {   // a rank test: a wrong check is a miss; a right one moves on
       if (ok) { ses.done[prob.id] = true; setTimeout(rkNext, 450); }
       else { if (!(prob.typed && run.error)) ses.miss[prob.id] = (ses.miss[prob.id] || 0) + 1; setTimeout(() => { if (S.session === ses) render(); }, 0); }   // a typed SQL that does not run (a typo) is not a miss
@@ -2426,6 +2435,8 @@ function checkOrder() {
  * ========================================================= */
 const actions = {
   rkGo() { rkStart(S.route.test); },
+  exGo() { exStart(); },
+  exAgain() { exAgain(); },
   rkScope(el) { rkScope(el.dataset.v); },
   rkPass() { const ses = S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return; const p = ses.items[ses.i]; if (!ses.done[p.id]) ses.pass[p.id] = true; saveDraft(); rkNext(); },
   rkAgain() { const t = S.session && S.session.test; rkStopTick(); S.session = null; if (t && S.route.test === t) rkStart(t); else render(); window.scrollTo(0, 0); },   // again: straight to the countdown
@@ -2857,7 +2868,7 @@ async function doSetPin(f) {
 }
 /** bring back this student's record from the class's server log (solved problems and the answers that were right) */
 /** rows of the class log that are not answers to problems: the level, the rank tests, the class tasks, the quiz battles */
-const isMetaRow = a => isLevelRow(a) || isRankRow(a) || isAsRow(a) || isQuestRow(a) || /^qb:/.test((a && a.problem_id) || '');
+const isMetaRow = a => isLevelRow(a) || isRankRow(a) || isAsRow(a) || isQuestRow(a) || isExRow(a) || /^qb:/.test((a && a.problem_id) || '');
 /** the HackerRank / paiza practice (クエスト) in the class log: what is there comes onto this device, what is only here is sent */
 async function questSync() {
   let rows;
@@ -2904,6 +2915,7 @@ async function restoreFromServer() {
     const x = [...levelsFromLog(rows).values()][0];
     if (x) { const at = new Date(x.at).getTime(); S.progress.level = { lv: x.lv, prof: LV_CHAPTERS.map((c, i) => (x.prof[i] === undefined ? null : x.prof[i])), fmt: 0, streak: 0, ptr: 0, at, upd: at, rounds: 0 }; Store.set('sqln.levelSent', `${S.klass.id}|${levelTag(S.progress.level)}|${at}`); changed = true; }
   }
+  rows.filter(a => a.ok && isExRow(a) && LESSON_BY_KEY[a.problem_id.slice(3)]).forEach(a => { if (exMark(S.progress, a.problem_id.slice(3), new Date(a.created_at).getTime())) changed = true; });   // 免除 on another device
   rows.filter(a => a.ok && !isMetaRow(a)).forEach(a => {
     if (mine.has(a.problem_id) && markRound(a.problem_id, new Date(a.created_at).getTime())) changed = true;
     if (!S.progress.solved[a.problem_id]) { S.progress.solved[a.problem_id] = new Date(a.created_at).getTime(); changed = true; }
@@ -3059,11 +3071,12 @@ function updateBanner() {
 (async function start() {
   installTables(); setTablesLang(L);
   installHr({ S, L, save, render, asgHr: asgHrCheck, logQuest });
-  installMap({ S, L, render, stateOf });
+  installMap({ S, L, render, stateOf, exOk: key => !exWhyNot(key) });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
   installHero({ S, render, save, backend, toast });
   installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();
+  installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });
   installRank({ S, render, save, avatar: nick => { const x = classHeroMap().get(nick); return x ? heroSVG(x, 28, esc(nick)) : ''; }, chName, workspaceHTML, asgHit, ruCleared: (ch, tier) => !!S.klass && asgList(S.klass).some(it => it.type === 'rankup' && it.ref === ch && ((((asgRec(it.id) || {}).t) || {})[tier] || {}).clear) });
   installPy({ S, L, save, render, asgHit,
     // a Python problem of a quick test: recorded like the SQL ones (false = it did not count: the time is over)

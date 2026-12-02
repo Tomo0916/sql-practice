@@ -2669,3 +2669,16 @@ body.map-full .map-card { bottom: 12px; }
 .qbt-pyready { margin: 4px 0; } .qbt-pyready.all { color: var(--ok); font-weight: 700; }
 :fullscreen .qbt-qr { width: 220px; height: 220px; }
 @media (max-width: 560px) { .qbt-qrbox { flex-direction: column; align-items: flex-start; } }
+/* 理解テストで免除 (exempt-ui.js) */
+.ex-link .drill-ic { font-size: 1.3rem; }
+.ex-link .ex-last { display: block; }
+.ex-tag { display: inline-block; font-size: .7rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 99px; padding: 0 7px; margin-left: 4px; vertical-align: middle; }
+.ex-bar h1 small { font-size: .85rem; font-weight: 600; margin-left: 6px; }
+.ex-miss { font-weight: 700; color: var(--ink-2); } .ex-miss.on { color: var(--bad); }
+.ex-ready .rk-rules li { margin: 4px 0; }
+.ex-result { text-align: center; } .ex-big { font-size: 3rem; line-height: 1.2; margin: 6px 0; }
+.ex-result.pass h2 { color: var(--ok); }
+.ex-result .row-btns { justify-content: center; }
+.live-grid td.lc.ex { background: var(--accent-soft); color: var(--accent); font-size: .7rem; font-weight: 700; }
+.ex-chip { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 1px 8px; font-weight: 700; }
+.ex-result { padding-top: 20px; }

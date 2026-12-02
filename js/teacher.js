@@ -21,6 +21,7 @@ import { installExplain, explainTcHTML, explainActions, explainInput, explainKey
 import { installBattleTc, battleTcHTML, battleEnsure } from './battle-tc.js';
 import { isQbRow } from './battle.js';
 import { isQuestRow, questsByUser } from './questlog.js';
+import { isExRow, exByUser, exClassOk } from './exempt.js';
 import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
@@ -631,6 +632,8 @@ function assignHTML(c) {
     <div class="fld"><span>${H('home.orderLabel')}</span>
       ${['free', 'app', 'book'].map(v => `<label class="chk"><input type="radio" name="order" value="${v}" ${orderOf(c) === v ? 'checked' : ''}><span><b>${H(v === 'free' ? 'tc.orderFree' : 'home.order.' + v)}</b></span></label>`).join('')}
       <small class="muted">${H('tc.orderTip')}</small></div>
+    <div class="fld"><span>${H('ex.tc.label')}</span>
+      <label class="chk"><input type="checkbox" name="exempt" ${exClassOk(c) ? 'checked' : ''}><span><b>${H('ex.tc.allow')}</b> <small class="muted">${H('ex.tc.allowTip')}</small></span></label></div>
     <div class="actions"><button class="btn btn-primary">${I.check}${H('tc.saveAssign')}</button><span class="muted small">${H('tc.liveTip')}</span></div>
     <hr>
     <div class="fld"><span>${H('tc.previewTitle')}</span><small class="muted">${H('tc.previewTip')}</small>
@@ -675,7 +678,8 @@ function sendMakeHTML(c) {
 function lessonProgress(c) {
   const all = classProblems(c).flatMap(g => g.probs), ok = new Set();
   countable(visibleAttempts()).forEach(a => { if (a.ok) ok.add(a.user_id + '|' + a.problem_id); });
-  return { n: all.length, of: m => all.filter(p => ok.has(m.user_id + '|' + p.id)).length };
+  const exm = exByUser(S.exAtt || []);   // 免除: a lesson passed by its 理解テスト counts as all done
+  return { n: all.length, of: m => all.filter(p => ok.has(m.user_id + '|' + p.id) || (exm.get(m.user_id) && exm.get(m.user_id).has(p.lesson))).length };
 }
 /** one cell of the table: [text, state] state = done | mid | none */
 function sendCell(it, m) {
@@ -958,16 +962,17 @@ function liveHTML(c) {
   const atts = countable(visibleAttempts());
   const cell = {}; // user|problem → {ok, n}
   atts.forEach(a => { const k = a.user_id + '|' + a.problem_id; const x = cell[k] || (cell[k] = { ok: false, n: 0, onTime: false }); if (a.ok) { x.ok = true; if (!a.late) x.onTime = true; } else x.n++; });
-  const all = groups.flatMap(g => g.probs);
-  const solvedBy = p => S.members.filter(m => (cell[m.user_id + '|' + p.id] || {}).ok).length;
+  const all = groups.flatMap(g => g.probs), exm = exByUser(S.exAtt || []), exOf = (m, p) => !!(exm.get(m.user_id) && exm.get(m.user_id).has(p.lesson));   // 免除: the lesson passed by its 理解テスト
+  const solvedBy = p => S.members.filter(m => (cell[m.user_id + '|' + p.id] || {}).ok || exOf(m, p)).length;
   const act = activity(all, visibleAttempts());   // looking back also counts as being active
-  const doneOf = m => all.filter(p => (cell[m.user_id + '|' + p.id] || {}).ok).length;
+  const doneOf = m => all.filter(p => (cell[m.user_id + '|' + p.id] || {}).ok || exOf(m, p)).length;
   const members = S.liveSort === 'progress' ? S.members.slice().sort((a, b) => doneOf(b) - doneOf(a)) : S.members;
   const rows = members.map(m => {
     const done = doneOf(m);
     const st = act.state(m.user_id, done === all.length), cur = act.cur.get(m.user_id);
     return `<tr class="${st.kind === 'idle' && st.min < 90 ? 'idle' : ''}"><th class="who">${whoHTML(m, st)}</th><td class="n sum">${done}/${all.length}</td>${groups.map(g => g.probs.map(p => {
       const x = cell[m.user_id + '|' + p.id];
+      if (!(x && x.ok) && exOf(m, p)) return `<td class="lc ok ex ${p.idx === 0 ? 'first' : ''}" title="${esc(T('ex.tc.cell'))}">${p.idx === 0 ? esc(T('ex.tc.short')) : ''}</td>`;
       const late = x && x.ok && !x.onTime;   // solved only after the timer ended
       const cls = (!x ? '' : late ? 'ok late' : x.ok ? 'ok' : 'bad') + (cur === p.id ? ' cur' : '');
       return `<td class="lc ${cls} ${p.idx === 0 ? 'first' : ''}" title="${esc(stageName(p) + (late ? ' · ' + T('tc.late') : '') + (cur === p.id ? ' · ' + T('tc.cur') : ''))}">${!x ? '' : x.ok ? (late ? '⏱' : '✓') : x.n}</td>`;
@@ -1233,7 +1238,7 @@ function membersHTML(c) {
   const solved = {};
   S.attempts.filter(a => a.ok).forEach(a => { (solved[a.user_id] = solved[a.user_id] || new Set()).add(a.problem_id); });
   const last = {};
-  [S.attempts, S.qAtt, S.lvAtt, S.tAtt, S.rkAtt, S.asAtt, S.qbAtt, S.qsAtt].forEach(list => (list || []).forEach(a => { if (!last[a.user_id] || a.created_at > last[a.user_id]) last[a.user_id] = a.created_at; }));
+  [S.attempts, S.qAtt, S.lvAtt, S.tAtt, S.rkAtt, S.asAtt, S.qbAtt, S.qsAtt, S.exAtt].forEach(list => (list || []).forEach(a => { if (!last[a.user_id] || a.created_at > last[a.user_id]) last[a.user_id] = a.created_at; }));
   const lv = levelsFromLog(S.lvAtt || []), counts = Array.from({ length: LV_MAX + 1 }, (_, i) => S.members.filter(m => lv.has(m.user_id) && lv.get(m.user_id).lv === i).length);
   const lvCell = m => { const x = lv.get(m.user_id); if (!x) return '<span class="muted">—</span>';
     return `<span class="lv-chip">Lv.${x.lv}</span><span class="lv-dots" title="${esc(LV_CHAPTERS.map((k, i) => `${T('ch.' + k).replace(/\{([^|}]+)\|[^}]+\}/g, '$1')}: ${x.prof[i] === null || x.prof[i] === undefined ? '–' : Math.min(LV_PER, x.prof[i]) + '/' + LV_PER}`).join('\n'))}">${LV_CHAPTERS.map((k, i) => `<i class="${i < x.lv || passed(x.prof[i]) ? 'ok' : x.prof[i] === null || x.prof[i] === undefined ? '' : 'bad'}"></i>`).join('')}</span>`; };
@@ -1252,6 +1257,9 @@ function membersHTML(c) {
   const avCell = m => { const x = heroCol && rkTot.heroes.get(m.nickname); return x ? `<span class="tc-av">${heroSVG(x, 36, esc(m.nickname))}<button class="btn btn-ghost btn-xs" data-act="heroReset" data-u="${m.user_id}" title="${esc(T('hero.tc.resetTip'))}">${I.reset}${H('hero.tc.reset')}</button></span>` : '<span class="muted">—</span>'; };
   // HackerRank (practice solved, the mock test's best) and paiza (the level reached), from the class log
   const qs = questsByUser(S.qsAtt || []);
+  const exm = exByUser(S.exAtt || []), exTries = new Map(); (S.exAtt || []).forEach(a => exTries.set(a.user_id, (exTries.get(a.user_id) || 0) + 1));
+  const exCell = m => { const s = exm.get(m.user_id); if (!s || !s.size) return exTries.get(m.user_id) ? `<span class="muted">${H('ex.tc.tried', { n: exTries.get(m.user_id) })}</span>` : '<span class="muted">—</span>';
+    return `<span class="ex-chip" title="${esc([...s].map(k => plainT('L.' + k + '.title')).join('\n'))}">${H('ex.tc.n', { n: s.size })}</span>`; };
   const qsCell = m => { const x = qs.get(m.user_id); if (!x) return '<span class="muted">—</span>';
     return `<span class="qs-chip">HackerRank <b>${x.hr}/${x.of}</b>${x.mock !== null ? ` · ${H('qs.mock', { n: x.mock })}` : ''}</span> <span class="qs-chip">paiza ${x.pzN ? `${x.pz ? `<b>${H('qs.pzLv', { n: x.pz })}</b> ` : ''}<small class="muted">${H('qs.pzN', { n: x.pzN })}</small>` : '<span class="muted">—</span>'}</span>`; };
   const rkCell = m => { const cells = tests.map(k => { const r = boards[k].find(x => x.user === m.user_id); return r ? `<span class="rk-chip"><small>${testName(k)}</small> <span class="rk-badge sm r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''}</span>` : ''; }).filter(Boolean);
@@ -1259,8 +1267,8 @@ function membersHTML(c) {
   const board = tests.length ? `<div class="rk-board">${tests.map(k => `<div class="card"><h3>🏅 ${testName(k)}</h3>${rkStats(boards[k])}<ol>${boards[k].map(r => `<li><b>${esc(nick[r.user] || '?')}</b> <span class="rk-badge sm r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''} ${r.score} ${r.solved != null ? `<small class="muted">○${r.solved} ×${r.misses || 0}${r.passed ? ` –${r.passed}` : ''}</small>` : ''}</li>`).join('')}</ol></div>`).join('')}</div>` : '';
   return `${board ? `<section class="card rk-sec"><h2>${H('rk.board')}</h2><p class="muted small">${H('rk.boardSub')}</p>${board}</section>` : ''}<section class="card members">
     ${lv.size ? `<div class="lv-dist"><b>${H('lv.title')}</b>${counts.map((n, i) => `<span class="${n ? '' : 'zero'}"><small>Lv.${i}</small><b>${n}</b></span>`).join('')}<span class="zero"><small>${H('lv.notTaken')}</small><b>${S.members.filter(m => !lv.has(m.user_id)).length}</b></span></div>` : `<p class="muted small">${H('lv.teacherNote')}</p>`}
-    <table class="wtable"><thead><tr><th>${H('class.nickname')}</th>${heroCol ? `<th>${H('hero.tc.avatar')}</th>` : ''}<th>${H('lv.title')}</th><th>${H('rk.title')}</th><th>${H('qs.col')}</th><th>${H('tc.joined')}</th><th>${H('tc.lastActive')}</th><th class="n">${H('home.solved')}</th><th>${H('tc.pin')}</th><th></th></tr></thead>
-    <tbody>${S.members.map(m => `<tr><td><b>${esc(m.nickname)}</b></td>${heroCol ? `<td>${avCell(m)}</td>` : ''}<td>${lvCell(m)}</td><td class="small">${rkCell(m)}</td><td class="small">${qsCell(m)}</td><td class="muted small">${esc(fmtTime(m.joined_at))}</td><td class="muted small">${last[m.user_id] ? esc(fmtTime(last[m.user_id])) : '—'}</td><td class="n">${(solved[m.user_id] || new Set()).size}</td>
+    <table class="wtable"><thead><tr><th>${H('class.nickname')}</th>${heroCol ? `<th>${H('hero.tc.avatar')}</th>` : ''}<th>${H('lv.title')}</th><th>${H('rk.title')}</th><th>${H('qs.col')}</th><th>${H('ex.tc.col')}</th><th>${H('tc.joined')}</th><th>${H('tc.lastActive')}</th><th class="n">${H('home.solved')}</th><th>${H('tc.pin')}</th><th></th></tr></thead>
+    <tbody>${S.members.map(m => `<tr><td><b>${esc(m.nickname)}</b></td>${heroCol ? `<td>${avCell(m)}</td>` : ''}<td>${lvCell(m)}</td><td class="small">${rkCell(m)}</td><td class="small">${qsCell(m)}</td><td class="small">${exCell(m)}</td><td class="muted small">${esc(fmtTime(m.joined_at))}</td><td class="muted small">${last[m.user_id] ? esc(fmtTime(last[m.user_id])) : '—'}</td><td class="n">${(solved[m.user_id] || new Set()).size}</td>
       <td class="small">${pinCellHTML(m)}</td>
       <td><button class="btn btn-ghost btn-xs" data-act="removeMember" data-u="${m.user_id}">${I.trash}${H('tc.remove')}</button></td></tr>`).join('') || `<tr><td colspan="${heroCol ? 10 : 9}" class="res-empty">${H('tc.noMembers')}</td></tr>`}</tbody></table>
     <p class="muted small">${H('tc.pinNote')}</p>
@@ -1396,7 +1404,7 @@ async function load() {
 async function reloadClassData() {
   const c = S.klass;
   const [m, a, p] = await Promise.all([backend.members(c.id), backend.attempts(c.id), backend.pinStatus(c.id).catch(() => [])]);
-  S.members = m; S.attempts = a.filter(x => x.stage !== 'quick' && !isLevelRow(x) && !isTaskRow(x) && !isRankRow(x) && !isAsRow(x) && !isQbRow(x) && !isQuestRow(x)); S.qbAtt = a.filter(isQbRow); S.qsAtt = a.filter(isQuestRow); S.rkAtt = a.filter(isRankRow); S.asAtt = a.filter(isAsRow); S.qAtt = a.filter(x => x.stage === 'quick'); S.tAtt = a.filter(isTaskRow); S.lvAtt = a.filter(isLevelRow); S.pins = Object.fromEntries((p || []).map(x => [x.user_id, x]));
+  S.members = m; S.attempts = a.filter(x => x.stage !== 'quick' && !isLevelRow(x) && !isTaskRow(x) && !isRankRow(x) && !isAsRow(x) && !isQbRow(x) && !isQuestRow(x) && !isExRow(x)); S.exAtt = a.filter(isExRow); S.qbAtt = a.filter(isQbRow); S.qsAtt = a.filter(isQuestRow); S.rkAtt = a.filter(isRankRow); S.asAtt = a.filter(isAsRow); S.qAtt = a.filter(x => x.stage === 'quick'); S.tAtt = a.filter(isTaskRow); S.lvAtt = a.filter(isLevelRow); S.pins = Object.fromEntries((p || []).map(x => [x.user_id, x]));
 }
 /* live connection: shown in the class header; when it drops, it reconnects by itself and
  * reloads the answers so nothing sent in the meantime is missed */
@@ -1419,7 +1427,7 @@ async function startWatch() {
   const id = S.klass.id, gen = ++watchGen;
   let wasLost = S.conn === 'lost';
   setConn('connecting');
-  S.unwatch = await backend.watchDashboard(id, row => { const list = isQuestRow(row) ? (S.qsAtt = S.qsAtt || []) : isQbRow(row) ? (S.qbAtt = S.qbAtt || []) : isAsRow(row) ? (S.asAtt = S.asAtt || []) : isRankRow(row) ? (S.rkAtt = S.rkAtt || []) : row.stage === 'quick' ? (S.qAtt = S.qAtt || []) : isTaskRow(row) ? (S.tAtt = S.tAtt || []) : isLevelRow(row) ? (S.lvAtt = S.lvAtt || []) : S.attempts; if (!list.some(a => a.id === row.id)) list.push(row); soonRefresh(); },
+  S.unwatch = await backend.watchDashboard(id, row => { const list = isExRow(row) ? (S.exAtt = S.exAtt || []) : isQuestRow(row) ? (S.qsAtt = S.qsAtt || []) : isQbRow(row) ? (S.qbAtt = S.qbAtt || []) : isAsRow(row) ? (S.asAtt = S.asAtt || []) : isRankRow(row) ? (S.rkAtt = S.rkAtt || []) : row.stage === 'quick' ? (S.qAtt = S.qAtt || []) : isTaskRow(row) ? (S.tAtt = S.tAtt || []) : isLevelRow(row) ? (S.lvAtt = S.lvAtt || []) : S.attempts; if (!list.some(a => a.id === row.id)) list.push(row); soonRefresh(); },
     async () => { try { await reloadClassData(); } catch (e) { S.members = await backend.members(id); } soonRefresh(); },   // a student who came back on another device brings their answers along
     async status => {
       if (gen !== watchGen) return;   // an old connection
@@ -1779,7 +1787,7 @@ const actions = {
   },
   async clearAttempts() {
     if (!confirm(T('tc.clearConfirm'))) return;
-    try { await backend.clearAttempts(S.klass.id); S.attempts = []; S.qAtt = []; S.lvAtt = []; S.tAtt = []; S.rkAtt = []; S.asAtt = []; S.qbAtt = []; S.qsAtt = []; refreshTab(); toast(T('tc.cleared')); } catch (e) { toast(T('class.netError')); }
+    try { await backend.clearAttempts(S.klass.id); S.attempts = []; S.qAtt = []; S.lvAtt = []; S.tAtt = []; S.rkAtt = []; S.asAtt = []; S.qbAtt = []; S.qsAtt = []; S.exAtt = []; refreshTab(); toast(T('tc.cleared')); } catch (e) { toast(T('class.netError')); }
   },
   async deleteClass() {
     if (prompt(T('tc.deleteConfirm', { n: S.klass.name })) !== S.klass.name) return;
@@ -1886,8 +1894,13 @@ document.addEventListener('submit', async e => {
       const removed = (S.klass.lessons || []).some(k => !patch.lessons.includes(k));
       if (liveOn(S.klass) && (patch.set_code !== S.klass.set_code || formatKey(fmt) !== formatKey(S.klass.format) || removed) && !confirm(T('tc.live.changeConfirm'))) { if (btn) btn.disabled = false; return; }
       if (fmt || S.klass.format) patch.format = fmt;   // old databases without the column keep working with the usual set
-      const ord = fd.get('order');
-      if (ord && ord !== orderOf(S.klass)) { const tasks = Object.assign({}, S.klass.tasks || {}); if (ord === 'free') delete tasks.order; else tasks.order = ord; patch.tasks = Object.keys(tasks).length ? tasks : null; }
+      const ord = fd.get('order'), exOn = fd.get('exempt') === 'on';
+      if ((ord && ord !== orderOf(S.klass)) || exOn !== exClassOk(S.klass)) {
+        const tasks = Object.assign({}, S.klass.tasks || {});
+        if (ord && ord !== orderOf(S.klass)) { if (ord === 'free') delete tasks.order; else tasks.order = ord; }
+        if (exOn) delete tasks.exempt; else tasks.exempt = false;   // 理解テストで免除: on unless turned off
+        patch.tasks = Object.keys(tasks).length ? tasks : null;
+      }
       S.klass = await backend.updateClass(S.klass.id, patch);
       toast(T('tc.saved')); render();
     }
