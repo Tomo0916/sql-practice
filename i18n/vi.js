@@ -3233,5 +3233,9 @@ export default {
   "qb.tc.split.skill": "Cân bằng theo năng lực",
   "qb.tc.split.random": "Ngẫu nhiên",
   "qb.tc.shuffleSkill": "Chia lại theo năng lực",
-  "qb.tc.splitNote": "Các đội được chia cân bằng theo năng lực (dựa trên điểm các trận trước và số bài đã giải trong bài học)."
+  "qb.tc.splitNote": "Các đội được chia cân bằng theo năng lực (dựa trên điểm các trận trước và số bài đã giải trong bài học).",
+  "qb.tc.qrTitle": "Quét để tham gia",
+  "qb.tc.qrSub": "Mở thẳng trận này (ai chưa vào lớp sẽ vào lớp trước).",
+  "qb.tc.pyReady": "Đã sẵn sàng Python: {n} / {m}",
+  "qb.tc.pyReadySub": "Nên bắt đầu khi mọi người đã sẵn sàng (lần tải đầu trên thiết bị mất chút thời gian)."
 };

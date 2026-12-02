@@ -109,6 +109,27 @@ function put(b, extra) {
   return saving;
 }
 const nicks = () => (C.S.members || []).map(m => m.nickname).filter(n => typeof n === 'string');
+/** a battle with Python: how many of those who joined have Python ready on their device (qb:<id>:py) */
+function pyReadyN(b) {
+  const pre = `qb:${b.id}:py`, nick = new Map((C.S.members || []).map(m => [m.user_id, m.nickname])), js = new Set(joinedNicks(b)), ok = new Set();
+  (C.S.qbAtt || []).forEach(a => { if (a.problem_id === pre) { const n = nick.get(a.user_id); if (n && js.has(n)) ok.add(n); } });
+  return ok.size;
+}
+/* 参加用の QR: the class's join link that opens the battle (…/?class=CODE#/battle); drawn once per code */
+const QR = { code: null, svg: '' };
+const battleURL = c => `${new URL('../', location.href).toString()}?class=${encodeURIComponent(c.code)}#/battle`;
+function qrHTML(c) {
+  if (!c || !c.code) return '';
+  if (QR.code !== c.code) {
+    QR.code = c.code; QR.svg = '';
+    import('../vendor/qrcode.js').then(({ default: qrcode }) => {
+      const q = qrcode(0, 'M'); q.addData(battleURL(c)); q.make(); QR.svg = q.createSvgTag({ cellSize: 6, margin: 1, scalable: true });
+      const el = document.getElementById('qbt-qr'); if (el) el.innerHTML = QR.svg;
+    }).catch(() => {});
+  }
+  return `<div class="qbt-qrbox"><div class="qbt-qr" id="qbt-qr">${QR.svg}</div><div><b>${H('qb.tc.qrTitle')}</b><p class="muted small">${H('qb.tc.qrSub')}</p>
+      <p class="qbt-qr-code"><small>${H('class.code')}</small> <span class="mono">${esc(c.code)}</span></p></div></div>`;
+}
 /** 参加: the students who pressed 参加する (a qb:<id>:join row), in the order they came */
 function joinedNicks(b) {
   if (!b) return [];
@@ -387,6 +408,8 @@ function readyHTML(b) {
       <p class="muted">${H(b.mode === 'team' ? 'qb.tc.recruit' : 'qb.tc.recruitSolo')}</p>
       ${b.mode === 'raid' ? raidRulesHTML(b) : ''}${bonusRulesHTML(b)}
       ${(js => `<p class="qbt-joined"><b>${H('qb.tc.joinedN', { n: js.length, m: nicks().length })}</b>${b.mode === 'team' ? '' : ` <span class="muted">${js.map(esc).join('、')}</span>`}</p>`)(joinedNicks(b))}
+      ${qbPyLessons(b.lessons).length ? (js => `<p class="qbt-pyready ${js && pyReadyN(b) >= js ? 'all' : ''}">🐍 ${H('qb.tc.pyReady', { n: pyReadyN(b), m: js })} <small class="muted">${H('qb.tc.pyReadySub')}</small></p>`)(joinedNicks(b).length) : ''}
+      ${qrHTML(C.S.klass)}
       ${b.mode === 'team' ? teamsHTML(b) : ''}${b.mode === 'team' && b.split === 'skill' ? `<p class="muted small">${H('qb.tc.splitNote')}</p>` : ''}
       <div class="row-btns"><button class="btn btn-primary btn-lg" data-qbt-do="start" ${joinedNicks(b).length || b.tplay ? '' : 'disabled'}>${I.play}${H('qb.tc.start')}</button>
         ${b.mode === 'team' ? `<button class="btn btn-ghost" data-qbt-do="shuffle">${I.shuffle}${H(b.split === 'skill' ? 'qb.tc.shuffleSkill' : 'qb.tc.shuffle')}</button>` : ''}

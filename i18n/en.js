@@ -3234,5 +3234,9 @@ export default {
   "qb.tc.split.skill": "Even by skill",
   "qb.tc.split.random": "Random",
   "qb.tc.shuffleSkill": "Rebalance by skill",
-  "qb.tc.splitNote": "The teams are evened out by skill (from past battle points and the problems solved in lessons)."
+  "qb.tc.splitNote": "The teams are evened out by skill (from past battle points and the problems solved in lessons).",
+  "qb.tc.qrTitle": "Scan to join",
+  "qb.tc.qrSub": "It opens this battle (anyone not in the class joins the class first).",
+  "qb.tc.pyReady": "Python ready: {n} / {m}",
+  "qb.tc.pyReadySub": "Starting when everyone is ready is safest (the first load on a device takes a while)."
 };

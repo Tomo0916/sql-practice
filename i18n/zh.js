@@ -3233,5 +3233,9 @@ export default {
   "qb.tc.split.skill": "按实力平均",
   "qb.tc.split.random": "随机",
   "qb.tc.shuffleSkill": "按实力重新分组",
-  "qb.tc.splitNote": "已按实力平均分组（依据以往对战的得分和课程中答对的题数）。"
+  "qb.tc.splitNote": "已按实力平均分组（依据以往对战的得分和课程中答对的题数）。",
+  "qb.tc.qrTitle": "用手机扫码参加",
+  "qb.tc.qrSub": "扫码后直接打开本场对战（还没加入班级的人会先加入班级）。",
+  "qb.tc.pyReady": "Python 已就绪：{n} / {m} 人",
+  "qb.tc.pyReadySub": "等大家都就绪再开始比较放心（设备第一次加载需要一些时间）。"
 };

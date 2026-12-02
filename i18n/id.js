@@ -3233,5 +3233,9 @@ export default {
   "qb.tc.split.skill": "Seimbang menurut kemampuan",
   "qb.tc.split.random": "Acak",
   "qb.tc.shuffleSkill": "Seimbangkan ulang",
-  "qb.tc.splitNote": "Tim dibagi seimbang menurut kemampuan (dari poin battle sebelumnya dan soal yang diselesaikan di pelajaran)."
+  "qb.tc.splitNote": "Tim dibagi seimbang menurut kemampuan (dari poin battle sebelumnya dan soal yang diselesaikan di pelajaran).",
+  "qb.tc.qrTitle": "Pindai untuk ikut",
+  "qb.tc.qrSub": "Langsung membuka battle ini (yang belum masuk kelas akan masuk kelas dulu).",
+  "qb.tc.pyReady": "Python siap: {n} / {m}",
+  "qb.tc.pyReadySub": "Lebih aman mulai setelah semua siap (pemuatan pertama di perangkat butuh waktu)."
 };

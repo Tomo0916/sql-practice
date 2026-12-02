@@ -2661,3 +2661,11 @@ body.map-full .map-card { bottom: 12px; }
 .qbt-snd { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .qbt-snd:not(.on) { opacity: .7; }
 .qbt-top .qbt-snd svg { width: 1.1em; height: 1.1em; }
+/* the teacher's ready screen: join with a QR code; Python ready on the students' devices */
+.qbt-qrbox { display: flex; align-items: center; gap: 16px; margin: 12px 0; padding: 12px 14px; border: 1px dashed var(--line-2); border-radius: 14px; background: var(--surface); }
+.qbt-qr { width: 150px; height: 150px; flex: none; background: #fff; border-radius: 8px; padding: 6px; }
+.qbt-qr svg { width: 100%; height: 100%; display: block; }
+.qbt-qr-code { margin: 6px 0 0; } .qbt-qr-code .mono { font-size: 1.5rem; font-weight: 800; letter-spacing: .12em; color: var(--accent); }
+.qbt-pyready { margin: 4px 0; } .qbt-pyready.all { color: var(--ok); font-weight: 700; }
+:fullscreen .qbt-qr { width: 220px; height: 220px; }
+@media (max-width: 560px) { .qbt-qrbox { flex-direction: column; align-items: flex-start; } }
