@@ -1277,6 +1277,35 @@ console.log('15c. Shorter joins');
   console.log('   teams by skill: strengths from battles and lessons, evened out');
 }
 
+/* ---------- 15r. 理解テストで免除 (exempt.js): 4 problems per lesson, pass with at most one miss, the lesson counts as cleared ---------- */
+{
+  const EX = await import('../js/exempt.js'), { LESSONS } = await import('../js/lessons.js');
+  let made = 0;
+  for (const l of LESSONS) {
+    if (!EX.exLessonOk(l.key)) continue;
+    for (const seed of ['c1', 'c2']) {
+      const ps = EX.exProblems(eng, l.key, seed);
+      if (ps.length !== 4) { err(`exempt: ${l.key} made ${ps.length} problems`); continue; }
+      made++;
+      if (!ps[0]._order || ps[0].typed || !ps.slice(1).every(p => p.typed && p.rank && p.ex && p.test)) err(`exempt: ${l.key}: the kinds are wrong`);
+      if (new Set(ps.map(p => p.sql)).size !== 4 || new Set(ps.map(p => p.id)).size !== 4) err(`exempt: ${l.key}: problems repeat`);
+      const t = ps[0]._order, by = Object.fromEntries(t.chunks.map(c => [c.id, c.text]));
+      if (t.answer.some(id => !by[id])) err(`exempt: ${l.key}: the ordering problem's answer is not among its pieces`);
+    }
+  }
+  if (EX.exLessonOk('intro') || EX.exLessonOk('an_case') || !EX.exLessonOk('where')) err('exempt: the lessons it is offered for are wrong');
+  const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], all = { a: true, b: true, c: true, d: true };
+  if (!EX.exResult(items, all, {}).pass || !EX.exResult(items, all, { b: 1 }).pass || EX.exResult(items, all, { b: 1, c: 1 }).pass || EX.exResult(items, { a: true, b: true, c: true }, {}).pass || EX.exResult(items.slice(0, 3), { a: true, b: true, c: true }, {}).pass) err('exempt: pass / fail is wrong');
+  const pr = { lessons: { sort: { done: 5 } } };
+  if (!EX.exMark(pr, 'where', 1000) || !pr.lessons.where.ex || pr.lessons.where.done !== 1000 || EX.exMark(pr, 'sort', 2000) || pr.lessons.sort.ex || !EX.exDone(pr, 'where') || EX.exDone(pr, 'sort')) err('exempt: marking a lesson is wrong');
+  const row = EX.exRow('where', { pass: true, ok: 4, n: 4, miss: 1 });
+  if (row.problem_id !== 'lx:where' || !row.ok || !EX.isExRow(row) || row.reason !== 'ex:4/4:1') err('exempt: the class log row is wrong');
+  const by = EX.exByUser([Object.assign({ user_id: 'u1' }, row), { user_id: 'u2', problem_id: 'lx:sort', ok: false }, { user_id: 'u1', problem_id: 'lx:nope', ok: true }]);
+  if (!by.get('u1') || !by.get('u1').has('where') || by.get('u1').size !== 1 || by.has('u2')) err('exempt: who passed what is wrong');
+  if (EX.exClassOk({ tasks: { exempt: false } }) || !EX.exClassOk({ tasks: {} }) || !EX.exClassOk(null)) err('exempt: the class switch is wrong');
+  console.log(`   understanding tests: ${made} sets of 4 problems`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {
