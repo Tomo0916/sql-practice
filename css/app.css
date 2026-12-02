@@ -2614,3 +2614,9 @@ body.map-full .map-card { bottom: 12px; }
 .rk-tierinfo { grid-column: 1 / -1; line-height: 1.7; }
 .rk-rules-box summary { cursor: pointer; font-weight: 700; margin-top: 6px; }
 .rk-try { font-size: .85rem; font-weight: 700; color: var(--accent, #4f46e5); }
+/* 投影で2言語: the second language under each label */
+.tx.bi2 { display: block; font-size: .78em; font-weight: 500; opacity: .75; line-height: 1.25; margin-top: 1px; }
+.btn .tx.bi2, .seg-b .tx.bi2, .tag .tx.bi2 { font-size: .72em; }
+.qb-p .tx.bi2, .qb-avg .tx.bi2, .raid-hp .tx.bi2 { display: inline; margin-left: 4px; }
+.bi2i { font-size: .78em; opacity: .75; font-weight: 500; }
+.qb-fx .tx.bi2 { font-size: .6em; opacity: .9; }

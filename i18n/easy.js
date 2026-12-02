@@ -3179,5 +3179,6 @@ export default {
   "rk.pickSql": "ただしい SQLを えらんで ください(1かいだけ)",
   "rk.tierLine": "{n}もん・{m}ふん",
   "rk.used": "かかった じかん",
-  "rk.try": "ちょうせん"
+  "rk.try": "ちょうせん",
+  "qb.tc.second": "とうえいの 2つめの ことば"
 };

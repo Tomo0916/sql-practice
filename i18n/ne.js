@@ -3178,5 +3178,6 @@ export default {
   "rk.pickSql": "सही SQL छान्नुहोस् (एक पटक)",
   "rk.tierLine": "{n} प्रश्न · {m} मिनेट",
   "rk.used": "लागेको समय",
-  "rk.try": "प्रयास"
+  "rk.try": "प्रयास",
+  "qb.tc.second": "स्क्रिनको दोस्रो भाषा"
 };

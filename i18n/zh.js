@@ -3178,5 +3178,6 @@ export default {
   "rk.pickSql": "选出正确的SQL（只能选一次）",
   "rk.tierLine": "{n} 题 · {m} 分钟",
   "rk.used": "用时",
-  "rk.try": "挑战"
+  "rk.try": "挑战",
+  "qb.tc.second": "投影的第二语言"
 };
