@@ -3228,5 +3228,10 @@ export default {
   "qb.st.skipped": "Bài này đã bị bỏ qua mà không trả lời.",
   "qb.st.none": "Không có bài nào nổi bật (một bài sẽ hiện ở đây khi có câu trả lời cho từ 3 bài trở lên).",
   "qb.tc.soundOn": "Âm thanh: bật",
-  "qb.tc.soundOff": "Âm thanh: tắt"
+  "qb.tc.soundOff": "Âm thanh: tắt",
+  "qb.tc.split": "Chia đội",
+  "qb.tc.split.skill": "Cân bằng theo năng lực",
+  "qb.tc.split.random": "Ngẫu nhiên",
+  "qb.tc.shuffleSkill": "Chia lại theo năng lực",
+  "qb.tc.splitNote": "Các đội được chia cân bằng theo năng lực (dựa trên điểm các trận trước và số bài đã giải trong bài học)."
 };

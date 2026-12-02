@@ -3228,5 +3228,10 @@ export default {
   "qb.st.skipped": "Ce problème a été passé sans réponse.",
   "qb.st.none": "Aucune leçon ne ressort (une leçon apparaît ici dès qu’elle a des réponses à 3 problèmes ou plus).",
   "qb.tc.soundOn": "Son : activé",
-  "qb.tc.soundOff": "Son : coupé"
+  "qb.tc.soundOff": "Son : coupé",
+  "qb.tc.split": "Équipes",
+  "qb.tc.split.skill": "Équilibrées par niveau",
+  "qb.tc.split.random": "Au hasard",
+  "qb.tc.shuffleSkill": "Rééquilibrer par niveau",
+  "qb.tc.splitNote": "Les équipes sont équilibrées par niveau (d’après les points des batailles précédentes et les problèmes résolus dans les leçons)."
 };

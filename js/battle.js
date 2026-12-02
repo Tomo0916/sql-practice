@@ -56,12 +56,17 @@ export function qbDefaultLessons(classLessons) {
  * Teams at random: nickname → team (0 … teams−1). The ones already in a team stay (old); each other one goes to
  * a team with the fewest members (one of them at random), so the teams differ by one at most.
  */
-export function qbAssign(nicks, teams, seed, old = {}) {
-  const R = makeRng(`qbteam|${seed}`), out = {}, size = Array(teams).fill(0);
-  nicks.forEach(n => { const t = old[n]; if (Number.isInteger(t) && t >= 0 && t < teams) { out[n] = t; size[t]++; } });
-  R.shuffle(nicks.filter(n => out[n] === undefined)).forEach(n => {
-    const min = Math.min(...size), cands = size.map((s, i) => (s === min ? i : -1)).filter(i => i >= 0), tm = R.pick(cands);
-    out[n] = tm; size[tm]++;
+export function qbAssign(nicks, teams, seed, old = {}, skill = null) {
+  const R = makeRng(`qbteam|${seed}`), out = {}, size = Array(teams).fill(0), sum = Array(teams).fill(0), sk = n => (skill && skill.get(n)) || 0;
+  nicks.forEach(n => { const t = old[n]; if (Number.isInteger(t) && t >= 0 && t < teams) { out[n] = t; size[t]++; sum[t] += sk(n); } });
+  let rest = R.shuffle(nicks.filter(n => out[n] === undefined));
+  if (skill) rest = rest.map((n, i) => [n, i]).sort((a, b) => sk(b[0]) - sk(a[0]) || a[1] - b[1]).map(x => x[0]);   // 実力で均等: the strongest first
+  rest.forEach(n => {
+    const min = Math.min(...size), cands = size.map((s, i) => (s === min ? i : -1)).filter(i => i >= 0);
+    let tm;
+    if (skill) { const low = Math.min(...cands.map(i => sum[i])); tm = R.pick(cands.filter(i => sum[i] <= low + 1e-9)); }   // of the smallest teams, the weakest so far
+    else tm = R.pick(cands);
+    out[n] = tm; size[tm]++; sum[tm] += sk(n);
   });
   return out;
 }

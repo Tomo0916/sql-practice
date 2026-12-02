@@ -1257,6 +1257,26 @@ console.log('15c. Shorter joins');
   console.log('   battle review: the class\'s stumbles, misses into today\'s review');
 }
 
+/* ---------- 15q. 実力でチーム分け: strengths from the battles and the lessons, teams evened out ---------- */
+{
+  const QB = await import('../js/battle.js'), QS = await import('../js/qbstats.js');
+  const nk = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'], sk = new Map(nk.map((n, i) => [n, i < 4 ? 3 : 1])), sumsOf = (as, teams) => { const s = Array(teams).fill(0), z = Array(teams).fill(0); nk.forEach(n => { s[as[n]] += sk.get(n); z[as[n]]++; }); return [s, z]; };
+  for (let i = 0; i < 20; i++) { const [s, z] = sumsOf(QB.qbAssign(nk, 2, 'sk' + i, {}, sk), 2); if (s[0] !== s[1] || z[0] !== 4) { err(`teams by skill: not even (${s} / ${z})`); break; } }
+  for (const order of [nk, [...nk].reverse()]) {   // as they join, one by one (the strong first, or the weak first)
+    let as = {}; order.forEach((n, i) => { as = QB.qbAssign(order.slice(0, i + 1), 2, 'one' + i, as, sk); });
+    const [s, z] = sumsOf(as, 2); if (Math.abs(s[0] - s[1]) > 2 || z[0] !== 4) err(`teams by skill: joining one by one is not even (${s})`);
+  }
+  if (JSON.stringify(QB.qbAssign(nk, 3, 'x')) !== JSON.stringify(QB.qbAssign(nk, 3, 'x', {}, null))) err('teams: random teams changed');
+  const members = [['a', 'ua'], ['b', 'ub'], ['c', 'uc']].map(([nickname, user_id]) => ({ nickname, user_id }));
+  const attempts = [...Array.from({ length: 10 }, (_, i) => ({ user_id: 'ua', problem_id: 'where:write:' + i, ok: true })), ...Array.from({ length: 5 }, (_, i) => ({ user_id: 'ub', problem_id: 'where:write:' + i, ok: true })), { user_id: 'ub', problem_id: 'where:write:x', ok: false }];
+  const at = i => new Date(Date.parse('2026-12-01T01:00:00Z') + i * 1000).toISOString();
+  const qbRows = [['ua', 0], ['ua', 1], ['ub', 0]].map(([u, n], i) => ({ user_id: u, problem_id: `qb:h1:${n}`, ok: true, reason: 'write:where:9000', created_at: at(i) }));
+  const st = QS.qbSkills(['a', 'b', 'c'], members, attempts, qbRows, [{ id: 'h1' }]);
+  if (!(Math.abs(st.get('a') - 4 / 3) < 1e-9 && Math.abs(st.get('b') - 2 / 3) < 1e-9 && Math.abs(st.get('c') - 1) < 1e-9)) err(`strengths are wrong: ${JSON.stringify([...st])}`);
+  if (QS.qbSkills(['a', 'c'], members, [], [], []).get('a') !== 1) err('strengths: no data should be the middle (1)');
+  console.log('   teams by skill: strengths from battles and lessons, evened out');
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

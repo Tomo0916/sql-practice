@@ -3228,5 +3228,10 @@ export default {
   "qb.st.skipped": "Soal ini dilewati tanpa jawaban.",
   "qb.st.none": "Tidak ada pelajaran yang menonjol (pelajaran muncul di sini jika ada jawaban untuk 3 soal atau lebih).",
   "qb.tc.soundOn": "Suara: nyala",
-  "qb.tc.soundOff": "Suara: mati"
+  "qb.tc.soundOff": "Suara: mati",
+  "qb.tc.split": "Pembagian tim",
+  "qb.tc.split.skill": "Seimbang menurut kemampuan",
+  "qb.tc.split.random": "Acak",
+  "qb.tc.shuffleSkill": "Seimbangkan ulang",
+  "qb.tc.splitNote": "Tim dibagi seimbang menurut kemampuan (dari poin battle sebelumnya dan soal yang diselesaikan di pelajaran)."
 };

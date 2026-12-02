@@ -3229,5 +3229,10 @@ export default {
   "qb.st.skipped": "This problem was skipped without an answer.",
   "qb.st.none": "No lesson stood out (a lesson shows here once it has answers to 3 or more problems).",
   "qb.tc.soundOn": "Sound: on",
-  "qb.tc.soundOff": "Sound: off"
+  "qb.tc.soundOff": "Sound: off",
+  "qb.tc.split": "Teams",
+  "qb.tc.split.skill": "Even by skill",
+  "qb.tc.split.random": "Random",
+  "qb.tc.shuffleSkill": "Rebalance by skill",
+  "qb.tc.splitNote": "The teams are evened out by skill (from past battle points and the problems solved in lessons)."
 };

@@ -3229,5 +3229,10 @@ export default {
   "qb.st.skipped": "この問題は答えずに飛ばされました。",
   "qb.st.none": "つまずきの多い問題はありませんでした（1つのレッスンに3問以上の答えがあると出ます）。",
   "qb.tc.soundOn": "効果音：オン",
-  "qb.tc.soundOff": "効果音：オフ"
+  "qb.tc.soundOff": "効果音：オフ",
+  "qb.tc.split": "チーム分け",
+  "qb.tc.split.skill": "実力で均等",
+  "qb.tc.split.random": "ランダム",
+  "qb.tc.shuffleSkill": "実力で組み直す",
+  "qb.tc.splitNote": "チームは実力で均等に分けています（これまでのバトルの得点と、レッスンで解いた問題の数から）。"
 };
