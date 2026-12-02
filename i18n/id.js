@@ -3178,5 +3178,6 @@ export default {
   "rk.pickSql": "Pilih SQL yang benar (sekali)",
   "rk.tierLine": "{n} soal · {m} menit",
   "rk.used": "Waktu terpakai",
-  "rk.try": "Coba"
+  "rk.try": "Coba",
+  "qb.tc.second": "Bahasa kedua di layar"
 };

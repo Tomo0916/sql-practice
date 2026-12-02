@@ -3179,5 +3179,6 @@ export default {
   "rk.pickSql": "Pick the right SQL (one try)",
   "rk.tierLine": "{n} problems · {m} min",
   "rk.used": "Time used",
-  "rk.try": "Try"
+  "rk.try": "Try",
+  "qb.tc.second": "Second language on the screen"
 };

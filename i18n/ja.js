@@ -3179,5 +3179,6 @@ export default {
   "rk.pickSql": "正しいSQLを選んでください(1回だけ)",
   "rk.tierLine": "{n} 問・{m} 分",
   "rk.used": "かかった時間",
-  "rk.try": "挑戦する"
+  "rk.try": "挑戦する",
+  "qb.tc.second": "投影の2つめの言語"
 };

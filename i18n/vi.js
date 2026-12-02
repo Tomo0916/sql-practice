@@ -3178,5 +3178,6 @@ export default {
   "rk.pickSql": "Chọn SQL đúng (một lần)",
   "rk.tierLine": "{n} câu · {m} phút",
   "rk.used": "Thời gian dùng",
-  "rk.try": "Thử"
+  "rk.try": "Thử",
+  "qb.tc.second": "Ngôn ngữ thứ hai trên màn hình"
 };
