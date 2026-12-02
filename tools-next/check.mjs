@@ -1191,6 +1191,42 @@ console.log('15c. Shorter joins');
   console.log('   HackerRank / paiza: rows to send, back on another device, the teacher\'s view');
 }
 
+/* ---------- 15o. Python のバトル (battle-py.js): the four kinds from the Python course ---------- */
+{
+  const QB = await import('../js/battle.js'), BP = await import('../js/battle-py.js'), P = await import('../js/pandas.js');
+  const keys = P.PD_LESSONS.filter(l => BP.qbPyOk(l.key)).map(l => l.key);
+  if (keys.includes('pd_plot') || keys.some(k => k.startsWith('st_')) || keys.length < 15) err('python battle: the lessons it may ask are wrong');
+  let made = 0;
+  for (const key of keys) for (let i = 0; i < 12; i++) for (const type of QB.QB_TYPES) {
+    const p = BP.qbPyOne(key, type, 'chk' + i, i, 0);
+    if (!p) { err(`python battle: no ${type} problem for ${key} (${i})`); continue; }
+    made++;
+    if (!p.py || !p.qb || p.qbType !== type || p.lesson !== key) err(`python battle: ${key} ${type} is not marked as a battle problem`);
+    if (type === 'choice') {
+      const o = p.choice.options;
+      if (o.length !== 4 || new Set(o).size !== 4 || o[p.choice.answer] !== p.code) err(`python battle: the choice of ${p.code} is wrong`);
+    } else if (type === 'order') {
+      const t = p.pyOrder, real = t.chunks.filter(c => !c.distractor);
+      if (!BP.pySameText(BP.pyOrderCode(t, t.answer), p.code)) err(`python battle: the pieces of ${p.code} do not make it`);
+      if (real.length < 3 || t.chunks.length > 8) err(`python battle: ${p.code} has ${t.chunks.length} pieces`);
+      const x = t.chunks.find(c => c.distractor); if (x && real.some(c => c.text === x.text)) err(`python battle: the wrong piece of ${p.code} is a real one`);
+    } else if (type === 'fill') {
+      const t = p.pyFill;
+      if (BP.pyFillCode(t, t.answers) !== p.code || t.answers.length < 2 || t.answers.some(a => !a.trim())) err(`python battle: the blanks of ${p.code} are wrong`);
+      if (!BP.pyFillMarks(t, t.answers.map(a => ` ${a} `)).every(Boolean) || BP.pyFillMarks(t, t.answers.map(() => 'zz')).some(Boolean)) err('python battle: blanks are not marked right');
+    } else if (!p.typed) err('python battle: 全部入力 is not typed');
+  }
+  // a battle with SQL and Python lessons asks both; its name and the words of the kinds follow
+  const both = ['where', 'pd_num'], seen = new Set();
+  for (let n = 0; n < 30; n++) { const p = QB.qbProblem(eng, both, 'choice', 'mix', n); if (p) seen.add(p.py ? 'py' : 'sql'); }
+  if (seen.size !== 2) err('python battle: a battle of both does not ask both');
+  if (QB.qbTitleKey({ lessons: ['pd_num'] }) !== 'qb.titlePy' || QB.qbTitleKey({ lessons: both }) !== 'qb.titleMix' || QB.qbTitleKey({ lessons: ['where'] }) !== 'qb.title') err('python battle: the name is wrong');
+  if (QB.qbTypeDKey({ lessons: ['pd_num'] }, 'choice') !== 'qb.typeDPy.choice' || QB.qbTypeDKey({ lessons: ['where'] }, 'choice') !== 'qb.typeD.choice') err('python battle: the words of the kinds are wrong');
+  if (BP.qbLangOf(both) !== 'both' || BP.qbLangOf(['pd_num']) !== 'py' || BP.qbLangOf(['where']) !== 'sql') err('python battle: the language of a battle is wrong');
+  if (QB.qbChOf('pd_group') !== 'agg' || QB.qbPoints({ bonus: { ch: true } }, { type: 'write', lesson: 'pd_merge' }).mul !== 1.5) err('python battle: the chapter × of a Python lesson is wrong');
+  console.log(`   ${made} python battle problems`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

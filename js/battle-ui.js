@@ -4,12 +4,16 @@
  * The rules and the problems: battle.js. The class log rows tell the teacher's page the points.
  * ========================================================= */
 import { t, th, esc } from './i18n.js';
-import { I, highlightSQL, problemHTML, themeHTML } from './ui.js';
+import { I, highlightSQL, highlightPy, problemHTML, themeHTML, pyDescHTML } from './ui.js';
 import { nowMs } from './timer.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
+import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
+import { PD_BY_KEY, pdTables, pdSame } from './pandas.js';
+import { pyRun, pyWarm, pyState, onPyState } from './pyrun.js';
+import { pyBattleHTML, pyTablesHTML } from './py-ui.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -185,7 +189,7 @@ const bonusRules = b => qbBonusRulesHTML(b, H, ch => T('ch.' + ch).replace(/\{([
 /* ---------- the session: the problems of this battle on this device ---------- */
 let Q = null;   // { kind: 'battle', bid, phase: 'pick' | 'solve', items, i, done, wrong, picked, flash }
 function session(b) {
-  if (!Q || Q.bid !== b.id) Q = { kind: 'battle', bid: b.id, phase: 'pick', items: [], i: 0, done: {}, wrong: {}, skipped: {}, picked: {}, flash: null };
+  if (!Q || Q.bid !== b.id) Q = { kind: 'battle', bid: b.id, phase: 'pick', items: [], i: 0, done: {}, wrong: {}, skipped: {}, picked: {}, flash: null, placed: {}, fill: {}, pyRes: {} };
   return Q;
 }
 /** for student.js current(): the problem on screen (not a 選択 one: that has its own buttons) */
@@ -193,13 +197,13 @@ export function battleCurrent() {
   const b = qbOf(C.S.klass);
   if (!b || !Q || Q.bid !== b.id || qbPhase(b) !== 'run' || Q.phase !== 'solve') return null;
   const prob = Q.items[Q.i];
-  return prob && prob.qbType !== 'choice' ? { lesson: LESSON_BY_KEY[prob.lesson], probs: Q.items, prob } : null;
+  return prob && prob.qbType !== 'choice' && !prob.py ? { lesson: LESSON_BY_KEY[prob.lesson], probs: Q.items, prob } : null;   // (a Python one has its own buttons too)
 }
 /** a new problem of one kind */
 function pick(type) {
   const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type] || !joinedHere(b)) return;
   const r = rec(b), s = session(b);
-  const prob = qbProblem(C.S.engine, qbLessons(b.lessons), type, `${b.id}|${myNick()}`, r.n);
+  const prob = qbProblem(C.S.engine, b.lessons, type, `${b.id}|${myNick()}`, r.n);
   r.n++; C.save();
   if (!prob) { C.toast(T('qb.noProblem')); return; }
   prob._t0 = Date.now();   // the time it takes goes into the records (to tune the points)
@@ -268,7 +272,9 @@ export function battleHTML() {
   lastPhase = lastPhase || ph; ensureTick();
   const joined = joinedHere(b);   // 参加: only the students who said so (the 参加する button)
   const left = ph === 'run' ? b.end - nowMs() : 0;
-  const head = `<div class="qb-head"><h1>${I.trophy}${H('qb.title')}</h1>
+  const py = qbPyLessons(b.lessons).length > 0;
+  if (py && joined && ph !== 'done') pyWarm();   // Python in the battle: loaded while the student waits (全部入力 runs it; the others check with it)
+  const head = `<div class="qb-head"><h1>${I.trophy}${H(qbTitleKey(b))}</h1>
       ${b.mode === 'team' ? (tm !== null ? teamTag(tm) : `<span class="tag">${H('qb.noTeamShort')}</span>`) : b.mode === 'raid' ? `<span class="tag raid-tag">⚔ ${H('raid.tc.mode')}</span>` : `<span class="tag">${H('qb.solo')}</span>`}
       <span class="qb-score">${H('qb.score')} <b>${r.score}</b></span>
       ${ph === 'run' ? `<span class="qb-time${left <= 30000 ? ' low' : ''}">${I.timer}<b id="qb-time">${clock(left)}</b></span><span class="qb-x2 ${qbLastMinute(b, nowMs()) ? 'on' : ''}" id="qb-x2">🔥 ×2</span>` : ''}</div>`;
@@ -283,15 +289,18 @@ export function battleHTML() {
   const s = session(b); C.S.session = s;
   const prob = s.phase === 'solve' ? s.items[s.i] : null, board = `<div id="qb-live">${liveHTML(b)}</div>`;
   if (!prob) return `<main class="wrap qb-page">${head}${board}${pickHTML(b, r)}</main>`;
-  const type = prob.qbType, lesson = LESSON_BY_KEY[prob.lesson];
   return `<main class="wrap qb-page">${head}${board}
-    <div class="session-layout">
-      <aside class="card side-card qb-side" style="--cc:var(--c-${lesson.ch})"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: PT()[type] })}</b></span>
-        <h2>${esc(T('L.' + lesson.key + '.title').replace(/\{([^|}]+)\|[^}]+\}/g, '$1'))}</h2>
-        ${s.flash ? `<p class="qb-plus">${b.mode === 'raid' ? `⚔ ${H('raid.hitYou', { n: s.flash.pts })}` : `+${s.flash.pts}`}</p>${bonusChipsHTML(s.flash)}` : ''}
-        <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>
-      <div class="main" id="ws">${type === 'choice' ? choiceHTML(prob) : C.workspaceHTML(prob)}</div>
+    <div class="session-layout">${sideHTML(prob)}
+      <div class="main" id="ws">${prob.qbType === 'choice' ? choiceHTML(prob) : prob.py ? pyWsHTML(prob) : C.workspaceHTML(prob)}</div>
     </div></main>`;
+}
+/** the card beside a problem: its kind and points, the lesson, the last points, 別の問題にする */
+function sideHTML(prob) {
+  const type = prob.qbType, b = qbOf(C.S.klass), s = Q, py = !!prob.py, lesson = py ? null : LESSON_BY_KEY[prob.lesson];
+  return `<aside class="card side-card qb-side" style="--cc:${py ? '#3776ab' : `var(--c-${lesson.ch})`}"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: PT()[type] })}</b></span>
+        <h2>${esc(py ? `${pyTag(prob)} · ${plainT('pd.t.' + prob.lesson)}` : plainT('L.' + lesson.key + '.title'))}</h2>
+        ${s && s.flash ? `<p class="qb-plus">${b && b.mode === 'raid' ? `⚔ ${H('raid.hitYou', { n: s.flash.pts })}` : `+${s.flash.pts}`}</p>${bonusChipsHTML(s.flash)}` : ''}
+        <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>`;
 }
 /** 参加: this device said 参加する, or another device of the student did (the class log, progress.qbAch) */
 const joinedHere = b => { const r = (C.S.progress.qb || {})[b.id]; return !!(r && r.joined) || ((C.S.progress.qbAch || {}).joined || []).includes(b.id); };
@@ -307,37 +316,139 @@ function joinHTML(b, ph) {
       ${b.mode === 'raid' ? raidWaitHTML(b) : ''}
       <div class="row-btns"><button type="button" class="btn btn-primary btn-lg" data-qb-join>${I.users}${H('qb.joinBtn')}</button></div>
       <p class="muted small">${H('qb.joinNote')}</p>
-      ${rulesHTML()}${bonusRules(b)}</section>`;
+      ${rulesHTML(b)}${bonusRules(b)}</section>`;
 }
 function waitHTML(b, tm) {
   const mates = tm === null ? [] : Object.keys(b.assign || {}).filter(n => b.assign[n] === tm && n !== myNick());
   return `<section class="card qb-wait">${tplayNote(b)}
       ${b.mode === 'raid' ? raidWaitHTML(b) : b.mode === 'team' ? (tm !== null ? `<p class="qb-you">${H('qb.youAre')} ${teamTag(tm)}</p>${mates.length ? `<p class="muted small">${H('qb.mates')}: ${mates.map(esc).join('、')}</p>` : ''}` : `<p>${H('qb.noTeam')}</p>`) : `<p class="qb-you">${H('qb.soloLead')}</p>`}
       <p class="muted">${H('qb.wait', { m: Math.round((b.sec || 300) / 60) })}</p>
-      ${rulesHTML()}${bonusRules(b)}</section>`;
+      ${rulesHTML(b)}${bonusRules(b)}${pyStatHTML(b)}</section>`;
 }
+/** Python in the battle: is it loaded yet (全部入力 needs it) */
+let pyStatOn = false;
+function pyStatHTML(b) {
+  if (!qbPyLessons(b.lessons).length) return '';
+  if (!pyStatOn) { pyStatOn = true; onPyState(() => { const el = document.getElementById('qb-pystat'); if (el) el.innerHTML = pyStatInner(); }); }
+  return `<p class="qb-pystat muted small" id="qb-pystat">${pyStatInner()}</p>`;
+}
+const pyStatInner = () => (pyState() === 'ready' ? `🐍 ${H('qb.py.ready')}` : pyState() === 'failed' ? `🐍 ${H('pd.failed')}` : `<i class="spin" aria-hidden="true"></i>🐍 ${H('qb.py.loading')}`);
 const tplayNote = b => (b.tplay ? `<p class="qb-you">🧑‍🏫 ${H(b.mode === 'raid' && b.boss === 'teacher' ? 'qb.tplayBossS' : b.mode === 'raid' ? 'qb.tplayPartyS' : 'qb.tplayRivalS')}</p>` : '');
 function raidWaitHTML(b) {
   return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
-const rulesHTML = () => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H('qb.typeD.' + k)}</small></div>`).join('')}</div>
+const rulesHTML = b => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H(qbTypeDKey(b, k))}</small></div>`).join('')}</div>
     <p class="muted small">${H('qb.avgNote')}</p>`;
 function pickHTML(b, r) {
   return `<section class="card qb-pick"><h2>${H('qb.pick')}</h2>
-      <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H('qb.typeD.' + k)}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
-      <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p></section>`;
+      <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H(qbTypeDKey(b, k))}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
+      <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p>${pyStatHTML(b)}</section>`;
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
 function choiceHTML(prob) {
-  const picked = Q.picked[prob.id], c = prob.choice;
-  return `<section class="card prob"><div class="prob-top"><span class="tag st-write">${H('qb.type.choice')}</span><span class="tag">${themeHTML(prob, L())}</span></div>
-      <p class="inst">${H('qb.choiceQ')}</p><p class="prob-text">${problemHTML(prob, L())}</p></section>
-    <section class="card qb-choices">${c.options.map((sql, i) => {
-      const cls = picked === undefined ? '' : i === c.answer ? 'right' : i === picked ? 'bad' : 'dim';
-      return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${LETTERS[i]}</span><code>${highlightSQL(sql)}</code></button>`; }).join('')}
-      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === c.answer ? `<p class="qb-res ok">${H('qb.right', { n: PT().choice })}</p>` : `<p class="qb-res bad">${H('qb.choiceWrong', { x: LETTERS[c.answer] })}</p>`}</section>`;
+  const picked = Q.picked[prob.id], c = prob.choice, py = !!prob.py, pr = Q.pyRes[prob.id] || {}, alt = pr.st === 'ok';   // alt: another option that gives the same result (Python, checked by running)
+  const right = alt ? picked : c.answer;
+  return `<section class="card prob"><div class="prob-top"><span class="tag st-write">${H('qb.type.choice')}</span><span class="tag">${py ? pyTag(prob) : themeHTML(prob, L())}</span></div>
+      <p class="inst">${H(py ? 'qb.choiceQPy' : 'qb.choiceQ')}</p><p class="prob-text">${py ? pyDescHTML(prob, L()) : problemHTML(prob, L())}</p>${py ? pyTablesHTML(prob) : ''}</section>
+    <section class="card qb-choices ${py ? 'qb-py' : ''}">${c.options.map((sql, i) => {
+      const cls = picked === undefined || pr.st === 'wait' ? (i === picked ? 'wait' : '') : i === right || i === c.answer ? 'right' : i === picked ? 'bad' : 'dim';
+      return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${LETTERS[i]}</span><code>${(py ? highlightPy : highlightSQL)(sql)}</code></button>`; }).join('')}
+      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : pr.st === 'wait' ? `<p class="muted small"><i class="spin" aria-hidden="true"></i>${H('qb.py.checking')}</p>` : picked === right ? `<p class="qb-res ok">${H('qb.right', { n: Q.flash ? Q.flash.pts : PT().choice })}</p>` : `<p class="qb-res bad">${H('qb.choiceWrong', { x: LETTERS[c.answer] })}</p>`}</section>`;
+}
+/* ---------- Python (battle-py.js): the question, and 並べ替え · 穴埋め · 全部入力 ---------- */
+const pyTag = prob => `🐍 Python ${PD_BY_KEY[prob.lesson].no}`;
+const plainT = k => T(k).replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
+function pyWsHTML(prob) {
+  const type = prob.qbType;
+  const head = `<section class="card prob"><div class="prob-top"><span class="tag st-write">${H('qb.type.' + type)}</span><span class="tag">${pyTag(prob)}</span></div>
+      <p class="inst">${H('qb.' + type + 'QPy')}</p><p class="prob-text">${pyDescHTML(prob, L())}</p>${pyTablesHTML(prob)}</section>`;
+  if (type === 'write') return head + pyBattleHTML(prob, pyWriteHook);
+  return head + (type === 'order' ? pyOrderHTML(prob) : pyFillHTML(prob)) + `<div id="qb-py-fb">${pyFbHTML(prob)}</div>`;
+}
+const pyChip = (c, placed) => `<button type="button" class="ord-chip ${placed ? 'placed' : ''}" data-qb-${placed ? 'unplace' : 'place'}="${c.id}">${placed ? `<span class="ord-n">${placed}</span>` : ''}<code>${highlightPy(c.text)}</code>${placed ? I.x : ''}</button>`;
+function pyOrderHTML(prob) {
+  const t = prob.pyOrder, placed = Q.placed[prob.id] || [], by = Object.fromEntries(t.chunks.map(c => [c.id, c])), pr = Q.pyRes[prob.id] || {};
+  return `<section class="card editor-card order fine qb-py-order">
+      <div class="ord-label">${H('qb.py.answer')}</div>
+      <ol class="ord-ans ${pr.st === 'ok' ? 'ok' : ''}" aria-live="polite">${placed.length ? placed.map((id, i) => `<li>${pyChip(by[id], i + 1)}</li>`).join('') : `<li class="ord-empty">${H('order.empty')}</li>`}</ol>
+      ${placed.length ? `<pre class="qb-py-code">${highlightPy(pyOrderCode(t, placed))}</pre>` : ''}
+      <div class="ord-label">${H('order.pool')}</div>
+      <div class="ord-pool">${t.chunks.filter(c => !placed.includes(c.id)).map(c => pyChip(c, 0)).join('') || `<span class="muted small">${H('order.allUsed')}</span>`}</div>
+      <p class="muted small">${H('qb.py.orderTip')}${t.lines && t.lines.length > 1 ? ' ' + H('qb.py.lines') : ''}</p>
+      <div class="actions"><button type="button" class="btn btn-primary btn-run" data-qb-pycheck ${placed.length && pr.st !== 'wait' && pr.st !== 'ok' ? '' : 'disabled'}>${I.check}${H('fill.check')}</button>
+        <button type="button" class="btn btn-ghost" data-qb-pyreset>${I.reset}${H('ed.reset')}</button></div></section>`;
+}
+function pyFillHTML(prob) {
+  const t = prob.pyFill, vals = Q.fill[prob.id] || [], pr = Q.pyRes[prob.id] || {}, marks = pr.marks;
+  const code = t.parts.map(x => {
+    if (typeof x === 'string') return esc(x);
+    const v = vals[x.blank] || '', cls = marks && pr.st !== 'wait' ? (marks[x.blank] || pr.st === 'ok' ? 'ok' : 'bad') : '';
+    return `<input class="qb-blank ${cls}" data-qb-fb="${x.blank}" value="${esc(v)}" style="width:${Math.max(5, v.length + 2)}ch" aria-label="${esc(T('fill.blank', { n: x.blank + 1 }))}" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+  }).join('');
+  return `<section class="card editor-card qb-py-fill"><pre class="sql fill-code">${code}</pre>
+      <div class="actions"><button type="button" class="btn btn-primary btn-run" data-qb-pycheck ${pr.st === 'wait' || pr.st === 'ok' ? 'disabled' : ''}>${I.check}${H('fill.check')}</button>
+        <span class="hint-key">${H('qb.py.fillTip')}</span></div></section>`;
+}
+function pyFbHTML(prob) {
+  const pr = Q.pyRes[prob.id]; if (!pr) return '';
+  if (pr.st === 'wait') return `<p class="muted small qb-py-wait"><i class="spin" aria-hidden="true"></i>${H('qb.py.checking')}</p>`;
+  return pyVerdict(prob, pr.st === 'ok');
+}
+/** the verdict of a Python answer (also py-ui.js for 全部入力): right with the points, or wrong (no hints) */
+function pyVerdict(prob, ok) {
+  return ok ? `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: Q && Q.flash ? Q.flash.pts : PT()[prob.qbType] })}</h3>${Q && Q.flash ? bonusChipsHTML(Q.flash) : ''}</div></div>`
+    : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p></div></div>`;
+}
+/** 全部入力 (py-ui.js runs it): a right or wrong result counts as the SQL ones do */
+function pyWriteHook(prob, ok, code) {
+  qbAnswer(prob, ok, null, code);
+  if (ok) setTimeout(() => sidePaint(prob), 0);   // the points in the side card
+  return pyVerdict(prob, ok);
+}
+/** the same result as the model answer? (Python runs; null when it could not) */
+async function pySameResult(prob, code) {
+  try {
+    const need = Object.keys(pdTables(prob)), [got, exp] = await Promise.all([pyRun(code, need), pyRun(prob.code, need)]);
+    return !!(got.ok && exp.ok && pdSame(got.result, exp.result, prob.ordered));
+  } catch (e) { return null; }
+}
+/** 並べ替え · 穴埋め: the same text as the model answer is right at once; anything else is run (another order of two conditions is right too) */
+async function pyCheck() {
+  const b = qbOf(C.S.klass), prob = Q && Q.phase === 'solve' ? Q.items[Q.i] : null;
+  if (!b || !prob || !prob.py || qbPhase(b) !== 'run' || Q.done[prob.id]) return;
+  let code, marks = null;
+  if (prob.qbType === 'order') { const placed = Q.placed[prob.id] || []; if (!placed.length) return; code = pyOrderCode(prob.pyOrder, placed); }
+  else if (prob.qbType === 'fill') { const vals = readPyFill(prob); code = pyFillCode(prob.pyFill, vals); marks = pyFillMarks(prob.pyFill, vals); }
+  else return;
+  let ok = pySameText(code, prob.code);
+  if (!ok) {
+    Q.pyRes[prob.id] = { st: 'wait', marks }; pyPaint(prob);
+    ok = !!(await pySameResult(prob, code));
+    if (!Q || Q.items[Q.i] !== prob || Q.phase !== 'solve') return;   // moved on meanwhile
+  }
+  Q.pyRes[prob.id] = { st: ok ? 'ok' : 'bad', marks };
+  qbAnswer(prob, ok, null, code);
+  pyPaint(prob);
+}
+function readPyFill(prob) {
+  const vals = (Q.fill[prob.id] || []).slice();
+  document.querySelectorAll('input[data-qb-fb]').forEach(inp => { vals[+inp.dataset.qbFb] = inp.value; });
+  return (Q.fill[prob.id] = vals);
+}
+/** draw the answer part again (not the page: the battle board and the editor stay) */
+function pyPaint(prob) {
+  const ws = document.getElementById('ws'); if (!ws || !Q || Q.items[Q.i] !== prob) return;
+  const y = window.scrollY, tmp = document.createElement('div'); tmp.innerHTML = pyWsHTML(prob);
+  const swap = sel => { const a = ws.querySelector(sel), n = tmp.querySelector(sel); if (a && n) a.replaceWith(n); };
+  swap('.qb-py-order'); swap('.qb-py-fill'); swap('#qb-py-fb');
+  sidePaint(prob);
+  window.scrollTo(0, y);
+}
+function sidePaint(prob) {
+  const side = document.querySelector('.qb-side'); if (!side || !Q || Q.items[Q.i] !== prob) return;
+  const t2 = document.createElement('div'); t2.innerHTML = sideHTML(prob); side.replaceWith(t2.firstElementChild);
 }
 function doneHTML(b, r, tm, joined) {
   const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
@@ -403,17 +514,48 @@ export function battleSeen() { const b = qbOf(C.S.klass); if (b && b.result) { c
 /* ---------- events ---------- */
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
-    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join]'); if (!el || !C) return;
+    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset]'); if (!el || !C) return;
     if (el.dataset.qbJoin !== undefined) { join(); return; }
     if (el.dataset.qbType) { pick(el.dataset.qbType); return; }
     if (el.dataset.qbSkip !== undefined) { back(); return; }
+    const cur = Q && Q.phase === 'solve' ? Q.items[Q.i] : null;
+    if (cur && cur.py && (el.dataset.qbPlace || el.dataset.qbUnplace || el.dataset.qbPyreset !== undefined)) {   // Python 並べ替え: place, take back, start again
+      if (Q.done[cur.id]) return;
+      const pl = Q.placed[cur.id] = (Q.placed[cur.id] || []).slice();
+      if (el.dataset.qbPlace && !pl.includes(el.dataset.qbPlace)) pl.push(el.dataset.qbPlace);
+      else if (el.dataset.qbUnplace) pl.splice(pl.indexOf(el.dataset.qbUnplace), 1);
+      else if (el.dataset.qbPyreset !== undefined) pl.length = 0;
+      if (Q.pyRes[cur.id] && Q.pyRes[cur.id].st === 'bad') delete Q.pyRes[cur.id];
+      pyPaint(cur); return;
+    }
+    if (el.dataset.qbPycheck !== undefined) { pyCheck(); return; }
     if (el.dataset.qbPick !== undefined && Q && Q.phase === 'solve') {
       const prob = Q.items[Q.i]; if (!prob || prob.qbType !== 'choice' || Q.picked[prob.id] !== undefined) return;
-      const i = +el.dataset.qbPick, ok = i === prob.choice.answer;
+      const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.choice.options[i];
       Q.picked[prob.id] = i;
-      if (ok) qbAnswer(prob, true, null, prob.choice.options[i]);
-      else { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, prob.choice.options[i], msOf(prob))); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); }
+      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
+      if (ok) qbAnswer(prob, true, null, opt);
+      else if (prob.py && pyState() === 'ready') {   // Python: another option may give the same result (then it is right too)
+        Q.pyRes[prob.id] = { st: 'wait' };
+        pySameResult(prob, opt).then(same => {
+          if (!Q || Q.items[Q.i] !== prob || Q.phase !== 'solve') return;
+          Q.pyRes[prob.id] = { st: same ? 'ok' : 'bad' };
+          if (same) qbAnswer(prob, true, null, opt); else wrong();
+          C.render();
+        });
+      } else wrong();
       C.render();
     }
+  });
+  document.addEventListener('input', e => {   // Python 穴埋め: keep what is typed, the box grows
+    const inp = e.target.closest && e.target.closest('input[data-qb-fb]'); if (!inp || !Q) return;
+    const prob = Q.items[Q.i]; if (!prob || !prob.py) return;
+    (Q.fill[prob.id] = Q.fill[prob.id] || [])[+inp.dataset.qbFb] = inp.value;
+    inp.style.width = Math.max(5, inp.value.length + 2) + 'ch';
+    if (Q.pyRes[prob.id] && Q.pyRes[prob.id].st === 'bad') { delete Q.pyRes[prob.id]; inp.closest('.fill-code').querySelectorAll('input.qb-blank').forEach(x => x.classList.remove('ok', 'bad')); const fb = document.getElementById('qb-py-fb'); if (fb) fb.innerHTML = ''; }
+  });
+  document.addEventListener('keydown', e => {
+    const inp = e.key === 'Enter' && e.target.closest && e.target.closest('input[data-qb-fb]'); if (!inp) return;
+    e.preventDefault(); pyCheck();
   });
 }
