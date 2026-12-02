@@ -10,8 +10,7 @@
  * The bosses: how much damage a student deals per minute (pace); the boss's HP per student per minute (rate) is set so
  * that a class at that pace beats it at about 85% of the time.
  * ========================================================= */
-import { QB_TYPES, QB_PTS, qbParse, qbPtsOf, qbAnswers } from './battle.js';
-import { LESSON_BY_KEY } from './engine.js';
+import { QB_TYPES, QB_PTS, qbParse, qbPtsOf, qbAnswers, qbChOf } from './battle.js';
 import { raidState, raidRate, RAID_LV } from './raid.js';
 
 export const QS_MIN = 8;          // right answers a kind needs before its points are suggested
@@ -26,7 +25,7 @@ export function qbProblems(rows) {
   const out = new Map();
   (rows || []).forEach(a => {
     const x = qbParse(a); if (!x) return;
-    const k = `${x.user}|${x.bid}|${x.n}`, p = out.get(k) || { n: x.n, type: x.type, lesson: x.lesson, ch: (LESSON_BY_KEY[x.lesson] || {}).ch || '', ok: false, skip: false, wrong: false, ms: null, okMs: null, bid: x.bid, user: x.user, at: x.at };
+    const k = `${x.user}|${x.bid}|${x.n}`, p = out.get(k) || { n: x.n, type: x.type, lesson: x.lesson, ch: qbChOf(x.lesson), ok: false, skip: false, wrong: false, ms: null, okMs: null, bid: x.bid, user: x.user, at: x.at };
     out.set(k, p);
     if (x.ok) { p.ok = true; if (x.ms != null) p.okMs = x.ms; }
     else if (x.skip) p.skip = true; else p.wrong = true;

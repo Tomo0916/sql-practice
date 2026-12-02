@@ -17,6 +17,8 @@ import { LESSONS, bandLevel } from './lessons.js';
 import { LESSON_BY_KEY, splitClauses, makeRng, grade } from './engine.js';
 import { ALL_TABLES } from './datasets.js';
 import { capPieces } from './rank.js';
+import { PD_BY_KEY } from './pandas.js';
+import { qbPyLessons, qbPyOne } from './battle-py.js';
 
 export const QB_TYPES = ['choice', 'order', 'fill', 'write'];
 export const QB_PTS = { choice: 10, order: 20, fill: 30, write: 50 };
@@ -33,6 +35,17 @@ export const qbNewId = () => Math.random().toString(36).slice(2, 8).padEnd(6, '0
 
 /** the lessons a battle can ask (ones that make SQL problems: not the question-only ones, not data analysis) */
 export const qbLessons = keys => (keys || []).filter(k => { const l = LESSON_BY_KEY[k]; return !!l && l.kind !== 'quiz' && l.key !== 'types' && l.ch !== 'analysis' && !l.fixed && typeof l.sql === 'function'; });
+/** every lesson a battle can ask: SQL and Python (battle-py.js) */
+export const qbAllLessons = keys => [...qbLessons(keys), ...qbPyLessons(keys)];
+/** the chapter of a lesson (a Python one: the chapter of the SQL lesson it matches), for 分野ごとの倍率 */
+export const qbChOf = k => (LESSON_BY_KEY[k] || LESSON_BY_KEY[(PD_BY_KEY[k] || {}).sql] || {}).ch || '';
+/** the battle's name: SQLクイズバトル · Pythonクイズバトル · SQL・Pythonクイズバトル (an i18n key) */
+export function qbTitleKey(b) {
+  const ks = (b && b.lessons) || [], py = qbPyLessons(ks).length, sql = qbLessons(ks).length;
+  return py && sql ? 'qb.titleMix' : py ? 'qb.titlePy' : 'qb.title';
+}
+/** the words for a kind of problem: Python in the battle → 「コード」 for 選択 and 全部入力 */
+export const qbTypeDKey = (b, k) => ((k === 'choice' || k === 'write') && qbPyLessons((b && b.lessons) || []).length ? 'qb.typeDPy.' : 'qb.typeD.') + k;
 /** when nothing was chosen: the class's lessons, else the first two chapters */
 export function qbDefaultLessons(classLessons) {
   const own = qbLessons(classLessons || []);
@@ -104,10 +117,12 @@ export function choiceTask(engine, prob, R) {
  * 選択 at the lesson's 基本 level, the others at 標準. null if none could be made.
  */
 export function qbProblem(engine, keys, type, seed, n) {
-  const R = makeRng(`qbp|${seed}|${n}|${type}`), ks = R.shuffle(qbLessons(keys));
+  const R = makeRng(`qbp|${seed}|${n}|${type}`), ks = R.shuffle(qbAllLessons(keys));
   if (!ks.length || !QB_PTS[type]) return null;
   for (let a = 0; a < Math.min(ks.length * 3, 24); a++) {
-    const key = ks[a % ks.length], lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson);
+    const key = ks[a % ks.length];
+    if (PD_BY_KEY[key]) { const p = qbPyOne(key, type, seed, n, a); if (p) return p; continue; }   // a Python lesson (battle-py.js)
+    const lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson);
     if (!sets.length) continue;
     const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[R.int(0, sets.length - 1)], sd = `QB${seed}|${n}|${type}|${a}`;
     const p = lv ? engine.genLevel(lesson, ds, sd, lv) || engine.genOne(lesson, ds, sd) : engine.genOne(lesson, ds, sd);
@@ -146,7 +161,7 @@ export function qbBonusOf(b) {
 }
 /** the points of one right answer x = { type, lesson, ms, streak (right answers in a row, this one included), at } → { pts, base, mul, speed, streak, last } */
 export function qbPoints(b, x) {
-  const bo = qbBonusOf(b), base = qbPtsOf(b)[x.type] || 0, ch = (LESSON_BY_KEY[x.lesson] || {}).ch;
+  const bo = qbBonusOf(b), base = qbPtsOf(b)[x.type] || 0, ch = qbChOf(x.lesson);
   const mul = bo.ch && ch ? bo.chMul[ch] || 1 : 1, p = base * mul;
   const speed = bo.speed && Number.isFinite(x.ms) ? Math.round(p * QB_SPEED_MAX * Math.max(0, 1 - x.ms / bo.ref[x.type])) : 0;
   const streak = bo.streak ? ((QB_STREAK_BONUS.find(([n]) => (x.streak || 0) >= n) || [0, 0])[1]) : 0;

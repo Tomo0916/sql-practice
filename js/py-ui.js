@@ -34,7 +34,11 @@ const descHTML = prob => pyDescHTML(prob, L());
 /* a Python problem in a quick test (#/quick/<n>): the student page draws it with pyQuickHTML */
 let qProb = null;
 const isQuick = () => C.S.route.view === 'quick';
-const curProb = () => (isQuick() ? qProb : probOf(C.S.route.key, C.S.route.idx));
+/* a Python problem of the quiz battle (全部入力): battle-ui.js draws it with pyBattleHTML; hook(prob, ok, code) → the verdict's HTML */
+let bHook = null;
+const isBattle = () => C.S.route.view === 'session' && C.S.route.kind === 'battle' && !!bHook && !!qProb && !!qProb.qb;
+const isExt = () => isQuick() || isBattle();
+const curProb = () => (isExt() ? qProb : probOf(C.S.route.key, C.S.route.idx));
 const pyLast = new Map();   // problem id → the last result shown (kept when the page is drawn again)
 
 /* ---------- the list of lessons ---------- */
@@ -143,7 +147,7 @@ export function pyHTML() {
 export function pyMount() {
   if (unsub) { unsub(); unsub = null; }
   if (ed) { ed.destroy(); ed = null; }
-  if (C.S.route.view !== 'py' && !(isQuick() && qProb && document.getElementById('py-editor'))) return;
+  if (C.S.route.view !== 'py' && !(isExt() && qProb && document.getElementById('py-editor'))) return;
   pyWarm();
   unsub = onPyState(() => { const el = document.getElementById('py-status'); if (el) el.outerHTML = statusHTML(); });
   const el = document.getElementById('py-editor');
@@ -165,17 +169,29 @@ export function pyMount() {
 /* ---------- running ---------- */
 const resGrid = r => (r.kind === 'plot' ? `<div class="py-plot"><img src="data:image/png;base64,${r.img}" alt="${esc(T('pd.chart'))}"></div>` : r.kind === 'table' ? `<div class="data-box">${gridHTML({ columns: r.columns, values: r.rows }, { rowNums: r.rows.length > 3 })}</div>` : r.kind === 'value' ? `<div class="py-value">${esc(r.value)}</div>` : `<div class="res-empty">${H('pd.none')}</div>`);
 async function run() {
-  const prob = curProb(), key = prob && prob.lesson, quick = isQuick(), out = document.getElementById('py-res');
+  const prob = curProb(), key = prob && prob.lesson, quick = isQuick(), battle = isBattle(), out = document.getElementById('py-res');
   if (!ed || !out || !prob) return;
   const code = ed.get();
   if (!code.trim()) return;
   C.S.progress.drafts = C.S.progress.drafts || {}; C.S.progress.drafts[prob.id] = code;
   if (pyState() !== 'ready') out.innerHTML = `<section class="card py-res"><p class="muted">${H('pd.notNow')}</p></section>`;
   const need = Object.keys(pdTables(prob));
-  const [got, exp] = await Promise.all([pyRun(code, need), want.has(prob.id) ? want.get(prob.id) : pyRun(prob.code, need)]);
+  let got, exp;
+  try { [got, exp] = await Promise.all([pyRun(code, need), want.has(prob.id) ? want.get(prob.id) : pyRun(prob.code, need)]); }
+  catch (e) { got = exp = { ok: false, error: String(e && e.message || e) }; }   // Python did not start
   if (exp.ok) want.set(prob.id, exp);
-  if ((C.S.route.view !== 'py' && !isQuick()) || !curProb() || curProb().id !== prob.id) return;   // moved on meanwhile
+  if ((C.S.route.view !== 'py' && !isExt()) || !curProb() || curProb().id !== prob.id) return;   // moved on meanwhile
   const ok = got.ok && exp.ok && pdSame(got.result, exp.result, prob.ordered);
+  if (battle) {   // the quiz battle: code that errors does not count; a wrong result counts once; no model answer, no hints
+    const head = got.timeout ? `<div class="py-verdict bad">${H('pd.timeout')}</div>`
+      : !got.ok ? `<div class="py-verdict bad"><b>${H('pd.err')}</b>${got.line ? ` <span class="muted">(${H('pd.errLine', { n: got.line })})</span>` : ''}${tbHTML(got.full ? cleanTb(got.full, code) : got.error)}<p class="muted small">${H('rk.errSub')}</p></div>`
+        : bHook(prob, ok, code);
+    const html = `<section class="card py-res">${head}${got.ok && got.out ? `<div class="muted small strong">${H('pd.out')}</div><pre class="py-out">${esc(got.out)}</pre>` : ''}
+      ${got.ok ? `<div class="py-two"><div><div class="muted small strong">${H('pd.yourResult')}</div>${resGrid(got.result)}</div></div>` : ''}</section>`;
+    pyLast.set(prob.id, html);
+    const o2 = document.getElementById('py-res'); if (o2) o2.innerHTML = html;
+    return;
+  }
   let head;
   if (got.timeout) head = `<div class="py-verdict bad">${H('pd.timeout')}</div>`;
   else if (!got.ok) head = `<div class="py-verdict bad"><b>${H('pd.err')}</b>${got.line ? ` <span class="muted">(${H('pd.errLine', { n: got.line })})</span>` : ''}${tbHTML(got.full ? cleanTb(got.full, code) : got.error)}<a class="small" href="#/py/errors/0">${H('pe.howTo')} →</a></div>`;
@@ -214,6 +230,16 @@ export function pyQuickHTML(prob) {
       <div class="py-actions"><button class="btn btn-primary" data-act="pyRun">▶ ${H('pd.run')}</button><span class="muted small">${H('pd.lastLine')}</span></div></section>
     <div id="py-res">${pyLast.get(prob.id) || ''}</div>`;
 }
+/** a Python problem of the quiz battle (全部入力): the editor with quick input and the last result (the question: battle-ui.js) */
+export function pyBattleHTML(prob, hook) {
+  qProb = prob; bHook = hook;
+  return `${statusHTML()}
+    <section class="card editor-card py-ed">${chipsHTML(prob)}<div id="py-editor" class="editor"></div>
+      <div class="py-actions"><button class="btn btn-primary" data-act="pyRun">▶ ${H('pd.run')}</button><span class="muted small">${H('pd.lastLine')}</span></div></section>
+    <div id="py-res">${pyLast.get(prob.id) || ''}</div>`;
+}
+/** the tables of a Python problem (folded) */
+export const pyTablesHTML = prob => tablesHTML(prob);
 /** start loading Python (a quick test with Python problems, during its countdown) */
 export const pyPrepare = () => { pyWarm(); };
 export const pyActions = {
