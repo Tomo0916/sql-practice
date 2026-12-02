@@ -93,14 +93,29 @@ const reviewable = (progress, t) => LESSONS.filter(l => { const L = (progress.le
  * fresh — patterns never reviewed, in lesson order and the lecture's order
  */
 export function patWaiting(progress, t, engine) {
-  const pat = progress.pat || {}, due = [], fresh = [];
-  for (const l of reviewable(progress, t)) for (const topic of patternsOf(l.key, engine).list) {
-    const key = patKey(l.key, topic), st = pat[key];
-    if (!st || !st.n) fresh.push({ lesson: l.key, topic, key, st: null });
-    else if (st.due <= t) due.push({ lesson: l.key, topic, key, st });
+  const pat = progress.pat || {}, due = [], fresh = [], fin = new Set(reviewable(progress, t).map(l => l.key));
+  const sent = new Set(Object.keys(pat).filter(k => pat[k] && pat[k].qb).map(k => k.split('|')[0]));   // patterns a quiz battle sent here (振り返り)
+  for (const l of LESSONS) {
+    if (!fin.has(l.key) && !sent.has(l.key)) continue;
+    for (const topic of patternsOf(l.key, engine).list) {
+      const key = patKey(l.key, topic), st = pat[key];
+      if (!fin.has(l.key) && !(st && st.qb)) continue;   // a lesson not finished yet: only what the battle sent
+      if (!st || !st.n) fresh.push({ lesson: l.key, topic, key, st: null });
+      else if (st.due <= t) due.push({ lesson: l.key, topic, key, st });
+    }
   }
   due.sort((a, b) => a.st.due - b.st.due || a.st.f - b.st.f);
   return { due, fresh };
+}
+/**
+ * 振り返り of a quiz battle: the patterns of problems a student missed come back in today's review,
+ * one step down the ladder (as a wrong answer in review), even in a lesson not finished yet (marked qb).
+ * keys: pattern keys "<lesson>|<pattern>" → the new progress.pat (does not change `pat`)
+ */
+export function patFromBattle(pat, keys, t) {
+  const out = Object.assign({}, pat || {});
+  keys.forEach(k => { const lesson = LESSON_BY_KEY[k.split('|')[0]]; if (!lesson) return; const o = patResult(out[k], lesson, false, t); o.due = t; o.qb = 1; out[k] = o; });
+  return out;
 }
 /** one round: up to n patterns — those waiting first, with a few new ones mixed in; `skip` = keys already done in this sitting */
 export function patPick(progress, t, engine, n = REVIEW_N, skip = []) {

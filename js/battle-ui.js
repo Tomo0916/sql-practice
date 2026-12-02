@@ -6,6 +6,9 @@
 import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, highlightPy, problemHTML, themeHTML, pyDescHTML } from './ui.js';
 import { nowMs } from './timer.js';
+import { today } from './store.js';
+import { topicsOf } from './lecture-topics.js';
+import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
@@ -43,6 +46,13 @@ function rec(b) {
   return all[b.id];
 }
 const log = row => { const k = C.S.klass; if (k && C.backend.enabled) C.backend.logAttempt(Object.assign({ class_id: k.id }, row)); };
+/** 振り返り: a problem this student missed (a wrong answer, left without a right one, right only later): kept on this device */
+function noteMiss(b, prob, o) {
+  const r = rec(b), m = r.miss = r.miss || [];
+  let e = m.find(x => x.n === prob.qbN);
+  if (!e) { if (o.later || m.length >= 30) return; m.push(e = { n: prob.qbN, type: prob.qbType, lesson: prob.lesson }); }
+  Object.assign(e, o); C.save();
+}
 
 /* ---------- the live board: the teams' averages (or everyone's points) sent by the teacher's page every few seconds ---------- */
 let LIVE = null;   // { bid, hidden | teams | people, got }
@@ -217,7 +227,7 @@ const msOf = prob => (prob && prob._t0 ? Date.now() - prob._t0 : null);
 function back() {
   if (Q && Q.phase === 'solve') {   // left without a right answer (飛ばした): kept for the records
     const prob = Q.items[Q.i], b = qbOf(C.S.klass);
-    if (prob && b && Q.bid === b.id && qbPhase(b) === 'run' && Q.done[prob.id] === undefined && !Q.skipped[prob.id]) { Q.skipped[prob.id] = true; Q.run = 0; log(qbSkipRow(b.id, prob.qbN, prob.qbType, prob.lesson, msOf(prob))); }
+    if (prob && b && Q.bid === b.id && qbPhase(b) === 'run' && Q.done[prob.id] === undefined && !Q.skipped[prob.id]) { Q.skipped[prob.id] = true; Q.run = 0; log(qbSkipRow(b.id, prob.qbN, prob.qbType, prob.lesson, msOf(prob))); noteMiss(b, prob, { skip: true }); }
   }
   if (Q) { Q.phase = 'pick'; } C.render(); window.scrollTo(0, 0);
 }
@@ -231,12 +241,13 @@ export function qbAnswer(prob, ok, run, sql) {
     Q.run = (Q.run || 0) + 1;   // 連続正解 (the teacher's page counts the same way from the class log)
     const p = qbPoints(b, { type, lesson: prob.lesson, ms: msOf(prob), streak: Q.run, at: nowMs() }), r = rec(b); r.score += p.pts; r.ok++; r.by[type] = (r.by[type] || 0) + 1; C.save();
     log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql, msOf(prob)));
+    if (Q.wrong[prob.id]) noteMiss(b, prob, { later: true });
     Q.flash = Object.assign(p, { run: Q.run });
     setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1100);
     return;
   }
   if (prob.typed && run && run.error) return;   // 全部入力: an SQL that does not run (a typo) is not a wrong answer
-  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; Q.run = 0; log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql, msOf(prob))); }   // the first wrong answer only
+  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; Q.run = 0; log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql, msOf(prob))); noteMiss(b, prob, { sql: String(sql || '') }); }   // the first wrong answer only
 }
 /** the feedback under a problem of the battle (student.js feedbackHTML) */
 export function qbFeedbackHTML(prob, run) {
@@ -454,8 +465,42 @@ function doneHTML(b, r, tm, joined) {
   const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
   const mine = `<section class="card qb-mine"><h2>${H(b.mode === 'raid' ? 'raid.over' : 'qb.timeUp')}</h2><p class="qb-big">${H(b.mode === 'raid' ? 'raid.myDmg' : 'qb.myScore', { n: r.score })}</p><p class="muted">${H('qb.myOk', { n: r.ok })}${by ? ` (${by})` : ''}</p></section>`;
   const res = b.result;
-  if (!res || !Array.isArray(res.people)) return `${joined ? mine : ''}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>`;
-  return `${joined ? mine : ''}${resultHTML(b, res, tm)}`;
+  const rv = joined ? reviewHTML(b, r) : '';
+  if (!res || !Array.isArray(res.people)) return `${joined ? mine : ''}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>${rv}`;
+  return `${joined ? mine : ''}${resultHTML(b, res, tm)}${rv}`;
+}
+/* ---------- 振り返り: the problems this student missed, with the model answer; their patterns into today's review ---------- */
+const rvProb = (b, e) => qbProblem(C.S.engine, b.lessons, e.type, `${b.id}|${myNick()}`, e.n);
+function reviewHTML(b, r) {
+  const items = (r.miss || []).map(e => ({ e, p: rvProb(b, e) })).filter(x => x.p);
+  if (!items.length) return r.ok ? `<section class="card qb-rv"><h2>${I.check}${H('qb.rv.title')}</h2><p class="muted">${H('qb.rv.none')}</p></section>` : '';
+  const sql = items.some(x => !x.p.py);
+  return `<section class="card qb-rv"><h2>${I.repeat}${H('qb.rv.title')}</h2><p class="muted small">${H('qb.rv.lead')}</p>
+      <div class="qb-rv-list">${items.map(({ e, p }, i) => rvItemHTML(e, p, i === 0)).join('')}</div>
+      ${!sql ? '' : r.rvAdded ? `<p class="qb-rv-added">${I.check}${H('qb.rv.added', { n: r.rvAdded })} <a class="btn btn-ghost btn-sm" href="#/mastery">${H('qb.rv.goReview')}${I.next}</a></p>`
+        : `<div class="row-btns"><button type="button" class="btn btn-primary" data-qb-rv>${I.repeat}${H('qb.rv.toReview')}</button></div><p class="muted small">${H('qb.rv.toReviewSub')}</p>`}</section>`;
+}
+function rvItemHTML(e, p, open) {
+  const py = !!p.py, hl = py ? highlightPy : highlightSQL, st = e.later ? 'later' : e.sql ? 'wrong' : 'skip';
+  const name = py ? `${pyTag(p)} · ${plainT('pd.t.' + p.lesson)}` : plainT('L.' + p.lesson + '.title');
+  return `<details class="qb-rv-item rv-${st}" ${open ? 'open' : ''}><summary><span class="qb-kind k-${e.type}">${H('qb.type.' + e.type)}</span><b>${esc(name)}</b><span class="tag rv-tag">${H('qb.rv.' + st)}</span></summary>
+      <div class="qb-rv-body"><p class="prob-text">${py ? pyDescHTML(p, L()) : problemHTML(p, L())}</p>
+      ${e.sql ? `<div class="qb-rv-lbl">${H('qb.rv.yours')}</div><pre class="sql qb-rv-code bad">${hl(e.sql)}</pre>` : ''}
+      <div class="qb-rv-lbl">${H('qb.rv.model')}</div><pre class="sql qb-rv-code ok">${hl(py ? p.code : p.sql)}</pre>
+      ${py ? `<a class="btn btn-ghost btn-sm" href="#/py/${encodeURIComponent(p.lesson)}/0">${H('qb.rv.pyPractice')}${I.next}</a>` : ''}</div></details>`;
+}
+/** the patterns of the SQL problems missed → today's review (mastery.js), once */
+function toReview() {
+  const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'done') return;
+  const r = rec(b), keys = new Set();
+  (r.miss || []).forEach(e => {
+    const p = PD_BY_KEY[e.lesson] ? null : rvProb(b, e); if (!p || !p.p) return;
+    const can = patternsOf(p.lesson, C.S.engine).list, ts = topicsOf(p.lesson, p.p).filter(x => can.includes(x));
+    (ts.length ? ts : can.slice(0, 1)).forEach(x => keys.add(patKey(p.lesson, x)));
+  });
+  if (!keys.size) return;
+  C.S.progress.pat = patFromBattle(C.S.progress.pat, [...keys], today());
+  r.rvAdded = keys.size; C.save(); C.render();
 }
 /** the results the teacher showed (the same on the projector): teams by average with each one's MVP, or everyone */
 export function resultHTML(b, res, mine) {
@@ -514,8 +559,9 @@ export function battleSeen() { const b = qbOf(C.S.klass); if (b && b.result) { c
 /* ---------- events ---------- */
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
-    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset]'); if (!el || !C) return;
+    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-rv], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset]'); if (!el || !C) return;
     if (el.dataset.qbJoin !== undefined) { join(); return; }
+    if (el.dataset.qbRv !== undefined) { toReview(); return; }
     if (el.dataset.qbType) { pick(el.dataset.qbType); return; }
     if (el.dataset.qbSkip !== undefined) { back(); return; }
     const cur = Q && Q.phase === 'solve' ? Q.items[Q.i] : null;
@@ -533,7 +579,7 @@ if (typeof document !== 'undefined') {
       const prob = Q.items[Q.i]; if (!prob || prob.qbType !== 'choice' || Q.picked[prob.id] !== undefined) return;
       const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.choice.options[i];
       Q.picked[prob.id] = i;
-      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
+      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); noteMiss(b, prob, { sql: opt }); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
       if (ok) qbAnswer(prob, true, null, opt);
       else if (prob.py && pyState() === 'ready') {   // Python: another option may give the same result (then it is right too)
         Q.pyRes[prob.id] = { st: 'wait' };

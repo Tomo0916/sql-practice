@@ -2627,3 +2627,33 @@ body.map-full .map-card { bottom: 12px; }
 .qb-py-fill .fill-code { white-space: pre-wrap; line-height: 2.1; }
 .qb-py-wait, .qb-pystat { display: flex; align-items: center; gap: 6px; }
 .qb-choices.qb-py .qb-opt code { font-size: .88rem; }
+/* 振り返り (the quiz battle): a student's missed problems with the model answer; the class's stumbles on the projector */
+.qb-rv h2, .qb-stumble h2 { display: flex; align-items: center; gap: 8px; }
+.qb-rv-list { display: grid; gap: 8px; margin: 10px 0 12px; }
+.qb-rv-item { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.qb-rv-item > summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; cursor: pointer; list-style: none; }
+.qb-rv-item > summary::-webkit-details-marker { display: none; }
+.qb-rv-item > summary b { flex: 1; min-width: 10em; }
+.qb-rv-item[open] > summary { border-bottom: 1px solid var(--line); }
+.qb-rv-body { padding: 10px 12px 12px; }
+.rv-tag { font-size: .75rem; }
+.rv-wrong .rv-tag { background: var(--bad-soft); color: var(--bad); }
+.rv-skip .rv-tag { background: var(--warn-soft); color: var(--warn); }
+.rv-later .rv-tag { background: var(--ok-soft); color: var(--ok); }
+.qb-rv-lbl { font-size: .8rem; font-weight: 700; color: var(--ink-2); margin: 10px 0 4px; }
+.qb-rv-code { margin: 0; white-space: pre-wrap; word-break: break-word; border-left: 4px solid var(--line-2); }
+.qb-rv-code.bad { border-left-color: var(--bad); }
+.qb-rv-code.ok { border-left-color: var(--ok); }
+.qb-rv-added { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--ok); font-weight: 700; }
+.qb-st-tabs { flex-wrap: wrap; margin: 10px 0; }
+.qb-st-tabs .seg-b { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; text-align: left; }
+.qb-st-tabs .seg-b small { opacity: .75; }
+.qb-st-panel { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; background: var(--surface-2); }
+.qb-st-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.qb-st-q { font-size: 1.15rem; line-height: 1.7; }
+.qb-st-q.bi2 { font-size: .95rem; opacity: .8; margin-top: -4px; }
+.qb-stumble .qb-rv-code { font-size: 1.05rem; }
+:fullscreen .qb-st-q { font-size: 1.6rem; }
+:fullscreen .qb-stumble .qb-rv-code { font-size: 1.4rem; }
+
+.qb-stumble { margin-top: 14px; }

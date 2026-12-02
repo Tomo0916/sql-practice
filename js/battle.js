@@ -197,6 +197,31 @@ export function qbAnswers(b, rows) {
   return out;
 }
 
+/* ---------- 振り返り: what the class stumbled on (the teacher explains it on the projector) ---------- */
+/**
+ * The lessons the class stumbled on in a battle (the students' answers only): by the share of problems missed
+ * — answered wrong at least once, or left without a right answer — among those tried; at least `min` tried, the worst `top`.
+ * → [{ lesson, tried, miss, rate, ex: [{ user, n, type, sql, skip, at }] }]: the examples with a wrong answer first, the latest first.
+ */
+export function qbStumbles(b, rows, { min = 3, top = 3 } = {}) {
+  const per = new Map(), by = new Map();
+  (rows || []).forEach(a => {
+    const x = qbParse(a); if (!x || !b || x.bid !== b.id || !x.lesson) return;
+    const k = `${x.user}|${x.n}`; let p = per.get(k);
+    if (!p) per.set(k, p = { user: x.user, n: x.n, type: x.type, lesson: x.lesson, ok: false, wrong: null, skip: false, at: x.at });
+    if (x.ok) p.ok = true; else if (x.skip) p.skip = true; else if (!p.wrong || x.at < p.wrong.at) p.wrong = { sql: typeof a.sql === 'string' ? a.sql : '', at: x.at };
+    p.at = Math.max(p.at, x.at);
+  });
+  per.forEach(p => {
+    let g = by.get(p.lesson); if (!g) by.set(p.lesson, g = { lesson: p.lesson, tried: 0, miss: 0, ex: [] });
+    g.tried++;
+    if (p.wrong || (p.skip && !p.ok)) { g.miss++; g.ex.push({ user: p.user, n: p.n, type: p.type, sql: p.wrong ? p.wrong.sql : '', skip: !p.wrong, at: p.wrong ? p.wrong.at : p.at }); }
+  });
+  return [...by.values()].filter(g => g.tried >= min && g.miss > 0)
+    .map(g => Object.assign(g, { rate: g.miss / g.tried, ex: g.ex.sort((x, y) => (x.skip - y.skip) || y.at - x.at) }))
+    .sort((x, y) => y.rate - x.rate || y.miss - x.miss || (x.lesson < y.lesson ? -1 : 1)).slice(0, top);
+}
+
 /* ---------- 先生も解く ---------- */
 export const QB_TEACHER = '@teacher';   // the teacher in the feed and the damage lists (each screen writes 先生 in its language)
 export const QB_TEACHER_TYPES = ['choice', 'write'];
