@@ -1306,6 +1306,29 @@ console.log('15c. Shorter joins');
   console.log(`   understanding tests: ${made} sets of 4 problems`);
 }
 
+/* ---------- 15s. the lectures in more languages (lec-tr.js): the files' keys, no Japanese left, how much is done ---------- */
+{
+  const LT = await import('../js/lec-tr.js'), fs = await import('node:fs');
+  const { execFileSync } = await import('child_process'), list = JSON.parse(execFileSync(process.execPath, [new URL('./lec-strings.mjs', import.meta.url).pathname, 'all']).toString());
+  const keys = new Set(list.map(x => x.k));
+  if (keys.size !== list.length) err('lectures: two sentences have the same key (lecKey)');
+  const cover = [];
+  for (const lang of LT.LEC_TR_LANGS) {
+    const f = new URL(`../js/lec-tr/${lang}.js`, import.meta.url);
+    if (!fs.existsSync(f)) { cover.push(`${lang} 0`); continue; }
+    const tr = (await import(f.href)).default || {};
+    let n = 0;
+    for (const [k, v] of Object.entries(tr)) {
+      if (!keys.has(k)) { warn(`lectures ${lang}: a sentence no longer in the lectures (${k})`); continue; }
+      if (typeof v !== 'string' || !v.trim()) err(`lectures ${lang}: empty ${k}`);
+      else if (/[぀-ヿ]/.test(v) || (lang !== 'zh' && /[一-鿿]/.test(v)) || /\{[^|}]+\|[^}]+\}/.test(v)) err(`lectures ${lang}: Japanese left in ${k}`);
+      else n++;
+    }
+    cover.push(`${lang} ${n}`);
+  }
+  console.log(`   lecture translations (of ${list.length}): ${cover.join(' · ')}`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

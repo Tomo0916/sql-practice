@@ -17,6 +17,7 @@
  * other languages show English for now.
  * ========================================================= */
 
+import { lecTr, lecKey } from './lec-tr.js';
 import { T3, state } from './lecture-kit.js';
 import { LECT_A } from './lectures-a.js';
 import { LECT_B } from './lectures-b.js';
@@ -185,4 +186,5 @@ Object.values(PY_LECTURES).forEach(L => { L.py = true; });
 export const lectureOf = key => LECTURES[key] || PY_LECTURES[key] || null;
 export const hasLecture = key => !!lectureOf(key);
 /** text of a lecture in a language (English, Japanese, Easy Japanese; others read English) */
-export const ltext = (x, lang) => (x ? x[lang] || x.en : '');
+/** a lecture's text in a language: its own (en · ja · easy), else the translation (lec-tr.js), else English */
+export const ltext = (x, lang) => { if (!x) return ''; if (x[lang]) return x[lang]; const tr = lecTr(lang), v = tr && tr[lecKey(x.en)]; return v || x.en; };
