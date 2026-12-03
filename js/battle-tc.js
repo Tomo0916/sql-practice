@@ -271,7 +271,7 @@ function raidBoardHTML(b, st, now) {
           : st.guard ? `<p class="raid-next">${H('raid.guarding', { n: secs(st.guard) })}</p>` : ''}
         ${st.big && !st.out ? `<div class="raid-bigbar"><b>💥 ${H('raid.fx.bigComing', { b: bossNm(b) })} ${secs(st.big.in)}${T('qs.s')}</b>
           <div class="fx-gauge ${st.big.got >= st.big.need ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(st.big.got / st.big.need * 100))}%"></i></div>
-          <small>${H(st.big.got >= st.big.need ? 'raid.fx.ready' : 'raid.fx.gauge', { g: st.big.got, n: st.big.need })} · ${H('raid.fx.bigDmg', { n: st.big.d })}</small></div>` : ''}
+          <small>${H(st.big.got >= st.big.need ? 'raid.fx.ready' : 'raid.fx.gauge', { g: st.big.got, n: st.big.need })} · ${H('raid.fx.bigDmg', { n: st.big.got >= st.big.need ? Math.ceil(st.big.d / 2) : st.big.d })}</small></div>` : ''}
         <ul class="raid-log">${raidLogHTML(st)}</ul></div></div>`;
 }
 /** a move can be used: its time has come back, and (先生も解く) there is energy for it */
