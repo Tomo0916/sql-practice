@@ -20,7 +20,8 @@ import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLes
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN, qbSkills , qbDpm } from './qbstats.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { sfx, sfxOn, sfxSet, sfxUnlock } from './battle-sfx.js';
-import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel, raidEnergy, RAID_COST , RAID_SKINS, RAID_TARGET, raidSkin, raidSkinKey, raidAutoSkin, raidAbil } from './raid.js';
+import { monSVG, monKey } from './monsters.js';
+import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel, raidEnergy, RAID_COST , RAID_SKINS, RAID_TARGET, raidSkin, raidSkinKey, raidAutoSkin, raidAbil, raidGim, raidSkillKeys, RAID_TYPED_SKILLS, RAID_GIM } from './raid.js';
 
 /** from teacher.js: { S, toast, refreshTab } */
 let C = null;
@@ -75,8 +76,9 @@ const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Mat
 const KEY = id => 'sqln.tcBattle.' + id;
 function draft(c) {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY(c.id))); } catch (e) { d = null; }
-  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, pyLessons: null, lang: 'sql', live: 'show', boss: 'cpu', level: 'normal', tplay: 'off', split: 'skill', skin: 'auto', balance: 'auto' }, d || {});
+  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, pyLessons: null, lang: 'sql', live: 'show', boss: 'cpu', level: 'normal', tplay: 'off', split: 'skill', skin: 'auto', balance: 'auto', gim: 'on' }, d || {});
   if (d.split !== 'random') d.split = 'skill';
+  if (typeof d.nid !== 'string' || !d.nid) { d.nid = qbNewId(); try { localStorage.setItem(KEY(c.id), JSON.stringify(d)); } catch (e) { /* private mode: the preview may differ */ } }   // the next battle's id: おまかせ shows the boss that will come
   if (!QB_LANGS.includes(d.lang)) d.lang = 'sql';
   d.pyLessons = qbPyLessons(Array.isArray(d.pyLessons) ? d.pyLessons : PD_LESSONS.filter(l => l.no <= 12).map(l => l.key));
   if (!['on', 'off'].includes(d.tplay)) d.tplay = 'off';
@@ -87,6 +89,7 @@ function draft(c) {
   if (!RAID_LEVELS.includes(d.level)) d.level = 'normal';
   if (d.skin !== 'auto' && !RAID_SKINS[d.boss === 'teacher' ? 'teacher' : 'cpu'].includes(d.skin)) d.skin = 'auto';
   if (d.balance !== 'fixed') d.balance = 'auto';
+  if (d.gim !== 'off') d.gim = 'on';
   if (!['show', 'last'].includes(d.live)) d.live = 'show';
   if (!QB_SECS.includes(d.sec)) d.sec = 300;
   d.teams = Math.max(2, Math.min(QB_MAX_TEAMS, parseInt(d.teams, 10) || 4));
@@ -253,13 +256,34 @@ const bossName = b => T(raidSkinKey(raidSkin(b)));
 const bossNm = b => lg => t(raidSkinKey(raidSkin(b)), lg);
 const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
 const secs = ms => Math.max(0, Math.ceil(ms / 1000));
+/** a line of the boss's log: a hit (with its avatar; 弱点 / ヒーロー marked) or what the boss did */
+function logLine(e) {
+  const tn = v => (QB_TYPES.includes(v) ? T('qb.type.' + v) : '');
+  if (e.k === 'hit' || e.k === 'hero') return avOf(e.nick) + H(e.k === 'hero' ? 'raid.log.hero' : 'raid.log.hit', { who: who(e.nick) || '?', n: e.d }) + (e.w ? ` <span class="raid-weak-tag">${H('raid.weakTag')}</span>` : '');
+  if (e.k === 'summon' || e.k === 'mdown') return H('raid.log.' + e.k, { m: T(monKey(e.nick)) });
+  if (e.k === 'weak' || e.k === 'seal') return H('raid.log.' + e.k, { t: tn(e.nick) });
+  if (e.k === 'heroOn') return avOf(e.nick) + H('raid.log.heroOn', { who: who(e.nick) || '?' });
+  return H('raid.log.' + e.k, { n: e.d });
+}
 function raidLogHTML(st) {
-  return st.log.slice().reverse().map(e => `<li class="rl-${e.k}">${e.k === 'hit' ? avOf(e.nick) + H('raid.log.hit', { who: who(e.nick) || '?', n: e.d }) : H('raid.log.' + e.k, { n: e.d })}</li>`).join('');
+  return st.log.slice().reverse().map(e => `<li class="rl-${e.k}">${logLine(e)}</li>`).join('');
+}
+/** the tricks now: the weak type, a seal, the hero, the boss's anger, its minion */
+function tricksHTML(b, st, now) {
+  if (!raidGim(b) || st.out) return '';
+  const tn = v => esc(T('qb.type.' + v)), c = [];
+  if (st.weak && st.weak.t) c.push(`<span class="raid-trick weak">${H('raid.weak', { t: tn(st.weak.t), n: secs(st.weak.left) })}</span>`);
+  if (st.seal) c.push(`<span class="raid-trick seal">${H('raid.sealOn', { t: tn(st.seal.t), n: secs(st.seal.left) })}</span>`);
+  if (st.hero) c.push(`<span class="raid-trick hero">${avOf(st.hero.nick, 22)}${H('raid.heroOn', { who: esc(who(st.hero.nick)), n: secs(st.hero.left) })}</span>`);
+  if (st.rage) c.push(`<span class="raid-trick rage">${H('raid.rageTag')}</span>`);
+  const m = st.minion ? `<div class="raid-minion">${monSVG(st.minion.id, 56, { label: esc(T(monKey(st.minion.id))) })}<div><small>${H('raid.minion', { m: esc(T(monKey(st.minion.id))) })}</small>
+      <div class="raid-hp minion"><span>HP</span><i style="width:${pct(st.minion.hp, st.minion.max)}%"></i><b>${st.minion.hp} / ${st.minion.max}</b></div><small class="muted">${H('raid.minionNote')}</small></div></div>` : '';
+  return `<div class="raid-tricks">${c.join('')}</div>${m}`;
 }
 /** the fight: the boss and its HP, the class's HP, what just happened (redrawn in place every half second) */
 function raidBoardHTML(b, st, now) {
   const warn = st.next != null && st.next <= RAID_WARN;
-  return `<div class="raid-arena ${warn ? 'warn' : ''} ${st.big ? 'big' : ''} ${st.guard ? 'guard' : ''} ${st.out ? (st.out.win ? 'won' : 'lost') : ''}">
+  return `<div class="raid-arena ${warn ? 'warn' : ''} ${st.big ? 'big' : ''} ${st.guard ? 'guard' : ''} ${st.rage && !st.out ? 'rage' : ''} ${st.out ? (st.out.win ? 'won' : 'lost') : ''}">
       <div class="raid-boss-col">${raidSVG(b, 200, esc(bossName(b)))}${st.guard ? `<span class="raid-shield">🛡</span>` : ''}</div>
       <div class="raid-bars">
         <p class="raid-name"><b>${both(raidSkinKey(raidSkin(b)))}</b> <small class="muted">${H('raid.lv.' + raidLevel(b))}</small></p>
@@ -272,17 +296,26 @@ function raidBoardHTML(b, st, now) {
         ${st.big && !st.out ? `<div class="raid-bigbar"><b>💥 ${H('raid.fx.bigComing', { b: bossNm(b) })} ${secs(st.big.in)}${T('qs.s')}</b>
           <div class="fx-gauge ${st.big.got >= st.big.need ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(st.big.got / st.big.need * 100))}%"></i></div>
           <small>${H(st.big.got >= st.big.need ? 'raid.fx.ready' : 'raid.fx.gauge', { g: st.big.got, n: st.big.need })} · ${H('raid.fx.bigDmg', { n: st.big.got >= st.big.need ? Math.ceil(st.big.d / 2) : st.big.d })}</small></div>` : ''}
+        ${tricksHTML(b, st, now)}
         <ul class="raid-log">${raidLogHTML(st)}</ul></div></div>`;
 }
 /** a move can be used: its time has come back, and (先生も解く) there is energy for it */
-const skillOk = (b, k, now) => !raidCooldown(b, k, now) && (raidEnergy(b, now) === null || raidEnergy(b, now) >= RAID_COST[k]);
+const skillOk = (b, k, now, rage = null) => !raidCooldown(b, k, now, rage) && (raidEnergy(b, now) === null || raidEnergy(b, now) >= RAID_COST[k]);
+const skN = k => (k === 'atk' ? RAID_SKILLS.atk.dmg : k === 'big' ? RAID_SKILLS.big.dmg : k === 'heal' ? Math.round(RAID_SKILLS.heal.part * 100) : k === 'guard' ? RAID_SKILLS.guard.ms / 1000 : k === 'seal' ? RAID_GIM.sealMs / 1000 : k === 'hero' ? RAID_GIM.heroMul : 0);
 function raidSkillsHTML(b, now) {
   if (b.boss !== 'teacher') return '';
-  const en = raidEnergy(b, now);
-  return `<div class="raid-skills"><b>${H('raid.tc.moves')}</b>${en === null ? '' : `<span class="raid-energy" data-energy>⚡ ${H('raid.energy', { n: en })}</span>`}${RAID_SKILL_KEYS.map(k => { const cd = raidCooldown(b, k, now);
-    return `<button type="button" class="btn ${k === 'atk' || k === 'big' ? 'btn-primary' : 'btn-ghost'} raid-sk" data-qbt-do="skill" data-k="${k}" ${skillOk(b, k, now) ? '' : 'disabled'}>${en === null ? '' : `<span class="raid-cost">⚡${RAID_COST[k]}</span>`}${H('raid.sk.' + k, { n: k === 'atk' ? RAID_SKILLS.atk.dmg : k === 'big' ? RAID_SKILLS.big.dmg : k === 'heal' ? Math.round(RAID_SKILLS.heal.part * 100) : RAID_SKILLS.guard.ms / 1000 })}<small data-cd="${k}">${cd ? secs(cd) + 's' : ''}</small></button>`; }).join('')}</div>`;
+  const en = raidEnergy(b, now), rage = raidNow(b, now).rage;
+  const btn = (k, v, label) => { const cd = raidCooldown(b, k, now, rage);
+    return `<button type="button" class="btn ${k === 'atk' || k === 'big' ? 'btn-primary' : 'btn-ghost'} raid-sk ${v ? 'raid-sk-t' : ''}" data-qbt-do="skill" data-k="${k}" ${v ? `data-v="${v}"` : ''} ${skillOk(b, k, now, rage) ? '' : 'disabled'}>${en === null || v ? '' : `<span class="raid-cost">⚡${RAID_COST[k]}</span>`}${label}<small data-cd="${k}">${cd && !v ? secs(cd) + 's' : ''}</small></button>`; };
+  const keys = raidSkillKeys(b);
+  return `<div class="raid-skills"><b>${H('raid.tc.moves')}</b>${en === null ? '' : `<span class="raid-energy" data-energy>⚡ ${H('raid.energy', { n: en })}</span>`}${keys.filter(k => !RAID_TYPED_SKILLS.includes(k)).map(k => btn(k, '', H('raid.sk.' + k, { n: skN(k) }))).join('')}</div>
+    ${keys.filter(k => RAID_TYPED_SKILLS.includes(k)).map(k => `<div class="raid-skills raid-skills-t"><b>${H('raid.sk.' + k, { n: skN(k) })}${en === null ? '' : ` <span class="raid-cost">⚡${RAID_COST[k]}</span>`}<small data-cdt="${k}">${(cd => (cd ? ' ' + secs(cd) + 's' : ''))(raidCooldown(b, k, now, rage))}</small></b>${QB_TYPES.map(v => btn(k, v, H('qb.type.' + v))).join('')}</div>`).join('')}`;
 }
-let fxSeen = { id: null, n: 0 };
+let fxSeen = { id: null, n: 0 }, trickSeen = { id: null, at: 0 };
+/** the tricks' popups (and sounds) one after another: several can happen at once */
+const popQ = []; let popBusy = false;
+function popTrick(k, msg, ms, snd) { if (popQ.length < 5) popQ.push([k, msg, ms, snd]); if (!popBusy) nextPop(); }
+function nextPop() { const x = popQ.shift(); if (!x) { popBusy = false; return; } popBusy = true; fxHit(x[0], x[1], x[2]); if (x[3]) sfx(x[3]); setTimeout(nextPop, Math.min(x[2], 1700)); }
 function raidPaint(b, st, now) {
   const el = document.getElementById('raid-board'); if (el) el.innerHTML = raidBoardHTML(b, st, now);
   // ドキドキ on the projector too: the boss's moves as they land
@@ -297,7 +330,18 @@ function raidPaint(b, st, now) {
   }
   fxDanger(st.big && !st.out ? `<b class="fx-t">💥 ${H('raid.fx.bigComing', { b: bossNm(b) })}</b><span class="fx-sec">${secs(st.big.in)}</span>` : null);
   const en = raidEnergy(b, now), ee = document.querySelector('[data-energy]'); if (ee && en !== null) ee.innerHTML = `⚡ ${H('raid.energy', { n: en })}`;
-  RAID_SKILL_KEYS.forEach(k => { const bt = document.querySelector(`.raid-sk[data-k="${k}"]`); if (!bt) return; const cd = raidCooldown(b, k, now); bt.disabled = !skillOk(b, k, now) || !!st.out; const sm = bt.querySelector('small'); if (sm) sm.textContent = cd ? secs(cd) + 's' : ''; });
+  raidSkillKeys(b).forEach(k => { const cd = raidCooldown(b, k, now, st.rage), ok = skillOk(b, k, now, st.rage) && !st.out;
+    document.querySelectorAll(`.raid-sk[data-k="${k}"]`).forEach(bt => { bt.disabled = !ok; const sm = bt.querySelector('small'); if (sm && !bt.dataset.v) sm.textContent = cd ? secs(cd) + 's' : ''; });
+    const ct = document.querySelector(`[data-cdt="${k}"]`); if (ct) ct.textContent = cd ? ' ' + secs(cd) + 's' : ''; });
+  // the tricks as they happen, on the projector: once each
+  if (trickSeen.id !== b.id) trickSeen = { id: b.id, at: now };
+  else (st.tricks || []).filter(e => e.at > trickSeen.at).forEach(e => {
+    trickSeen.at = Math.max(trickSeen.at, e.at);
+    const tn = v => T('qb.type.' + v);
+    const msg = e.k === 'rage' ? H('raid.fx.rage', { b: bossNm(b) }) : e.k === 'summon' ? H('raid.fx.summon', { m: T(monKey(e.nick)) }) : e.k === 'mdown' ? H('raid.fx.mdown', { m: T(monKey(e.nick)) })
+      : e.k === 'seal' ? H('raid.fx.seal', { t: tn(e.nick) }) : e.k === 'weak' ? H('raid.fx.weak', { t: tn(e.nick) }) : H('raid.fx.hero', { who: esc(who(e.nick)) });
+    popTrick(e.k === 'mdown' ? 'broke' : e.k === 'rage' ? 'big' : 'trick', msg, 2000, { rage: 'rage', summon: 'summon', mdown: 'mdown', seal: 'seal', weak: 'weak', heroOn: 'hero' }[e.k]);
+  });
 }
 
 /* ---------- 先生も解く: the teacher's problems (選択 and 全部入力) on this page; the answers go into the battle (battle.tp) ---------- */
@@ -384,6 +428,7 @@ function setupHTML(c, d) {
         <div class="fld"><span>${H('qb.tc.split')}</span>${seg('split', ['skill', 'random'], d.split, v => H('qb.tc.split.' + v))}</div>` : ''}
         ${d.mode === 'raid' ? `<div class="fld"><span>${H('raid.tc.boss')}</span>${seg('boss', RAID_BOSSES, d.boss, v => H('raid.tc.kind.' + v))}</div>
           <div class="fld"><span>${H('raid.tc.skin')}</span><select data-qbt-skin aria-label="${esc(T('raid.tc.skin'))}"><option value="auto" ${d.skin === 'auto' ? 'selected' : ''}>${esc(T(d.boss === 'teacher' ? 'raid.tc.skinAutoT' : 'raid.tc.skinAuto'))}</option>${RAID_SKINS[d.boss === 'teacher' ? 'teacher' : 'cpu'].map(s => `<option value="${s}" ${d.skin === s ? 'selected' : ''}>${esc(T(raidSkinKey(s)))}</option>`).join('')}</select></div>
+          <div class="fld"><span>${H('raid.tc.gim')}</span>${seg('gim', ['on', 'off'], d.gim, v => H('raid.tc.gim.' + v))}</div>
           <div class="fld"><span>${H('raid.tc.balance')}</span>${seg('balance', ['auto', 'fixed'], d.balance, v => H('raid.tc.bal.' + v))}</div>
           <div class="fld"><span>${H('raid.tc.level')}</span>${seg('level', RAID_LEVELS, d.level, v => H('raid.lv.' + v) + (d.balance === 'auto' ? ` <small>${Math.round(RAID_TARGET[v] * 100)}%</small>` : ''))}</div>` : ''}
         <div class="fld"><span>${H('qb.tc.lang')}</span>${seg('lang', QB_LANGS, d.lang, v => H('qb.tc.lang.' + v))}</div>
@@ -404,10 +449,10 @@ function setupHTML(c, d) {
 }
 /** the rules of a ボス戦 (setup and waiting) */
 export function raidRulesHTML(b) {
-  if (b.skin === 'auto') b = Object.assign({}, b, { skin: raidAutoSkin(b.boss, chosenOf(b), 'preview') });   // the draft: what おまかせ gives now
+  if (b.skin === 'auto') b = Object.assign({}, b, { skin: raidAutoSkin(b.boss, chosenOf(b), b.nid || 'preview') });   // the draft: what おまかせ gives now
   return `<div class="raid-rules">${raidSVG(b, 96, esc(bossName(b)))}<div><p><b>${H('raid.vs', { b: bossNm(b) })}</b></p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H(b.auto || b.balance === 'auto' ? 'raid.r.auto' : 'raid.r.hp', { p: Math.round((RAID_TARGET[raidLevel(b)] || 0.95) * 100) })}</li><li>${H('raid.r.miss')}</li>
-      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
+      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li>${b.gim === true || b.gim === 'on' ? `<li>${H('raid.r.gim')}</li>${b.boss === 'teacher' ? `<li>${H('raid.r.gimT')}</li>` : ''}` : ''}<li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 function teamsHTML(b, score) {
   const by = Array.from({ length: b.teams }, () => []);
@@ -557,6 +602,7 @@ export function raidEndHTML(b, r) {
       <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossNm(b) })}</p>
       <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
       <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
+      ${Array.isArray(r.mins) && r.mins.length ? `<p class="raid-mins small">${H('raid.minsBeaten')} ${r.mins.map(id => monSVG(id, 36, { label: esc(T(monKey(id))) })).join('')}</p>` : ''}
       ${r.win && r.lastHit ? `<p class="qb-mvp">${I.trophy}${H('raid.lastHit')}: <b>${esc(who(r.lastHit))}</b></p>` : ''}</div></div>`;
 }
 
@@ -596,18 +642,27 @@ function act(what, el) {
   if (what === 'make') {
     const lessons = chosenOf(d);
     if (!lessons.length || !nicks().length) return;
-    const id = qbNewId();
+    const id = d.nid || qbNewId(); d.nid = qbNewId(); keepDraft(c, d);   // the id the おまかせ preview used: the same boss comes
     put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, split: d.mode === 'team' ? d.split : undefined, sec: d.sec, lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null },
       d.tplay === 'on' ? { tplay: true, tp: [] } : {}, { bonus: d.bonus },
-      d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [], skin: d.skin === 'auto' ? raidAutoSkin(d.boss, lessons, id) : d.skin, balance: d.balance } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
+      d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [], skin: d.skin === 'auto' ? raidAutoSkin(d.boss, lessons, id) : d.skin, balance: d.balance, gim: d.gim !== 'off' } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
     return;
   }
   if (!b) return;
   if (what === 'skill') {   // the teacher boss's move
-    const k = el && el.dataset.k, now = nowMs();
-    if (b.mode !== 'raid' || b.boss !== 'teacher' || qbPhase(b) !== 'run' || !RAID_SKILLS[k] || !skillOk(b, k, now) || raidNow(b, now).out) return;
-    put(Object.assign({}, b, { acts: [...(b.acts || []), { k, at: now }].slice(-200) }));
-    sfx({ atk: 'skAtk', heal: 'heal', guard: 'guard', big: 'charge' }[k]);
+    const k = el && el.dataset.k, now = nowMs(), st = raidNow(b, now);
+    if (b.mode !== 'raid' || b.boss !== 'teacher' || qbPhase(b) !== 'run' || !RAID_SKILLS[k] || !raidSkillKeys(b).includes(k) || !skillOk(b, k, now, st.rage) || st.out) return;
+    const act = { k, at: now };
+    if (RAID_TYPED_SKILLS.includes(k)) { if (!QB_TYPES.includes(el.dataset.v)) return; act.v = el.dataset.v; }
+    if (k === 'hero') {   // ヒーロー指名: one of the students in the fight, at random (not one who chose 匿名)
+      const c = C.S.klass, anonAll = c && c.tasks && c.tasks.anonRank === true;
+      const pool = joinedNicks(b).filter(nm => { const m = (C.S.members || []).find(x => x.nickname === nm); return m && !m.anon && !anonAll; });
+      if (!pool.length) { C.toast(T('raid.tc.noHero')); return; }
+      act.v = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (k === 'summon' && st.minion) { C.toast(T('raid.tc.minionThere')); return; }
+    put(Object.assign({}, b, { acts: [...(b.acts || []), act].slice(-200) }));
+    sfx({ atk: 'skAtk', heal: 'heal', guard: 'guard', big: 'charge', weak: 'weak', seal: 'seal', summon: 'summon', hero: 'hero' }[k]);
     return;
   }
   if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(joinedNicks(b), b.teams, qbNewId(), {}, skillsOf(b)) }));
@@ -616,7 +671,7 @@ function act(what, el) {
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
   else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null },
-      b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [], skin: d.skin === 'auto' ? raidAutoSkin(b.boss, b.lessons, id) : d.skin, balance: d.balance } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
+      b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [], skin: d.skin === 'auto' ? raidAutoSkin(b.boss, b.lessons, id) : d.skin, balance: d.balance, gim: d.gim !== 'off' } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }
 if (typeof document !== 'undefined') {
@@ -628,6 +683,7 @@ if (typeof document !== 'undefined') {
     else if (k === 'tplay') d.tplay = v === 'on' ? 'on' : 'off';
     else if (k === 'boss') { d.boss = RAID_BOSSES.includes(v) ? v : 'cpu'; d.skin = 'auto'; }
     else if (k === 'balance') d.balance = v === 'fixed' ? 'fixed' : 'auto';
+    else if (k === 'gim') d.gim = v === 'off' ? 'off' : 'on';
     else if (k === 'level') d.level = RAID_LEVELS.includes(v) ? v : 'normal';
     else if (k === 'teams') d.teams = parseInt(v, 10);
     else if (k === 'sec') d.sec = parseInt(v, 10);

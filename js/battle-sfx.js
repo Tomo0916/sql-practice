@@ -71,6 +71,12 @@ export const SFX = {
   skAtk: () => { noise(0, 0.22, { vol: 0.3, type: 'bandpass', f: 400, to: 2400, q: 1.2 }); tone(300, 0.18, 0.2, { vol: 0.35, to: 90 }); },
   heal: () => notes([N.C6, N.E6, N.G6, N.C7], 0.07, 0.3, { vol: 0.12 }),
   guard: () => { tone(1200, 0, 0.5, { type: 'triangle', vol: 0.14 }); tone(1206, 0, 0.5, { type: 'triangle', vol: 0.14 }); tone(600, 0, 0.3, { vol: 0.1 }); },
+  rage: () => { tone(95, 0, 0.9, { type: 'sawtooth', vol: 0.16, to: 55 }); noise(0, 0.7, { vol: 0.18, f: 300 }); },
+  summon: () => notes([N.G4, N.C5, N.G5, N.C6], 0.06, 0.22, { type: 'triangle', vol: 0.12 }),
+  mdown: () => { noise(0, 0.2, { vol: 0.2, type: 'highpass', f: 2000 }); notes([N.E6, N.C7], 0.08, 0.18, { vol: 0.12 }); },
+  seal: () => { tone(620, 0, 0.08, { type: 'square', vol: 0.1 }); tone(310, 0.09, 0.16, { type: 'square', vol: 0.1 }); },
+  weak: () => { tone(880, 0, 0.12, { type: 'triangle', vol: 0.15 }); tone(1320, 0.1, 0.16, { type: 'triangle', vol: 0.15 }); },
+  hero: () => notes([N.C5, N.E5, N.G5, N.C6], 0.08, 0.28, { type: 'square', vol: 0.1 }),
   charge: () => { tone(110, 0, 0.9, { type: 'sawtooth', vol: 0.1, to: 440 }); noise(0, 0.9, { vol: 0.12, type: 'bandpass', f: 300, to: 1800 }); }
 };
 const GAP = { ding: 180, tick: 300, tock: 300, tock2: 300, beat: 600 };
