@@ -2715,3 +2715,9 @@ body.map-full .map-card { bottom: 12px; }
 [data-mode="adv"] .boss-shadow svg { filter: brightness(0) invert(1) opacity(.22); }
 .raid-boss.lv-easy { filter: saturate(.7) brightness(1.08); }
 .raid-boss.lv-hard { filter: hue-rotate(35deg) saturate(1.35) drop-shadow(0 0 4px rgba(226, 59, 59, .9)) drop-shadow(0 0 10px rgba(226, 59, 59, .5)); }
+/* the students' avatars beside their names in the live lists of a battle */
+.qb-av { display: inline-flex; flex: none; vertical-align: middle; margin-right: 6px; border-radius: 4px; background: color-mix(in srgb, var(--ink, #111) 6%, transparent); }
+.qb-av svg { display: block; image-rendering: pixelated; }
+.raid-log li { display: flex; align-items: center; flex-wrap: wrap; }
+.qbt-recent li .qb-av, .qb-compact-feed .qb-av { margin-right: 4px; }
+.qb-compact-feed { display: inline-flex; align-items: center; }

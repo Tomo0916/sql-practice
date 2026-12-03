@@ -17,6 +17,8 @@ import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from '.
 import { PD_BY_KEY, pdTables, pdSame } from './pandas.js';
 import { pyRun, pyWarm, pyState, onPyState } from './pyrun.js';
 import { pyBattleHTML, pyTablesHTML } from './py-ui.js';
+import { classHeroMap } from './hero-ui.js';
+import { avatarSVG } from './hero.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -126,11 +128,16 @@ function raidFx(b) {
 let lastGauge = null;
 /* ---------- みんなの活躍: the right answers just made by the class (from the teacher's page) ---------- */
 const feedKey = f => `${f.nick}|${f.type}|${f.at}`;
+/** a classmate's avatar (冒険) beside their name; none for 匿名, the teacher or before the class's avatars are loaded */
+function avOf(nick, size = 24) {
+  if (!nick || nick === QB_TEACHER) return '';
+  const x = classHeroMap().get(nick); return x ? `<span class="qb-av">${avatarSVG(x.a, size, esc(nick))}</span>` : '';
+}
 function feedHTML(b) {
   const f = (LIVE && LIVE.feed) || [];
   const me = myNick(), raid = b.mode === 'raid';
   return `<ul class="qb-feed" aria-live="polite">${f.slice(0, 3).map(x => `<li class="${x.fresh ? 'fresh' : ''} ${x.nick && x.nick === me ? 'me' : ''} ${x.pts >= 50 ? 'big' : ''}">
-      ${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}<b>${x.nick ? esc(whoName(x.nick)) : `🔒 ${H('rk.anon')}`}</b>
+      ${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}${avOf(x.nick)}<b>${x.nick ? esc(whoName(x.nick)) : `🔒 ${H('rk.anon')}`}</b>
       <span>${H(raid ? 'qb.feed.raid' : 'qb.feed.hit', { k: T('qb.type.' + x.type), n: x.pts })}</span>${x.streak ? `<span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('')}</ul>`;
 }
 /* the board and the feed keep their height, so what is being answered below them never moves (回答中のズレ) */
@@ -148,7 +155,7 @@ function compactHTML(b) {
   else if (LIVE.hidden) place = H('qb.live.hiddenBig');
   const f = (LIVE.feed || [])[0];
   return `<div class="qb-live compact">${place ? `<b class="qb-live-me">${place}</b>` : `<span class="qb-live-h">${H('qb.live.title')}</span>`}
-    ${f ? `<span class="qb-compact-feed ${f.fresh ? 'fresh' : ''}"><b>${f.nick ? esc(whoName(f.nick)) : `🔒 ${H('rk.anon')}`}</b> ${H('qb.feed.hit', { k: T('qb.type.' + f.type), n: f.pts })}${f.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: f.streak })}</span>` : ''}</span>` : ''}</div>`;
+    ${f ? `<span class="qb-compact-feed ${f.fresh ? 'fresh' : ''}">${avOf(f.nick, 18)}<b>${f.nick ? esc(whoName(f.nick)) : `🔒 ${H('rk.anon')}`}</b> ${H('qb.feed.hit', { k: T('qb.type.' + f.type), n: f.pts })}${f.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: f.streak })}</span>` : ''}</span>` : ''}</div>`;
 }
 /** 先生も解く: the teacher on the board (a rival, not in the places) */
 const teacherLiveHTML = () => (LIVE && LIVE.teacher != null ? `<li class="qb-live-teacher"><span class="qb-place">🧑‍🏫</span><span>${H('qb.teacher')}</span><b>${H('qb.pts', { n: LIVE.teacher })}</b></li>` : '');
