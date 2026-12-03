@@ -4,6 +4,7 @@ import { t, th, esc } from './i18n.js';
 import { getMode, modeBtnHTML, copyText, I } from './ui.js';
 import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
+import { MON_FAMS, MON_IDS, monSVG, monKey, monStars, dexHas, dexCount } from './monsters.js';
 import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt } from './hero.js';
 
 let C = null;   // { S, render, save, backend, toast }
@@ -56,8 +57,19 @@ export function heroHTML() {
       return `<h3 class="hero-trg">${H('hero.grp.' + g)} <small>${list.filter(([id]) => tr.includes(id)).length} / ${list.length}</small></h3><ul class="hero-tr">${list.map(([id, tier]) => { const ok = tr.includes(id);
       return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
   return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
-      <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p></header>
+      <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
     <div class="hero-grid">${status}${quest}</div>${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
+}
+
+/* ---------- the monster book (モンスター図鑑, #/hero/dex): the monsters of the things sent to the class, met when done ---------- */
+export function dexHTML() {
+  const p = C.S.progress, n = dexCount(p), when = id => new Date(p.dex[id]).toLocaleDateString(L());
+  const fams = MON_FAMS.map(f => { const ids = MON_IDS.filter(id => id.startsWith(f + '.')), got = ids.filter(id => dexHas(p, id)).length;
+    return `<section class="rpg-win dex-fam"><h2 class="rpg-h">${H('mon.fam.' + f)} <small>${got} / ${ids.length}</small></h2>
+      <div class="dex-grid">${[0, 1, 2].map(line => `<div class="dex-line">${[1, 2, 3].map(tier => { const id = `${f}.${line}.${tier}`, ok = dexHas(p, id);
+        return `<figure class="dex-cell ${ok ? 'on' : ''}">${monSVG(id, 64, { shadow: !ok, label: ok ? esc(T(monKey(id))) : '' })}<figcaption><b>${ok ? H(monKey(id)) : '？？？'}</b><small>${monStars(tier)}${ok ? ` · ${esc(when(id))}` : ''}</small></figcaption></figure>`; }).join('')}</div>`).join('')}</div></section>`; }).join('');
+  return `<div class="hero-page dex-page"><header class="page-head"><p class="small"><a href="#/hero">← ${H('hero.title')}</a></p><h1>${monSVG('basics.0.2', 28)} ${H('mon.dex')} <small>${n} / ${MON_IDS.length}</small></h1>
+      <p class="muted">${H('mon.dexLead')}</p><p class="small"><a href="#/live">${H('mon.toTasks')} →</a></p></header>${fams}</div>`;
 }
 
 /* ---------- the party: the class's avatars (Supabase class_heroes) ---------- */

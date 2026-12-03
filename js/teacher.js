@@ -16,6 +16,7 @@ import { hasLecture } from './lectures.js';
 import { altAnswers } from './alt.js';
 import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
 import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, heroGoalHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse } from './assign.js';
+import { monOf, monSVG, monKey, monStars } from './monsters.js';
 import { CQ_SETS, KW } from './clauses.js';
 import { installExplain, explainTcHTML, explainActions, explainInput, explainKey, explainStop } from './explain-tc.js';
 import { installBattleTc, battleTcHTML, battleEnsure } from './battle-tc.js';
@@ -668,6 +669,7 @@ function sendMakeHTML(c) {
   else if (asD.type === 'mix') what = `<div class="as-form">${sendTypeHTML()}</div>${taskHTML(c)}`;
   else if (asD.type === 'check' && tasksInDb(c)) what = `<div class="as-form">${sendTypeHTML()}</div><p class="muted small">${H('tc.send.checkHere')}</p>${checkSetupHTML({ sendBar: ready => `<div class="snd-ckbar">
       <label class="fld"><span>${H('as.tc.limitMin')}</span><input type="number" min="0" max="180" value="${asD.limit || 0}" data-as="limit"></label>
+      ${(ck => monPickHTML({ id: asD.id, type: 'check', ref: ck ? ck.code : '', n: ck ? ck.n : 0, mon: +asD.mon || undefined }))(currentCheck())}
       <label class="fld"><span>${H('as.tc.note')}</span><input type="text" maxlength="120" value="${esc(asD.note)}" data-as="note" placeholder="${esc(plainT('as.tc.notePh'))}"></label>
       <button type="button" class="btn btn-primary btn-lg qs-start" data-act="asSend" ${ready ? '' : 'disabled'}>📬 ${H('as.tc.send')}</button>
       <p class="muted small">${H('as.tc.testNote')}</p></div>` })}`;
@@ -740,7 +742,16 @@ function sendRefresh() {
 }
 /* ---------- sending things to the class (配信, assign.js): tests each student starts when ready, practice, lectures ----------
  * In the class row: tasks.items. The students' records come in as as:<id>:start / as:<id>:done (S.asAtt). */
-const asD = { type: 'read', ref: '', limit: 0, pass: 'B', url: '', title: '', note: '' };
+const asD = { type: 'read', ref: '', limit: 0, pass: 'B', url: '', title: '', note: '', mon: '', id: newAsgId() };
+/* the monster of an item (monsters.js): small in the lists; the strength can be set when sending (auto = from the difficulty) */
+const tcMonHTML = it => { const m = monOf(it); return m ? `<span class="as-mon" title="${esc(plainT(monKey(m.id)))}">${monSVG(m.id, 32)}</span>` : `<span class="as-ic">${ASG_ICON[it.type] || '•'}</span>`; };
+const MON_SET = new Set(['rankup', 'read']);   // the ladder grows by itself; a document has a guide, not a monster
+function monPickHTML(it) {
+  const m = monOf(it); if (!m || !m.fam) return '';
+  const auto = monOf(Object.assign({}, it, { mon: undefined }));
+  return `<label class="as-lim mon-pick"><span>${H('mon.strength')}</span>${MON_SET.has(it.type) ? '' : `<select data-as="mon"><option value="" ${asD.mon ? '' : 'selected'}>${esc(plainT('mon.auto'))} (${monStars(auto.tier)})</option>${[1, 2, 3].map(n => `<option value="${n}" ${+asD.mon === n ? 'selected' : ''}>${monStars(n)}</option>`).join('')}</select>`}
+    ${monSVG(m.id, 40)}<small><b>${H(monKey(m.id))}</b> ${monStars(m.tier)}</small></label>`;
+}
 const redrawAs = () => { const el = document.querySelector('.as-tc'); if (el && S.klass) el.outerHTML = el.classList.contains('snd') ? sendHTML(S.klass) : asgPanelHTML(S.klass); };
 const plainT = k => String(T(k)).replace(/\{([^|}]+)\|[^}]+\}/g, '$1');
 const lessonOpt = k => `${LESSON_BY_KEY[k].no}. ${plainT(`L.${k}.title`)}`;
@@ -781,6 +792,7 @@ function asgFormHTML() {
       <label class="as-lim as-wide"><span>${H('as.tc.rdUrl')}</span><input type="url" value="${esc(asD.url)}" data-as="url" placeholder="https://…"></label>`
       : ` <a class="small" href="${esc(u.startsWith('#') ? '../' + u : u.startsWith('http') ? u : '../' + u)}" target="_blank" rel="noopener">${H('as.tc.rdPreview')} ↗</a>`;
   }
+  what += monPickHTML({ id: asD.id, type: asD.type, ref: asD.ref, mon: +asD.mon || undefined });
   what += `<label class="as-lim as-wide"><span>${H('as.tc.note')}</span><input type="text" maxlength="120" value="${esc(asD.note)}" data-as="note" placeholder="${esc(plainT('as.tc.notePh'))}"></label>`;
   const lim = asD.type === 'rank' ? asgLimit({ type: 'rank', ref: asD.ref }) : 0;
   const ok = asD.type === 'check' ? !!ck : asD.type === 'level' || !!asD.ref;
@@ -795,7 +807,7 @@ function ruItemTcHTML(it) {
   const cell = (r, t) => { const v = r.tiers[t]; if (!v) return `<td class="muted">${r.next === t ? H('as.tc.st.none') : '🔒'}</td>`;
     return `<td>${v.clear ? '✓ ' : ''}${v.best ? `<span class="rk-badge sm r-${esc(v.best.rank)}">${esc(v.best.rank)}</span>${v.best.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''} <b>${v.best.score}</b>` : ''} <small class="muted">${H('as.ru.tries', { n: v.n })}</small></td>`; };
   const order = rs.slice().sort((a, b) => RK_TIERS.indexOf(b.next || 'z') - RK_TIERS.indexOf(a.next || 'z') || b.n - a.n);
-  return `<li class="as-item ${it.open === false ? 'closed' : ''}"><details><summary><span class="as-ic">${ASG_ICON.rankup}</span>
+  return `<li class="as-item ${it.open === false ? 'closed' : ''}"><details><summary>${tcMonHTML(it)}
       <span class="as-what"><small class="muted">${H('as.type.rankup')} · ${esc(fmtTime(it.at))} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
       <span class="as-count">${H('as.tc.ruCount', { d: all, n: rs.length })}</span>${asActsHTML(it)}</summary>
     <table class="wtable as-tbl"><thead><tr><th></th>${RK_TIERS.map(t => `<th>${H('rk.tier.' + t)}</th>`).join('')}</tr></thead><tbody>${order.map(r => `<tr class="${r.next ? '' : 'done'}"><th>${esc(r.m.nickname)}</th>${RK_TIERS.map(t => cell(r, t)).join('')}</tr>`).join('') || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody></table></details></li>`;
@@ -814,7 +826,7 @@ function asgItemTcHTML(it) {
     if (it.type === 'rank' && r.d && r.d.rank) return `<span class="rk-badge sm r-${esc(r.d.rank)}">${esc(r.d.rank)}</span>${r.d.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''} <b>${esc(String(r.d.score))}</b>`;
     return `✓ ${r.reason ? `<b>${esc(r.reason)}</b>` : H('as.done')}`; };
   const order = rs.slice().sort((a, b) => (b.done - a.done) || (((b.d && b.d.score) || 0) - ((a.d && a.d.score) || 0)));
-  return `<li class="as-item ${it.open === false ? 'closed' : ''}"><details><summary><span class="as-ic">${ASG_ICON[it.type]}</span>
+  return `<li class="as-item ${it.open === false ? 'closed' : ''}"><details><summary>${tcMonHTML(it)}
       <span class="as-what"><small class="muted">${H('as.type.' + it.type)} · ${esc(fmtTime(it.at))} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
       <span class="as-count">${H('as.tc.count', { d: done, n: rs.length })}${test && mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}</span>${asActsHTML(it)}</summary>
     <table class="wtable as-tbl"><tbody>${order.map(r => `<tr class="${r.done ? 'done' : ''}"><th>${esc(r.m.nickname)}</th><td>${res(r)}</td><td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('') || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody></table></details></li>`;
@@ -1509,7 +1521,8 @@ const actions = {
   taskShape(el) { const d = taskDraft(); d.shapes = shapeToggle(d.shapes, el.dataset.v); Store.set(TDRAFT, d); redrawTask(); },
   taskSet(el) { const d = taskDraft(); d[el.dataset.k] = el.dataset.k === 'n' ? +el.dataset.v : el.dataset.v; Store.set(TDRAFT, d); redrawTask(); },
   asSend() {
-    const it = { id: newAsgId(), type: asD.type, ref: asD.ref, at: Date.now(), open: true };
+    const it = { id: asD.id || newAsgId(), type: asD.type, ref: asD.ref, at: Date.now(), open: true };
+    if ([1, 2, 3].includes(+asD.mon) && !MON_SET.has(asD.type)) it.mon = +asD.mon;
     if (asD.type === 'check') { const ck = currentCheck(); if (!ck) { toast(T('ck.pickLesson')); return; } Object.assign(it, { ref: ck.code, n: ck.n, limit: Math.max(0, Math.min(180, Math.round(asD.limit) || 0)) }); }
     if (asD.type === 'level') it.ref = '';
     if (asD.type === 'rankup') it.pass = RK_RANKS.includes(asD.pass) ? asD.pass : 'B';
@@ -1520,7 +1533,7 @@ const actions = {
       Object.assign(it, { url: u.trim(), title: (ti || '').trim().slice(0, 80) || u.trim() });
     }
     { const n = ((document.querySelector('[data-as="note"]') || {}).value || asD.note || '').trim().slice(0, 120); if (n) it.note = n; }
-    asD.note = ''; asD.url = ''; asD.title = '';
+    asD.note = ''; asD.url = ''; asD.title = ''; asD.mon = ''; asD.id = newAsgId();
     asgSave([...asgList(S.klass), it], 'as.tc.sent');
   },
   asOpen(el) { asgSave(asgList(S.klass).map(it => (it.id === el.dataset.id ? Object.assign({}, it, { open: it.open === false }) : it))); },
@@ -1812,7 +1825,7 @@ document.addEventListener('change', async e => {
   const el = e.target;
   if (el.dataset.ex && el.dataset.ex !== 'q') { explainInput(el); return; }
   if (el.dataset.as && ['url', 'title', 'note'].includes(el.dataset.as)) { asD[el.dataset.as] = el.value; return; }
-  if (el.dataset.as) { const k = el.dataset.as; asD[k] = k === 'limit' ? Math.max(0, parseInt(el.value, 10) || 0) : el.value; if (k === 'type') asD.ref = ''; redrawAs(); return; }
+  if (el.dataset.as) { const k = el.dataset.as; asD[k] = k === 'limit' ? Math.max(0, parseInt(el.value, 10) || 0) : el.value; if (k === 'type') { asD.ref = ''; asD.mon = ''; } redrawAs(); return; }
   if (el.matches('[data-act="lang"]')) { await loadLang(el.value); S.settings.lang = el.value; saveSettings(Object.assign(loadSettings(el.value), { lang: el.value })); render(); return; }
   if (el.dataset.act2 === 'today') { S.liveOnlyToday = el.checked; refreshTab(); return; }
   if (el.dataset.qlesson) { const d = quickDraft(S.klass); d.lessons = el.checked ? [...new Set([...d.lessons, el.dataset.qlesson])] : d.lessons.filter(k => k !== el.dataset.qlesson); const order = checkLessons().map(l => l.key); d.lessons = order.filter(k => d.lessons.includes(k)); d.swaps = {}; saveQDraft(d); refreshTab(); return; }
