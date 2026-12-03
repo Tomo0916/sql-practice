@@ -69,7 +69,7 @@ export function qbSuggestPts(st) {
 /* ---------- the bosses ---------- */
 /** a finished battle as it is kept (classes.tasks.qbHist): what is needed to work it out again */
 export function qbHistEntry(b) {
-  const keep = ['id', 'mode', 'teams', 'boss', 'level', 'sec', 'start', 'end', 'n', 'rate', 'pts', 'bonus', 'chMul', 'speedRef', 'lastFrom'];
+  const keep = ['id', 'mode', 'teams', 'boss', 'skin', 'level', 'sec', 'start', 'end', 'n', 'rate', 'pts', 'bonus', 'chMul', 'speedRef', 'lastFrom'];
   const h = Object.fromEntries(keep.filter(k => b[k] !== undefined).map(k => [k, b[k]]));
   if (Array.isArray(b.acts) && b.acts.length) h.acts = b.acts.slice(-60);
   if (b.result && b.result.raid) h.raid = b.result.raid;
@@ -118,6 +118,16 @@ const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
  * 65 %, and the lessons (problems answered right against the class's average), 35 %. A student with neither: the middle of the others.
  * attempts: the class's lesson log; qbRows: its battle log; hist: classes.tasks.qbHist.
  */
+/** each student's damage per minute (the points with the battle's bonuses ÷ the minutes it lasted), the last 5 battles: user id → average */
+export function qbDpm(qbRows, hist) {
+  const per = new Map();
+  (Array.isArray(hist) ? hist : []).forEach(h => {
+    if (!h || !h.id || !h.start) return;
+    const end = h.end > h.start ? h.end : h.start + (h.sec || 300) * 1000, min = Math.max(0.5, (end - h.start) / 60000);
+    qbScores(qbRows || [], h, h.pts).forEach((x, u) => { if (x.tried > 0) { const a = per.get(u) || []; a.push(x.pts / min); per.set(u, a); } });
+  });
+  return new Map([...per].map(([u, a]) => [u, avg(a.slice(-5))]));
+}
 export function qbSkills(nicks, members, attempts, qbRows, hist) {
   const idOf = new Map((members || []).map(m => [m.nickname, m.user_id])), right = new Map(), rel = new Map();
   (attempts || []).forEach(a => { if (a && a.ok && a.user_id && a.problem_id) { let s = right.get(a.user_id); if (!s) right.set(a.user_id, s = new Set()); s.add(a.problem_id); } });

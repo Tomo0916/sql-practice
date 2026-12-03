@@ -11,7 +11,7 @@ import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
-import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
+import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
 import { PD_BY_KEY, pdTables, pdSame } from './pandas.js';
@@ -170,14 +170,14 @@ function liveBoardHTML(b) {
 }
 
 /* ---------- ボス戦 (raid.js): the boss, its HP and the class's HP, from the teacher's page ---------- */
-const bossName = b => T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'));
+const bossName = b => T(raidSkinKey(raidSkin(b)));
 const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
 /** the CPU's next attack, from the battle's start (the same clock as the teacher's page) */
 const cpuNext = b => (b.boss === 'teacher' || !b.start ? null : RAID_EVERY - ((nowMs() - b.start) % RAID_EVERY));
 const nextHTML = b => { const n = cpuNext(b); if (n == null) return ''; const warn = n <= RAID_WARN;
   return `<span class="raid-next ${warn ? 'warn' : ''}">${H(warn ? 'raid.charging' : 'raid.nextAtk', { n: Math.ceil(n / 1000), d: raidCpuDmg(b) })}</span>`; };
 function raidLiveHTML(b, r) {
-  return `<div class="qb-live raid-live ${r.guard ? 'guard' : ''} ${r.big ? 'big' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b.boss, 64, esc(bossName(b)))}
+  return `<div class="qb-live raid-live ${r.guard ? 'guard' : ''} ${r.big ? 'big' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b, 64, esc(bossName(b)))}
     <div class="raid-bars">
       <div class="raid-hp boss"><span>${esc(bossName(b))}</span><i style="width:${pct(r.hp, r.max)}%"></i><b>${r.hp} / ${r.max}</b></div>
       <div class="raid-hp party"><span>${H('raid.party')}</span><i style="width:${pct(r.party, RAID_PARTY)}%"></i><b>${r.party} / ${RAID_PARTY}</b></div>
@@ -352,7 +352,7 @@ function pyReadyLog(b) {
 const pyStatInner = () => (pyState() === 'ready' ? `🐍 ${H('qb.py.ready')}` : pyState() === 'failed' ? `🐍 ${H('pd.failed')}` : `<i class="spin" aria-hidden="true"></i>🐍 ${H('qb.py.loading')}`);
 const tplayNote = b => (b.tplay ? `<p class="qb-you">🧑‍🏫 ${H(b.mode === 'raid' && b.boss === 'teacher' ? 'qb.tplayBossS' : b.mode === 'raid' ? 'qb.tplayPartyS' : 'qb.tplayRivalS')}</p>` : '');
 function raidWaitHTML(b) {
-  return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
+  return `<div class="raid-rules">${raidSVG(b, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
@@ -513,7 +513,7 @@ export function resultHTML(b, res, mine) {
   const me = myNick(), pts = n => H('qb.pts', { n }), tres = res.teacher ? `<p class="qbt-tres">🧑‍🏫 ${H('qb.teacherRes', { n: res.teacher.pts, k: res.teacher.ok })}</p>` : '';
   if (b.mode === 'raid' && res.raid) {
     const r = res.raid, pl = places(res.people, x => x.pts);
-    return `<section class="card qb-result"><div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b.boss, 120, esc(bossName(b)))}<div>
+    return `<section class="card qb-result"><div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b, 120, esc(bossName(b)))}<div>
         <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossName(b) })}</p>
         <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
         <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
@@ -537,6 +537,10 @@ export function resultHTML(b, res, mine) {
 function achieve(b) {
   const r = (C.S.progress.qb || {})[b.id], row = qbAchieve(C.S.progress.qbAch = C.S.progress.qbAch || {}, b, myNick(), !!(r && r.joined));
   if (row) { C.save(); log(row); }
+  if (b.mode === 'raid' && b.result && b.result.raid && b.result.raid.win && joinedHere(b)) {   // the boss beaten: into the monster book
+    const d = C.S.progress.dexBoss = C.S.progress.dexBoss && typeof C.S.progress.dexBoss === 'object' ? C.S.progress.dexBoss : {}, s = raidSkin(b);
+    if (!d[s]) { d[s] = Date.now(); C.save(); }
+  }
 }
 /** the battle's banner: floating over the page in a slot of its own, so it never pushes what is being answered (回答中のズレ) */
 export function battleBannerHTML() { return `<div id="qb-banner-slot" class="qb-banner-slot">${bannerInner()}</div>`; }

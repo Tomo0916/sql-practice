@@ -61,6 +61,7 @@ import { installExempt, exemptHTML, exStart, exAnswer, exAgain, exLinkHTML, exWh
 import { exDone, exMark, isExRow } from './exempt.js';
 import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
 import { getMode } from './ui.js';
+import { raidSkin } from './raid.js';
 
 const S = {
   settings: loadSettings(null),
@@ -1673,6 +1674,8 @@ function dexSync() {
     if (it.type === 'rankup') { const t = rec.t || {}; RK_TIERS.forEach((x, i) => { if (t[x] && t[x].clear) { const m = monOf(it, { ruTier: i }); if (m && m.fam) ids.push(m.id); } }); return; }
     if (!rec.d) return; const m = monOf(it); if (m && m.fam) ids.push(m.id); });
   const fresh = dexAdd(S.progress, ids);
+  const ach = (S.progress.qbAch || {}).joined || [], hist = (S.klass.tasks && Array.isArray(S.klass.tasks.qbHist)) ? S.klass.tasks.qbHist : [];   // bosses beaten (another device too)
+  hist.forEach(h => { if (h && h.mode === 'raid' && h.raid && h.raid.win && ach.includes(h.id)) { const d = S.progress.dexBoss = S.progress.dexBoss || {}, s = raidSkin(h); if (!d[s]) { d[s] = h.end || Date.now(); save(); } } });
   if (fresh.length) { save(); if (dexToastOk && fresh.length <= 2) fresh.forEach(id => toast(T('mon.met', { m: T(monKey(id)) }))); }
   dexToastOk = true;
 }

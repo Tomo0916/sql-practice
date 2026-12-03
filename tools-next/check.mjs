@@ -1358,6 +1358,37 @@ console.log('15c. Shorter joins');
   console.log(`   monsters: ${M.MON_IDS.length} + the guide, ${M.MON_FAMS.length} families`);
 }
 
+/* ---------- 15u. the bosses' looks and the strength from the students (raid.js b.skin, b.auto; qbstats.qbDpm) ---------- */
+{
+  const R = await import('../js/raid.js'), Q = await import('../js/qbstats.js'), A = await import('../js/raid-art.js'), Mo = await import('../js/mon-art.js');
+  Object.entries(A.RAID_ART).forEach(([k, a]) => { const rows = a.r.map(r => (r.length === 12 ? r + [...r].reverse().join('') : r)), col = Object.assign({}, Mo.MON_COL, a.p);
+    if (rows.length !== 24 || rows.some(r => r.length !== 24)) err(`bosses: ${k} is not 24 × 24`);
+    const bad = [...new Set(rows.join('').replace(/\./g, ''))].filter(c => !col[c]); if (bad.length) err(`bosses: ${k} uses colours it does not have (${bad.join('')})`); });
+  [...R.RAID_SKINS.cpu, ...R.RAID_SKINS.teacher].forEach(s => {
+    if (!/<rect/.test(R.raidSVG(s, 40))) err(`bosses: ${s} draws nothing`);
+    for (const lang of LANGS) if (!(R.raidSkinKey(s) in dicts[lang])) err(`bosses ${lang}: no name for ${s}`);
+  });
+  if (R.raidAutoSkin('cpu', ['where', 'like', 'between'], 'x').indexOf('c.filter.') !== 0) err('bosses: a WHERE battle should get a forest boss');
+  if (!R.RAID_DRAGONS.includes(R.raidAutoSkin('cpu', ['where', 'orderby', 'join_inner', 'groupby'], 'x'))) err('bosses: a mixed battle should get a dragon');
+  if (!R.RAID_SKINS.teacher.includes(R.raidAutoSkin('teacher', ['where'], 'x'))) err('bosses: the teacher boss needs an outfit');
+  if (new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map(id => R.raidAutoSkin('cpu', ['where'], id))).size < 2) err('bosses: おまかせ always gives the same boss');
+  if (R.raidSkin({ boss: 'cpu', skin: 't.witch' }) !== 'dragon' || R.raidSkin({ boss: 'teacher' }) !== 'maou') err('bosses: a look of the other kind should not be used');
+  // the strength: u1 12 per minute, u2 6 (5 minutes of 選択 at 10), u3 none → the middle one
+  const T0 = 1e12, row = (u, n, ok) => ({ problem_id: `qb:h1:${n}`, user_id: u, ok, reason: `choice:where:4000`, created_at: new Date(T0 + n * 1000).toISOString() });
+  const rows = [...[1, 2, 3, 4, 5, 6].map(n => row('u1', n, true)), ...[1, 2, 3].map(n => row('u2', n, true)), row('u2', 4, false)];
+  const dpm = Q.qbDpm(rows, [{ id: 'h1', mode: 'solo', sec: 300, start: T0, end: T0 + 300000 }]);
+  if (Math.round(dpm.get('u1')) !== 12 || Math.round(dpm.get('u2')) !== 6) err(`bosses: damage per minute ${[...dpm].map(x => x.join('=')).join(', ')} (want u1 12, u2 6)`);
+  const b = { id: 'nb', boss: 'cpu', level: 'normal', sec: 300 }; b.auto = R.raidAbil(b, dpm, [{ user_id: 'u1' }, { user_id: 'u2' }, { user_id: 'u3' }]);
+  if (Object.keys(b.auto.ab).some(k => /u1|u2/.test(k)) || b.auto.med !== 9) err('bosses: the abilities should be kept under keys, the middle one 9');
+  const hp = R.raidAutoMax(b, ['u1', 'u2', 'u3'], 3);   // (12 + 6 + 9) × 5 min × 95%
+  if (hp !== Math.round(27 * 5 * 0.95 / 10) * 10) err(`bosses: auto HP ${hp}`);
+  if (R.raidAutoMax(Object.assign({}, b, { level: 'easy' }), ['u1', 'u2', 'u3'], 3) >= hp || R.raidAutoMax(Object.assign({}, b, { level: 'hard' }), ['u1', 'u2', 'u3'], 3) <= hp) err('bosses: easy / hard should change the HP');
+  if (R.raidAutoMax(b, ['u1'], 3) !== Math.round((12 + 9 + 9) * 5 * 0.95 / 10) * 10) err('bosses: the share of the class should count as the middle one');
+  const st = R.raidState(Object.assign({}, b, { start: T0, end: T0 + 300000, n: 3 }), [], [{ user_id: 'u1', nickname: 'a' }, { user_id: 'u2', nickname: 'b' }, { user_id: 'u3', nickname: 'c' }], T0 + 1000);
+  if (st.max !== Math.round(9 * 3 * 5 * 0.95 / 10) * 10) err(`bosses: raidState should use the auto HP (${st.max})`);
+  console.log(`   bosses: ${R.RAID_SKINS.cpu.length} CPU + ${R.RAID_SKINS.teacher.length} teacher looks; auto HP for 12/6/? per min: ${hp}`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {
