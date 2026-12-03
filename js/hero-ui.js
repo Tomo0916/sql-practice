@@ -5,6 +5,7 @@ import { getMode, modeBtnHTML, copyText, I } from './ui.js';
 import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
 import { MON_FAMS, MON_IDS, monSVG, monKey, monStars, dexHas, dexCount } from './monsters.js';
+import { RAID_SKINS, raidSVG, raidSkinKey } from './raid.js';
 import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt } from './hero.js';
 
 let C = null;   // { S, render, save, backend, toast }
@@ -68,8 +69,12 @@ export function dexHTML() {
     return `<section class="rpg-win dex-fam"><h2 class="rpg-h">${H('mon.fam.' + f)} <small>${got} / ${ids.length}</small></h2>
       <div class="dex-grid">${[0, 1, 2].map(line => `<div class="dex-line">${[1, 2, 3].map(tier => { const id = `${f}.${line}.${tier}`, ok = dexHas(p, id);
         return `<figure class="dex-cell ${ok ? 'on' : ''}">${monSVG(id, 64, { shadow: !ok, label: ok ? esc(T(monKey(id))) : '' })}<figcaption><b>${ok ? H(monKey(id)) : '？？？'}</b><small>${monStars(tier)}${ok ? ` · ${esc(when(id))}` : ''}</small></figcaption></figure>`; }).join('')}</div>`).join('')}</div></section>`; }).join('');
+  const db = p.dexBoss || {}, bosses = [...RAID_SKINS.cpu, ...RAID_SKINS.teacher], nb = bosses.filter(s => db[s]).length;
+  const bossWin = `<section class="rpg-win dex-fam dex-boss"><h2 class="rpg-h">${H('mon.bosses')} <small>${nb} / ${bosses.length}</small></h2><p class="muted small">${H('mon.bossLead')}</p>
+      <div class="dex-bgrid">${bosses.map(s => { const ok = !!db[s];
+        return `<figure class="dex-cell ${ok ? 'on' : ''}"><span class="${ok ? '' : 'boss-shadow'}">${raidSVG(s, 72, ok ? esc(T(raidSkinKey(s))) : '')}</span><figcaption><b>${ok ? H(raidSkinKey(s)) : '？？？'}</b>${ok ? `<small>${esc(new Date(db[s]).toLocaleDateString(L()))}</small>` : ''}</figcaption></figure>`; }).join('')}</div></section>`;
   return `<div class="hero-page dex-page"><header class="page-head"><p class="small"><a href="#/hero">← ${H('hero.title')}</a></p><h1>${monSVG('basics.0.2', 28)} ${H('mon.dex')} <small>${n} / ${MON_IDS.length}</small></h1>
-      <p class="muted">${H('mon.dexLead')}</p><p class="small"><a href="#/live">${H('mon.toTasks')} →</a></p></header>${fams}</div>`;
+      <p class="muted">${H('mon.dexLead')}</p><p class="small"><a href="#/live">${H('mon.toTasks')} →</a></p></header>${fams}${bossWin}</div>`;
 }
 
 /* ---------- the party: the class's avatars (Supabase class_heroes) ---------- */

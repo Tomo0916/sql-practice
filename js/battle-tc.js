@@ -17,10 +17,10 @@ import { LESSONS } from './lessons.js';
 import { nowMs } from './timer.js';
 import * as backend from './backend.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles } from './battle.js';
-import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN, qbSkills } from './qbstats.js';
+import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN, qbSkills , qbDpm } from './qbstats.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { sfx, sfxOn, sfxSet, sfxUnlock } from './battle-sfx.js';
-import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel, raidEnergy, RAID_COST } from './raid.js';
+import { RAID_EVERY, RAID_BIG, raidBigDmg, raidTunedRate, raidRate, RAID_BOSSES, RAID_LEVELS, RAID_SKILLS, RAID_SKILL_KEYS, RAID_PARTY, RAID_WARN, raidState, raidCooldown, raidPayload, raidPublish, raidSVG, raidCpuDmg, raidLevel, raidEnergy, RAID_COST , RAID_SKINS, RAID_TARGET, raidSkin, raidSkinKey, raidAutoSkin, raidAbil } from './raid.js';
 
 /** from teacher.js: { S, toast, refreshTab } */
 let C = null;
@@ -75,7 +75,7 @@ const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Mat
 const KEY = id => 'sqln.tcBattle.' + id;
 function draft(c) {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY(c.id))); } catch (e) { d = null; }
-  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, pyLessons: null, lang: 'sql', live: 'show', boss: 'cpu', level: 'normal', tplay: 'off', split: 'skill' }, d || {});
+  d = Object.assign({ mode: 'team', teams: 4, sec: 300, lessons: null, pyLessons: null, lang: 'sql', live: 'show', boss: 'cpu', level: 'normal', tplay: 'off', split: 'skill', skin: 'auto', balance: 'auto' }, d || {});
   if (d.split !== 'random') d.split = 'skill';
   if (!QB_LANGS.includes(d.lang)) d.lang = 'sql';
   d.pyLessons = qbPyLessons(Array.isArray(d.pyLessons) ? d.pyLessons : PD_LESSONS.filter(l => l.no <= 12).map(l => l.key));
@@ -85,6 +85,8 @@ function draft(c) {
   if (!['team', 'solo', 'raid'].includes(d.mode)) d.mode = 'team';
   if (!RAID_BOSSES.includes(d.boss)) d.boss = 'cpu';
   if (!RAID_LEVELS.includes(d.level)) d.level = 'normal';
+  if (d.skin !== 'auto' && !RAID_SKINS[d.boss === 'teacher' ? 'teacher' : 'cpu'].includes(d.skin)) d.skin = 'auto';
+  if (d.balance !== 'fixed') d.balance = 'auto';
   if (!['show', 'last'].includes(d.live)) d.live = 'show';
   if (!QB_SECS.includes(d.sec)) d.sec = 300;
   d.teams = Math.max(2, Math.min(QB_MAX_TEAMS, parseInt(d.teams, 10) || 4));
@@ -240,8 +242,8 @@ const raidNow = (b, now) => raidState(b, C.S.qbAtt || [], C.S.members, now);
 /** how many of the boss's attacks have landed (to show each one once) */
 const raidNowLog = (b, now) => { if (!b.start) return 0; if (b.boss !== 'teacher') return Math.max(0, Math.floor((Math.min(now, b.end || now) - b.start) / RAID_EVERY));
   return (b.acts || []).filter(a => a && ((a.k === 'atk' && a.at <= now) || (a.k === 'big' && a.at + RAID_BIG.warn <= now))).length; };
-const bossName = b => T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'));
-const bossNm = b => lg => t('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'), lg);
+const bossName = b => T(raidSkinKey(raidSkin(b)));
+const bossNm = b => lg => t(raidSkinKey(raidSkin(b)), lg);
 const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
 const secs = ms => Math.max(0, Math.ceil(ms / 1000));
 function raidLogHTML(st) {
@@ -251,9 +253,9 @@ function raidLogHTML(st) {
 function raidBoardHTML(b, st, now) {
   const warn = st.next != null && st.next <= RAID_WARN;
   return `<div class="raid-arena ${warn ? 'warn' : ''} ${st.big ? 'big' : ''} ${st.guard ? 'guard' : ''} ${st.out ? (st.out.win ? 'won' : 'lost') : ''}">
-      <div class="raid-boss-col">${raidSVG(b.boss, 200, esc(bossName(b)))}${st.guard ? `<span class="raid-shield">🛡</span>` : ''}</div>
+      <div class="raid-boss-col">${raidSVG(b, 200, esc(bossName(b)))}${st.guard ? `<span class="raid-shield">🛡</span>` : ''}</div>
       <div class="raid-bars">
-        <p class="raid-name"><b>${both('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu'))}</b> <small class="muted">${H('raid.lv.' + raidLevel(b))}</small></p>
+        <p class="raid-name"><b>${both(raidSkinKey(raidSkin(b)))}</b> <small class="muted">${H('raid.lv.' + raidLevel(b))}</small></p>
         <div class="raid-hp boss"><span>HP</span><i style="width:${pct(st.hp, st.max)}%"></i><b>${st.hp} / ${st.max}</b></div>
         <p class="raid-name"><b>${H('raid.party')}</b> <small class="muted">${H('raid.partyN', { n: st.n })}</small></p>
         <div class="raid-hp party"><span>HP</span><i style="width:${pct(st.party, RAID_PARTY)}%"></i><b>${st.party} / ${RAID_PARTY}</b></div>
@@ -373,8 +375,10 @@ function setupHTML(c, d) {
         <div class="fld"><span>${H('qb.tc.mode')}</span>${seg('mode', ['team', 'solo', 'raid'], d.mode, v => H(v === 'team' ? 'qb.tc.team' : v === 'solo' ? 'qb.tc.solo' : 'raid.tc.mode'))}</div>
         ${d.mode === 'team' ? `<div class="fld"><span>${H('qb.tc.teams')}</span>${seg('teams', [2, 3, 4, 5, 6], d.teams, v => esc(String(v)))}</div>
         <div class="fld"><span>${H('qb.tc.split')}</span>${seg('split', ['skill', 'random'], d.split, v => H('qb.tc.split.' + v))}</div>` : ''}
-        ${d.mode === 'raid' ? `<div class="fld"><span>${H('raid.tc.boss')}</span>${seg('boss', RAID_BOSSES, d.boss, v => H('raid.boss.' + v))}</div>
-          <div class="fld"><span>${H('raid.tc.level')}</span>${seg('level', RAID_LEVELS, d.level, v => H('raid.lv.' + v))}</div>` : ''}
+        ${d.mode === 'raid' ? `<div class="fld"><span>${H('raid.tc.boss')}</span>${seg('boss', RAID_BOSSES, d.boss, v => H('raid.tc.kind.' + v))}</div>
+          <div class="fld"><span>${H('raid.tc.skin')}</span><select data-qbt-skin aria-label="${esc(T('raid.tc.skin'))}"><option value="auto" ${d.skin === 'auto' ? 'selected' : ''}>${esc(T(d.boss === 'teacher' ? 'raid.tc.skinAutoT' : 'raid.tc.skinAuto'))}</option>${RAID_SKINS[d.boss === 'teacher' ? 'teacher' : 'cpu'].map(s => `<option value="${s}" ${d.skin === s ? 'selected' : ''}>${esc(T(raidSkinKey(s)))}</option>`).join('')}</select></div>
+          <div class="fld"><span>${H('raid.tc.balance')}</span>${seg('balance', ['auto', 'fixed'], d.balance, v => H('raid.tc.bal.' + v))}</div>
+          <div class="fld"><span>${H('raid.tc.level')}</span>${seg('level', RAID_LEVELS, d.level, v => H('raid.lv.' + v) + (d.balance === 'auto' ? ` <small>${Math.round(RAID_TARGET[v] * 100)}%</small>` : ''))}</div>` : ''}
         <div class="fld"><span>${H('qb.tc.lang')}</span>${seg('lang', QB_LANGS, d.lang, v => H('qb.tc.lang.' + v))}</div>
         <div class="fld"><span>${H('qb.tc.time')}</span>${seg('sec', QB_SECS, d.sec, v => H('qb.tc.min', { n: v / 60 }))}</div>
         <div class="fld"><span>${H('qb.bonus.title')}</span><div class="seg qb-bonus-seg">${QB_BONUS_KEYS.map(k => `<button type="button" class="seg-b ${d.bonus[k] ? 'on' : ''}" data-qbt-set="bonus" data-v="${k}" aria-pressed="${d.bonus[k]}">${H('qb.bonus.' + k)}</button>`).join('')}</div></div>
@@ -393,8 +397,9 @@ function setupHTML(c, d) {
 }
 /** the rules of a ボス戦 (setup and waiting) */
 export function raidRulesHTML(b) {
-  return `<div class="raid-rules">${raidSVG(b.boss, 96, esc(bossName(b)))}<div><p><b>${H('raid.vs', { b: bossNm(b) })}</b></p><ul class="small">
-      <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
+  if (b.skin === 'auto') b = Object.assign({}, b, { skin: raidAutoSkin(b.boss, chosenOf(b), 'preview') });   // the draft: what おまかせ gives now
+  return `<div class="raid-rules">${raidSVG(b, 96, esc(bossName(b)))}<div><p><b>${H('raid.vs', { b: bossNm(b) })}</b></p><ul class="small">
+      <li>${H('raid.r.hit')}</li><li>${H(b.auto || b.balance === 'auto' ? 'raid.r.auto' : 'raid.r.hp', { p: Math.round((RAID_TARGET[raidLevel(b)] || 0.95) * 100) })}</li><li>${H('raid.r.miss')}</li>
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 function teamsHTML(b, score) {
@@ -541,7 +546,7 @@ function downloadCsv() {
 
 /** the end of a ボス戦 (also on the students' result page) */
 export function raidEndHTML(b, r) {
-  return `<div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b.boss, 120, esc(bossName(b)))}<div>
+  return `<div class="raid-end ${r.win ? 'won' : 'lost'}">${raidSVG(b, 120, esc(bossName(b)))}<div>
       <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossNm(b) })}</p>
       <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
       <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
@@ -587,7 +592,7 @@ function act(what, el) {
     const id = qbNewId();
     put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, split: d.mode === 'team' ? d.split : undefined, sec: d.sec, lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null },
       d.tplay === 'on' ? { tplay: true, tp: [] } : {}, { bonus: d.bonus },
-      d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [] } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
+      d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [], skin: d.skin === 'auto' ? raidAutoSkin(d.boss, lessons, id) : d.skin, balance: d.balance } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
     return;
   }
   if (!b) return;
@@ -599,12 +604,12 @@ function act(what, el) {
     return;
   }
   if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(joinedNicks(b), b.teams, qbNewId(), {}, skillsOf(b)) }));
-  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000, lastFrom: start + b.sec * 1000 - QB_LAST_MS }, b.mode === 'raid' ? { n: joinedNicks(b).length, acts: [] } : {})).then(() => ensureTick()); }
+  else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000, lastFrom: start + b.sec * 1000 - QB_LAST_MS }, b.mode === 'raid' ? Object.assign({ n: joinedNicks(b).length, acts: [] }, b.balance === 'fixed' ? {} : { auto: raidAbil(b, qbDpm(C.S.qbAtt || [], histOf(c)), C.S.members || []) }) : {})).then(() => ensureTick()); }
   else if (what === 'more') { const end = Math.max(b.end, nowMs()) + 60000; put(Object.assign({}, b, { end, lastFrom: end - QB_LAST_MS })); }
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
   else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null },
-      b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [] } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
+      b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [], skin: d.skin === 'auto' ? raidAutoSkin(b.boss, b.lessons, id) : d.skin, balance: d.balance } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }
 if (typeof document !== 'undefined') {
@@ -614,7 +619,8 @@ if (typeof document !== 'undefined') {
     const c = C.S.klass, d = draft(c), k = el.dataset.qbtSet, v = el.dataset.v;
     if (k === 'mode') d.mode = ['solo', 'raid'].includes(v) ? v : 'team';
     else if (k === 'tplay') d.tplay = v === 'on' ? 'on' : 'off';
-    else if (k === 'boss') d.boss = RAID_BOSSES.includes(v) ? v : 'cpu';
+    else if (k === 'boss') { d.boss = RAID_BOSSES.includes(v) ? v : 'cpu'; d.skin = 'auto'; }
+    else if (k === 'balance') d.balance = v === 'fixed' ? 'fixed' : 'auto';
     else if (k === 'level') d.level = RAID_LEVELS.includes(v) ? v : 'normal';
     else if (k === 'teams') d.teams = parseInt(v, 10);
     else if (k === 'sec') d.sec = parseInt(v, 10);
@@ -623,6 +629,10 @@ if (typeof document !== 'undefined') {
     else if (k === 'lang') d.lang = QB_LANGS.includes(v) ? v : 'sql';
     else if (k === 'bonus' && QB_BONUS_KEYS.includes(v)) { d.bonus[v] = !d.bonus[v]; saveTune({ bonus: d.bonus }, null); }
     keepDraft(c, d); C.refreshTab();
+  });
+  document.addEventListener('change', e => {   // the boss's look (ボス戦)
+    if (!(e.target && e.target.matches && e.target.matches('[data-qbt-skin]')) || !C || !C.S.klass) return;
+    const c = C.S.klass, d = draft(c); d.skin = e.target.value; keepDraft(c, d); C.refreshTab();
   });
   document.addEventListener('change', e => {   // 投影で2言語: this device's choice
     if (!(e.target && e.target.matches && e.target.matches('[data-qbt-sec]'))) return;

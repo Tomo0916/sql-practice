@@ -2710,3 +2710,8 @@ body.map-full .map-card { bottom: 12px; }
 .mon-pick { display: inline-flex; align-items: center; gap: 8px; }
 .mon-pick .mon { flex: none; }
 .as-tc .as-mon, .snd .as-mon { width: 32px; }
+.dex-bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.boss-shadow svg { filter: brightness(0) opacity(.18); }
+[data-mode="adv"] .boss-shadow svg { filter: brightness(0) invert(1) opacity(.22); }
+.raid-boss.lv-easy { filter: saturate(.7) brightness(1.08); }
+.raid-boss.lv-hard { filter: hue-rotate(35deg) saturate(1.35) drop-shadow(0 0 4px rgba(226, 59, 59, .9)) drop-shadow(0 0 10px rgba(226, 59, 59, .5)); }
