@@ -1389,6 +1389,49 @@ console.log('15c. Shorter joins');
   console.log(`   bosses: ${R.RAID_SKINS.cpu.length} CPU + ${R.RAID_SKINS.teacher.length} teacher looks; auto HP for 12/6/? per min: ${hp}`);
 }
 
+/* ---------- 15v. the boss's tricks (raid.js battle.gim): 弱点 · 怒り · 手下 · 封印 · ヒーロー指名 ---------- */
+{
+  const R = await import('../js/raid.js'), { QB_TYPES } = await import('../js/battle.js');
+  const T0 = 1e12, mem = [{ user_id: 'u1', nickname: 'aki' }, { user_id: 'u2', nickname: 'ben' }];
+  const B = x => Object.assign({ id: 'g1', boss: 'cpu', level: 'normal', sec: 300, start: T0, end: T0 + 300000, gim: true, n: 2, rate: 24 }, x);
+  const row = (u, n, type, at, ok = true) => ({ problem_id: `qb:g1:${n}`, user_id: u, ok, reason: `${type}:where:4000`, created_at: new Date(T0 + at).toISOString() });
+  // 弱点: a type a minute, never the same twice in a row; the teacher's change holds a minute
+  const ws = [0, 1, 2, 3, 4].map(m => R.raidWeak(B(), T0 + m * 60000 + 1000));
+  if (ws.some(w => !QB_TYPES.includes(w)) || ws.some((w, i) => i && w === ws[i - 1])) err(`tricks: weak types ${ws}`);
+  const bw = B({ boss: 'teacher', acts: [{ k: 'weak', at: T0 + 10000, v: 'order' }] });
+  if (R.raidWeak(bw, T0 + 20000) !== 'order' || R.raidWeak(bw, T0 + 75000) === null || R.raidWeak(B({ gim: false }), T0 + 1000) !== null) err('tricks: the teacher\'s weak spot');
+  // 封印: the CPU's at 45 s for 20 s, never the weak type; the teacher's
+  const sl = R.raidSeal(B(), T0 + 50000);
+  if (!sl || sl.until !== T0 + 65000 || sl.type === R.raidWeak(B(), T0 + 45000) || R.raidSeal(B(), T0 + 70000)) err(`tricks: the CPU's seal ${JSON.stringify(sl)}`);
+  if ((R.raidSeal(B({ boss: 'teacher', acts: [{ k: 'seal', at: T0 + 5000, v: 'write' }] }), T0 + 10000) || {}).type !== 'write') err('tricks: the teacher\'s seal');
+  // 弱点 ×2 on the boss
+  const w0 = R.raidWeak(B(), T0 + 5000), other = QB_TYPES.find(t => t !== w0);
+  const a = R.raidState(B(), [row('u1', 1, w0, 5000)], mem, T0 + 6000), c = R.raidState(B({ gim: false }), [row('u1', 1, w0, 5000)], mem, T0 + 6000);
+  if (!c.dmg || a.dmg !== 2 * c.dmg || !a.log.some(e => e.w)) err(`tricks: weak ×2 (${a.dmg} vs ${c.dmg})`);
+  // 怒り and 手下: hits to 3/4 call a minion (half the damage to it), past half the boss gets angry (the CPU every 20 s)
+  const rows = []; for (let k = 0; k < 40; k++) rows.push(row('u1', k, other, 2000 + k * 2000));
+  const st = R.raidState(B(), rows, mem, T0 + 90000);
+  const L = st.log.map(e => e.k);
+  if (!st.mins.length && !st.minion) err('tricks: no minion was called');
+  if (st.out && st.out.win && !st.rage) err('tricks: the boss never got angry');
+  if (st.rage && R.raidAtkAt(B(), 99, st.rage) - R.raidAtkAt(B(), 98, st.rage) !== R.RAID_GIM.rageEvery) err('tricks: angry, the CPU should attack every 20 s');
+  const st2 = R.raidState(B({ gim: false }), rows, mem, T0 + 90000);
+  if (st2.minion || st2.mins.length || st2.rage) err('tricks: without tricks nothing should change');
+  // ヒーロー指名: the named student's next right answer ×3, once
+  const bh = B({ boss: 'teacher', acts: [{ k: 'hero', at: T0 + 1000, v: 'aki' }] });
+  const h1 = R.raidState(bh, [row('u1', 1, other, 3000)], mem, T0 + 4000), h0 = R.raidState(B({ boss: 'teacher' }), [row('u1', 1, other, 3000)], mem, T0 + 4000);
+  const h2 = R.raidState(bh, [row('u1', 1, other, 3000), row('u1', 2, other, 4000)], mem, T0 + 5000);
+  if (h1.dmg !== h0.dmg * 3 || h2.dmg !== h0.dmg * 4) err(`tricks: hero ×3 once (${h1.dmg}, ${h2.dmg} vs ${h0.dmg})`);
+  // the teacher's summon; the payload and its check keep the tricks
+  const bs = B({ boss: 'teacher', acts: [{ k: 'summon', at: T0 + 1000 }] }), ss = R.raidState(bs, [row('u1', 1, other, 3000)], mem, T0 + 4000);
+  if (!ss.minion || ss.dmg !== Math.floor(h0.dmg / 2)) err(`tricks: the teacher's minion should take half (${ss.dmg})`);
+  const back = R.raidClean(R.raidPayload(bs, ss).raid);
+  if (!back.minion || back.minion.id !== ss.minion.id || !back.weak || !back.log.some(e => e[0] === 'summon' && e[4] > 0)) err('tricks: the payload lost the tricks');
+  if (R.raidSkillKeys(B({ gim: false })).some(k => R.RAID_TRICK_SKILLS.includes(k)) || !R.raidSkillKeys(B()).includes('hero')) err('tricks: the teacher\'s buttons');
+  for (const lang of LANGS) { const miss = ['raid.r.gim', 'raid.fx.rage', 'raid.log.summon', 'raid.sk.weak', 'raid.sealedBtn', 'raid.fx.heroYou'].filter(k => !(k in dicts[lang])); if (miss.length) err(`tricks ${lang}: ${miss.join(', ')}`); }
+  console.log(`   tricks: weak ${ws.join('/')}; 40 hits → ${st.mins.length + (st.minion ? 1 : 0)} minions, angry at ${st.rage ? Math.round((st.rage - T0) / 1000) + 's' : '–'}, ${st.out ? (st.out.win ? 'won' : 'lost') : 'on'}`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

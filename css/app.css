@@ -2721,3 +2721,37 @@ body.map-full .map-card { bottom: 12px; }
 .raid-log li { display: flex; align-items: center; flex-wrap: wrap; }
 .qbt-recent li .qb-av, .qb-compact-feed .qb-av { margin-right: 4px; }
 .qb-compact-feed { display: inline-flex; align-items: center; }
+/* ---------- the boss's tricks (raid.js battle.gim) ---------- */
+.fx-pop.k-trick { background: rgba(90, 50, 170, .92); }
+.fx-pop.k-hero { background: rgba(196, 140, 0, .95); font-size: clamp(1.4rem, 6vw, 2.6rem); }
+.raid-tricks { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.raid-trick { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: .85rem; font-weight: 700; border: 1px solid transparent; }
+.raid-trick.weak { background: rgba(245, 180, 0, .16); border-color: rgba(245, 180, 0, .6); color: #e0a400; }
+.raid-trick.seal { background: rgba(120, 120, 140, .2); border-color: rgba(150, 150, 170, .6); }
+.raid-trick.hero { background: rgba(245, 180, 0, .25); border-color: #f6d23c; }
+.raid-trick.hero.me { box-shadow: 0 0 0 2px #f6d23c; }
+.raid-trick.rage { background: rgba(226, 59, 59, .2); border-color: #e23b3b; color: #ff6b6b; }
+.raid-trick.minion { background: rgba(138, 79, 209, .18); border-color: rgba(138, 79, 209, .6); }
+.raid-trick .qb-av { margin-right: 2px; }
+.raid-arena.rage .raid-boss, .raid-live.rage .raid-boss { filter: drop-shadow(0 0 10px rgba(255, 40, 40, .9)) saturate(1.4) hue-rotate(-12deg); }
+.raid-arena.rage { box-shadow: inset 0 0 40px rgba(226, 59, 59, .25); }
+.raid-minion { display: flex; align-items: center; gap: 10px; margin: 6px 0; padding: 6px 10px; border-radius: 10px; background: rgba(138, 79, 209, .12); }
+.raid-minion svg { image-rendering: pixelated; flex: none; }
+.raid-minion > div { flex: 1; min-width: 0; }
+.raid-hp.minion i { background: linear-gradient(90deg, #8a4fd1, #c9a5f0); }
+.raid-weak-tag { font-size: .75rem; font-weight: 700; color: #e0a400; }
+.raid-skills-t { flex-wrap: wrap; }
+.raid-skills-t > b { margin-right: 6px; }
+.raid-sk-t { padding: 4px 10px; font-size: .85rem; }
+.raid-mins svg { vertical-align: middle; margin-left: 4px; image-rendering: pixelated; }
+.qb-type.weak { box-shadow: 0 0 0 3px #f6d23c; }
+.qb-type.sealed { opacity: .45; filter: grayscale(1); cursor: not-allowed; }
+.qb-type .qb-trick:empty { display: none; }
+.qb-type .qb-trick { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: .75rem; font-weight: 700; background: #f6d23c; color: #3a2a00; }
+.qb-type.sealed .qb-trick { background: #5a5f6a; color: #fff; }
+.qb-chip.k-weak { background: rgba(245, 180, 0, .2); }
+.qb-chip.k-hero { background: rgba(245, 180, 0, .35); }
+.qb-live.raid-live.gim { height: 172px; }
+.raid-live .raid-tricks { margin: 3px 0; gap: 4px; }
+.raid-live .raid-trick { font-size: .72rem; padding: 1px 8px; }
+.raid-live .raid-trick svg { width: 18px; height: 18px; }

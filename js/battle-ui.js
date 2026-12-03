@@ -11,7 +11,7 @@ import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
-import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET } from './raid.js';
+import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET , raidGim, raidWeak, raidSeal, raidHero, raidAtkAt, raidNextAtk, RAID_GIM } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
 import { PD_BY_KEY, pdTables, pdSame } from './pandas.js';
@@ -19,6 +19,7 @@ import { pyRun, pyWarm, pyState, onPyState } from './pyrun.js';
 import { pyBattleHTML, pyTablesHTML } from './py-ui.js';
 import { classHeroMap } from './hero-ui.js';
 import { avatarSVG } from './hero.js';
+import { monSVG, monKey, dexAdd } from './monsters.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
 let C = null;
@@ -100,12 +101,46 @@ function rivalFx(b, prev, cur) {
     if (close && now - (closeShown[close[0]] || 0) > 20000) { closeShown[close[0]] = now; fxHit('close', H('qb.fx.closeSolo', { n: close[0] }), 2200); }
   }
 }
+/* ---------- the boss's tricks (raid.js battle.gim): popups once each, from the teacher's page; the type buttons ---------- */
+let trickSeen = { id: null, at: 0 };
+const typeName = v => T('qb.type.' + v);
+function trickFx(b, lr) {
+  if (!raidGim(b) || !lr) return;
+  const tr = lr.tricks || [];
+  if (trickSeen.id !== b.id) { trickSeen = { id: b.id, at: Math.max(0, ...tr.map(e => e[4] || 0)) }; return; }
+  tr.filter(e => e[4] > trickSeen.at).forEach(e => {
+    trickSeen.at = Math.max(trickSeen.at, e[4]);
+    const k = e[0], msg = k === 'rage' ? H('raid.fx.rage', { b: bossName(b) }) : k === 'summon' ? H('raid.fx.summon', { m: T(monKey(e[1])) }) : k === 'mdown' ? H('raid.fx.mdown', { m: T(monKey(e[1])) })
+      : k === 'seal' ? H('raid.fx.seal', { t: typeName(e[1]) }) : k === 'weak' ? H('raid.fx.weak', { t: typeName(e[1]) }) : e[1] === myNick() ? H('raid.fx.heroYou', { n: RAID_GIM.heroMul }) : H('raid.fx.hero', { who: esc(whoName(e[1])) });
+    popTrick(k === 'mdown' ? 'broke' : k === 'rage' ? 'big' : k === 'heroOn' && e[1] === myNick() ? 'hero' : 'trick', msg, k === 'heroOn' ? 2800 : 2000);
+  });
+}
+/** the tricks' popups one after another (several can happen at once) */
+const popQ = []; let popBusy = false;
+function popTrick(k, msg, ms) { if (popQ.length < 5) popQ.push([k, msg, ms]); if (!popBusy) nextPop(); }
+function nextPop() { const x = popQ.shift(); if (!x) { popBusy = false; return; } popBusy = true; fxHit(...x); setTimeout(nextPop, Math.min(x[2], 1700)); }
+/** the weak type and the sealed one now (the teacher's page, or worked out from the battle) */
+const weakNow = b => { const lr = LIVE && LIVE.bid === b.id && LIVE.raid; return lr && lr.weak ? lr.weak.t : raidWeak(b, nowMs()); };
+const sealNow = b => { const x = raidSeal(b, nowMs()); return x ? { t: x.type, left: x.until - nowMs() } : (LIVE && LIVE.bid === b.id && LIVE.raid && LIVE.raid.seal) || null; };
+/** the type buttons: the weak one marked ×2, the sealed one off for its seconds */
+function trickPaint(b) {
+  if (b.mode !== 'raid' || !raidGim(b)) return;
+  const on = qbPhase(b) === 'run' && !(LIVE && LIVE.raid && LIVE.raid.out);   // the boss (or the class) is down: no more tricks
+  const w = on ? weakNow(b) : null, sl = on ? sealNow(b) : null;
+  document.querySelectorAll('.qb-type[data-qb-type]').forEach(bt => {
+    const k = bt.dataset.qbType, isW = k === w, isS = !!(sl && sl.t === k);
+    bt.classList.toggle('weak', isW); bt.classList.toggle('sealed', isS); bt.disabled = isS;
+    let tag = bt.querySelector('.qb-trick'); if (!tag) { tag = document.createElement('span'); tag.className = 'qb-trick'; bt.appendChild(tag); }
+    tag.innerHTML = isS ? H('raid.sealedBtn', { n: Math.max(1, Math.ceil(sl.left / 1000)) }) : isW ? H('raid.weakTag') : '';
+  });
+}
 /* ---------- ドキドキ: the boss's attacks (from the battle itself: the same clock as the teacher's page) ---------- */
 let fxLast = 0, lastShown = null;
 function raidFx(b) {
   const now = nowMs(), last = fxLast || now; fxLast = now;
   if (qbPhase(b) !== 'run' || (LIVE && LIVE.raid && LIVE.raid.out)) { fxDanger(null); return; }
-  const bc = raidBigComing(b, now), g = LIVE && LIVE.bid === b.id && LIVE.raid && LIVE.raid.big;
+  const lr = LIVE && LIVE.bid === b.id && LIVE.raid, rage = lr ? lr.rage : null;
+  const bc = raidBigComing(b, now, rage), g = lr && lr.big;
   if (bc) {
     const sec = Math.max(1, Math.ceil((bc.at - now) / 1000)), full = g && g.got >= g.need;
     fxDanger(`<b class="fx-t">💥 ${H('raid.fx.bigComing', { b: bossName(b) })}</b><span class="fx-sec">${sec}</span>
@@ -118,7 +153,8 @@ function raidFx(b) {
     if (a.k === 'atk' && a.at > last && a.at <= now) hits.push(['atk', RAID_SKILLS.atk.dmg]);
     if (a.k === 'big' && a.at + RAID_BIG.warn > last && a.at + RAID_BIG.warn <= now) hits.push(['big', raidBigDmg(b)]);
   });
-  else for (let i = Math.floor((last - b.start) / RAID_EVERY) + 1; b.start + i * RAID_EVERY <= now; i++) if (b.start + i * RAID_EVERY > last) hits.push(raidIsBig(b, i) ? ['big', raidBigDmg(b)] : ['atk', raidCpuDmg(b)]);
+  else for (let i = raidNextAtk(b, last, rage).i; raidAtkAt(b, i, rage) <= now; i++) hits.push(raidIsBig(b, i) ? ['big', raidBigDmg(b)] : ['atk', raidCpuDmg(b)]);
+  trickFx(b, lr);
   hits.forEach(([k, d]) => {
     if (k === 'big' && lastGauge && lastGauge.got >= lastGauge.need) fxHit('broke', H('raid.fx.broke', { n: Math.ceil(d / 2) }), 1900);
     else fxHit(k, H(k === 'big' ? 'raid.fx.bigHit' : 'raid.fx.hit', { n: d }), k === 'big' ? 1900 : 1200);
@@ -180,16 +216,33 @@ function liveBoardHTML(b) {
 const bossName = b => T(raidSkinKey(raidSkin(b)));
 const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
 /** the CPU's next attack, from the battle's start (the same clock as the teacher's page) */
-const cpuNext = b => (b.boss === 'teacher' || !b.start ? null : RAID_EVERY - ((nowMs() - b.start) % RAID_EVERY));
+const cpuNext = b => { if (b.boss === 'teacher' || !b.start) return null; const lr = LIVE && LIVE.bid === b.id && LIVE.raid, now = nowMs(); return raidNextAtk(b, now, lr ? lr.rage : null).at - now; };
 const nextHTML = b => { const n = cpuNext(b); if (n == null) return ''; const warn = n <= RAID_WARN;
   return `<span class="raid-next ${warn ? 'warn' : ''}">${H(warn ? 'raid.charging' : 'raid.nextAtk', { n: Math.ceil(n / 1000), d: raidCpuDmg(b) })}</span>`; };
+/** a line of the boss's log, as the teacher's page sent it */
+function logText(e) {
+  if (e[0] === 'summon' || e[0] === 'mdown') return H('raid.log.' + e[0], { m: T(monKey(e[1])) });
+  if (e[0] === 'weak' || e[0] === 'seal') return H('raid.log.' + e[0], { t: typeName(e[1]) });
+  if (e[0] === 'heroOn') return H('raid.log.heroOn', { who: esc(whoName(e[1])) });
+  return H('raid.log.' + e[0], { n: e[2] });
+}
+function tricksLiveHTML(b, r) {
+  if (!raidGim(b) || r.out) return '';
+  const c = [], sl = sealNow(b), w = r.weak ? r.weak.t : weakNow(b);
+  if (w) c.push(`<span class="raid-trick weak">${H('raid.weakShort', { t: esc(typeName(w)) })}</span>`);
+  if (sl) c.push(`<span class="raid-trick seal">${H('raid.sealShort', { t: esc(typeName(sl.t)) })}</span>`);
+  if (r.hero) c.push(`<span class="raid-trick hero ${r.hero.nick === myNick() ? 'me' : ''}">${avOf(r.hero.nick, 18)}${H('raid.heroShort', { who: esc(whoName(r.hero.nick)) })}</span>`);
+  if (r.rage) c.push(`<span class="raid-trick rage">${H('raid.rageTag')}</span>`);
+  if (r.minion) c.push(`<span class="raid-trick minion">${monSVG(r.minion.id, 22, { label: esc(T(monKey(r.minion.id))) })}${H('raid.minionShort', { m: esc(T(monKey(r.minion.id))), h: r.minion.hp })}</span>`);
+  return c.length ? `<div class="raid-tricks">${c.join('')}</div>` : '';
+}
 function raidLiveHTML(b, r) {
-  return `<div class="qb-live raid-live ${r.guard ? 'guard' : ''} ${r.big ? 'big' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b, 64, esc(bossName(b)))}
+  return `<div class="qb-live raid-live ${raidGim(b) ? 'gim' : ''} ${r.guard ? 'guard' : ''} ${r.big ? 'big' : ''} ${r.rage && !r.out ? 'rage' : ''} ${r.out ? (r.out === 'win' ? 'won' : 'lost') : ''}">${raidSVG(b, 64, esc(bossName(b)))}
     <div class="raid-bars">
       <div class="raid-hp boss"><span>${esc(bossName(b))}</span><i style="width:${pct(r.hp, r.max)}%"></i><b>${r.hp} / ${r.max}</b></div>
       <div class="raid-hp party"><span>${H('raid.party')}</span><i style="width:${pct(r.party, RAID_PARTY)}%"></i><b>${r.party} / ${RAID_PARTY}</b></div>
       ${r.out ? `<b class="raid-out">${H(r.out === 'win' ? 'raid.won' : 'raid.end.lose', { b: bossName(b) })}</b>` : `<span id="raid-next">${nextHTML(b)}</span>${r.guard ? `<span class="raid-next">🛡 ${H('raid.guardOn')}</span>` : ''}`}
-      <span class="raid-last small">${(e => (e ? H('raid.log.' + e[0], { n: e[2] }) : '&nbsp;'))(r.log.filter(e => e[0] !== 'hit').pop())}</span></div></div>`;
+      ${tricksLiveHTML(b, r)}<span class="raid-last small">${(e => (e ? logText(e) : '&nbsp;'))(r.log.filter(e => e[0] !== 'hit' && e[0] !== 'hero').pop())}</span></div></div>`;
 }
 
 /* ---------- ボーナス: what made the points of a right answer ---------- */
@@ -219,6 +272,7 @@ export function battleCurrent() {
 /** a new problem of one kind */
 function pick(type) {
   const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type] || !joinedHere(b)) return;
+  if (b.mode === 'raid' && raidGim(b)) { const sl = sealNow(b); if (sl && sl.t === type) { C.toast(T('raid.sealedToast', { t: typeName(type) })); return; } }
   const r = rec(b), s = session(b);
   const prob = qbProblem(C.S.engine, b.lessons, type, `${b.id}|${myNick()}`, r.n);
   r.n++; C.save();
@@ -250,6 +304,12 @@ export function qbAnswer(prob, ok, run, sql) {
     log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql, msOf(prob)));
     if (Q.wrong[prob.id]) noteMiss(b, prob, { later: true });
     Q.flash = Object.assign(p, { run: Q.run });
+    if (b.mode === 'raid' && raidGim(b)) {   // 弱点 ×2, ヒーロー ×3: the damage (the points stay the points)
+      const now = nowMs(), hr = raidHero(b, now); let d = p.pts;
+      if (weakNow(b) === type) { d *= RAID_GIM.weakMul; Q.flash.weak = true; }
+      if (hr && hr.nick === myNick() && !(Q.heroUsed = Q.heroUsed || {})[hr.at]) { Q.heroUsed[hr.at] = 1; d *= RAID_GIM.heroMul; Q.flash.hero = true; }
+      Q.flash.dmg = d;
+    }
     setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1100);
     return;
   }
@@ -270,7 +330,7 @@ function ensureTick() {
   tick = setInterval(() => {
     const b = qbOf(C.S.klass);
     if (!(C.S.route.view === 'session' && C.S.route.kind === 'battle') || !b) { clearInterval(tick); tick = null; lastPhase = null; fxOff(); fxLast = 0; return; }
-    if (b.mode === 'raid') raidFx(b); else if (qbPhase(b) !== 'run') fxDanger(null);
+    if (b.mode === 'raid') { raidFx(b); trickPaint(b); } else if (qbPhase(b) !== 'run') fxDanger(null);
     const ph = qbPhase(b);
     if (ph !== lastPhase) { lastPhase = ph; C.render(); return; }
     const el = document.getElementById('qb-time');
@@ -317,7 +377,7 @@ function sideHTML(prob) {
   const type = prob.qbType, b = qbOf(C.S.klass), s = Q, py = !!prob.py, lesson = py ? null : LESSON_BY_KEY[prob.lesson];
   return `<aside class="card side-card qb-side" style="--cc:${py ? '#3776ab' : `var(--c-${lesson.ch})`}"><span class="qb-kind k-${type}">${H('qb.type.' + type)} <b>${H('qb.pts', { n: PT()[type] })}</b></span>
         <h2>${esc(py ? `${pyTag(prob)} · ${plainT('pd.t.' + prob.lesson)}` : plainT('L.' + lesson.key + '.title'))}</h2>
-        ${s && s.flash ? `<p class="qb-plus">${b && b.mode === 'raid' ? `⚔ ${H('raid.hitYou', { n: s.flash.pts })}` : `+${s.flash.pts}`}</p>${bonusChipsHTML(s.flash)}` : ''}
+        ${s && s.flash ? `<p class="qb-plus">${b && b.mode === 'raid' ? `⚔ ${H('raid.hitYou', { n: s.flash.dmg || s.flash.pts })}` : `+${s.flash.pts}`}</p>${bonusChipsHTML(s.flash)}${s.flash.weak || s.flash.hero ? `<p class="qb-chips">${s.flash.weak ? `<span class="qb-chip k-weak">${H('raid.weakTag')}</span>` : ''}${s.flash.hero ? `<span class="qb-chip k-hero">${H('raid.heroTag', { n: RAID_GIM.heroMul })}</span>` : ''}</p>` : ''}` : ''}
         <p class="muted small">${H('qb.skipHint')}</p><button class="btn btn-ghost" data-qb-skip>${I.prev}${H('qb.skip')}</button></aside>`;
 }
 /** 参加: this device said 参加する, or another device of the student did (the class log, progress.qbAch) */
@@ -361,7 +421,7 @@ const tplayNote = b => (b.tplay ? `<p class="qb-you">🧑‍🏫 ${H(b.mode === 
 function raidWaitHTML(b) {
   return `<div class="raid-rules">${raidSVG(b, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
       <li>${H('raid.r.hit')}</li><li>${H(b.auto || b.balance === 'auto' ? 'raid.r.auto' : 'raid.r.hp', { p: Math.round((RAID_TARGET[raidLevel(b)] || 0.95) * 100) })}</li><li>${H('raid.r.miss')}</li>
-      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
+      <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li>${raidGim(b) ? `<li>${H('raid.r.gim')}</li>${b.boss === 'teacher' ? `<li>${H('raid.r.gimT')}</li>` : ''}` : ''}<li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 const rulesHTML = b => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H(qbTypeDKey(b, k))}</small></div>`).join('')}</div>
     <p class="muted small">${H('qb.avgNote')}</p>`;
@@ -524,6 +584,7 @@ export function resultHTML(b, res, mine) {
         <p class="raid-end-h">${H(r.win ? 'raid.end.win' : 'raid.end.lose', { b: bossName(b) })}</p>
         <p class="muted">${H(r.win ? 'raid.won' : r.why === 'party' ? 'raid.lostParty' : 'raid.lostTime')}</p>
         <p class="small">${H('raid.end.stats', { d: r.dmg, m: r.max, p: r.party, n: r.n })}</p>
+        ${Array.isArray(r.mins) && r.mins.length ? `<p class="raid-mins small">${H('raid.minsBeaten')} ${r.mins.filter(id => /^[a-z]+\.[0-2]\.[1-3]$/.test(id)).map(id => monSVG(id, 32, { label: esc(T(monKey(id))) })).join('')}</p>` : ''}
         ${r.win && r.lastHit ? `<p class="qb-mvp">${I.trophy}${H('raid.lastHit')}: <b>${esc(whoName(r.lastHit))}</b></p>` : ''}</div></div>
       ${res.teacher ? `<p class="qbt-tres">🧑‍🏫 ${H('qb.teacherRes', { n: res.teacher.pts, k: res.teacher.ok })}</p>` : ''}
       <h3>${H('raid.dmgBoard')}</h3><ol class="qb-people">${res.people.filter(x => x.pts > 0).map((x, i) => `<li class="${x.nick === me ? 'me' : ''} ${pl[i] <= 3 ? 'top' : ''}"><span class="qb-place">${pl[i]}</span><b>${esc(x.nick)}</b><span>${pts(x.pts)}</span><small class="muted">○ ${x.ok}</small></li>`).join('')}</ol></section>`;
@@ -544,6 +605,7 @@ export function resultHTML(b, res, mine) {
 function achieve(b) {
   const r = (C.S.progress.qb || {})[b.id], row = qbAchieve(C.S.progress.qbAch = C.S.progress.qbAch || {}, b, myNick(), !!(r && r.joined));
   if (row) { C.save(); log(row); }
+  if (b.mode === 'raid' && b.result && b.result.raid && Array.isArray(b.result.raid.mins) && joinedHere(b) && dexAdd(C.S.progress, b.result.raid.mins).length) C.save();   // the minions beaten
   if (b.mode === 'raid' && b.result && b.result.raid && b.result.raid.win && joinedHere(b)) {   // the boss beaten: into the monster book
     const d = C.S.progress.dexBoss = C.S.progress.dexBoss && typeof C.S.progress.dexBoss === 'object' ? C.S.progress.dexBoss : {}, s = raidSkin(b);
     if (!d[s]) { d[s] = Date.now(); C.save(); }
