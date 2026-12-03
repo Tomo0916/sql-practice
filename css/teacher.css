@@ -487,3 +487,42 @@ details.rank .rk-head { justify-content: flex-end; }
 [data-mode] .sheet :is(h1, h2, h3, h4, .tag), [data-mode] .bpage :is(h1, h2, h3, h4, .tag) { font-family: var(--sans); letter-spacing: normal; text-shadow: none; }
 [data-mode] .sheet :is(h1, h2, h3)::before, [data-mode] .bpage :is(h1, h2, h3)::before { content: none; }
 .qs-chip { display: inline-block; white-space: nowrap; margin: 1px 6px 1px 0; }
+
+/* ---------- アクセス状況 (the students page) ---------- */
+.acc-sec .acc-card { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 22px; }
+@media (max-width: 860px) { .acc-sec .acc-card { grid-template-columns: 1fr; } }
+.acc-col h3 { margin: 0 0 10px; font-size: 1rem; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.acc-col h3 small { font-weight: 500; font-size: .78rem; }
+.acc-bars { display: flex; align-items: flex-end; gap: 3px; height: 82px; padding: 6px 6px 0; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); }
+.acc-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.acc-bar i { display: block; width: 100%; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent); opacity: .85; }
+.acc-bar.we i { opacity: .5; }
+.acc-bar:hover i { opacity: 1; }
+.acc-axis { display: flex; justify-content: space-between; margin: 4px 2px 6px; }
+.acc-note { padding: 8px 12px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); }
+.acc-idle-ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.acc-quiet { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-height: 132px; overflow: auto; }
+.acc-quiet li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 4px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line); }
+.acc-seen { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.acc-seen i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.acc-seen.fresh i { background: var(--ok); } .acc-seen.mid i { background: var(--warn); } .acc-seen.old i { background: var(--bad); }
+.acc-seen.old { color: var(--bad); }
+.tbl-scroll { overflow-x: auto; }
+.acc-sort { display: flex; align-items: center; gap: 8px; justify-content: flex-end; margin: 4px 0 8px; }
+.acc-acts { white-space: nowrap; }
+.acc-acts .btn + .btn { margin-left: 4px; }
+.acc-hidden { margin: 14px 0 4px; border: 1px dashed var(--line-2); border-radius: 10px; padding: 8px 12px; }
+.acc-hidden > summary { cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.acc-hidden[open] > summary { margin-bottom: 6px; }
+.acc-hidden tbody tr { opacity: .8; }
+.acc-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line-2); font-size: .8rem; }
+.acc-hist { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.acc-hist h3 { margin: 0 0 8px; font-size: 1rem; }
+.acc-cal { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 12px); grid-auto-columns: 12px; gap: 3px; margin: 10px 0 4px; }
+.acc-cal i { border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); }
+.acc-cal i.fut { visibility: hidden; }
+.acc-cal i.l1 { background: color-mix(in srgb, var(--ok) 35%, transparent); border-color: transparent; }
+.acc-cal i.l2 { background: color-mix(in srgb, var(--ok) 65%, transparent); border-color: transparent; }
+.acc-cal i.l3 { background: var(--ok); border-color: transparent; }
+.acc-days { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .86rem; }
+.acc-sec { padding: 16px 20px; }
