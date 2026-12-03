@@ -66,7 +66,7 @@ const S = {
 };
 S.settings.lang = detectLang(S.settings.lang);
 // the teacher's view choices (sorting, ranking options, open cards) are remembered on this computer
-const VIEW_KEY = 'sqln.tcView', VIEW_FIELDS = ['liveSort', 'boardBy', 'boardTop', 'boardHide', 'rankOpen', 'rankWindow', 'rankSort'];
+const VIEW_KEY = 'sqln.tcView', VIEW_FIELDS = ['liveSort', 'boardBy', 'boardTop', 'boardHide', 'rankOpen', 'rankWindow', 'rankSort', 'idleDays', 'memSort'];
 Object.assign(S, Object.fromEntries(Object.entries(Store.get(VIEW_KEY, {})).filter(([k]) => VIEW_FIELDS.includes(k))));
 const saveView = () => Store.set(VIEW_KEY, Object.fromEntries(VIEW_FIELDS.map(k => [k, S[k]])));
 S.settings.presenter = false;
@@ -1246,18 +1246,119 @@ function loadHeroes(c, force) {
     if (['board', 'members'].includes(S.route.tab)) refreshTab();
   }, () => {});
 }
+/* ---------- アクセスの記録と「リストから外す」 ----------
+ * member_days (schema.sql): a row per student per day (Japan time) while the app has the class open.
+ * Before that table existed (or before schema.sql is run again), the answers stand in: an answer is an access too.
+ * hidden_at = the teacher took the student off the lists; using the app again after that puts them back by themself. */
+const ACC_KEEP = 180, ACC_BARS = 28, IDLE_STEPS = ['7', '14', '30', '60'];
+const accDay = ms => new Date(ms + 9 * 3600000).toISOString().slice(0, 10);   // the day in Japan, like the database
+const accIdx = () => {
+  if (S.accIdx && S.accIdx.src === S.days) return S.accIdx;
+  const by = new Map();
+  (S.days || []).forEach(d => { const x = by.get(d.user_id) || { last: '', days: new Map() }; x.days.set(d.day, d); if (d.last_at > x.last) x.last = d.last_at; by.set(d.user_id, x); });
+  return (S.accIdx = { src: S.days, by });
+};
+/** the newest answer of each student (every kind of row) */
+function lastAnswers() {
+  const last = {};
+  [S.attempts, S.qAtt, S.lvAtt, S.tAtt, S.rkAtt, S.asAtt, S.qbAtt, S.qsAtt, S.exAtt].forEach(list => (list || []).forEach(a => { if (!last[a.user_id] || a.created_at > last[a.user_id]) last[a.user_id] = a.created_at; }));
+  return last;
+}
+/** the last time the student used the app: the access days, the answers, the joining */
+function seenOf(m, last) {
+  const x = accIdx().by.get(m.user_id), v = [x && x.last, (last || lastAnswers())[m.user_id], m.joined_at].filter(Boolean).sort();
+  return v.length ? v[v.length - 1] : null;
+}
+const isListed = (m, last) => !m.hidden_at || (seenOf(m, last) || '') > m.hidden_at;
+function applyListed() {
+  const all = S.allMembers || S.members || [], last = lastAnswers();
+  S.allMembers = all; S.members = all.filter(m => isListed(m, last));
+}
+const daysAgo = iso => Math.max(0, Math.floor((Date.parse(accDay(Date.now())) - Date.parse(accDay(Date.parse(iso)))) / 86400000));
+const ageClass = n => n <= 7 ? 'fresh' : n <= 30 ? 'mid' : 'old';
+function seenCellHTML(m, last) {
+  const t = seenOf(m, last); if (!t) return '<span class="muted">—</span>';
+  const n = daysAgo(t);
+  return `<span class="acc-seen ${ageClass(n)}" title="${esc(fmtTime(t))}"><i></i>${H(n === 0 ? 'acc.today' : n === 1 ? 'acc.yesterday' : 'acc.daysAgo', { n })}</span>`;
+}
+/** the days each student answered (Japan time): an answer is an access too, also from before the access days were recorded */
+let ansCache = { sig: '', by: new Map() };
+function ansDays(u) {
+  const lists = [S.attempts, S.qAtt, S.lvAtt, S.tAtt, S.rkAtt, S.asAtt, S.qbAtt, S.qsAtt, S.exAtt], sig = lists.map(l => (l || []).length).join(',');
+  if (ansCache.sig !== sig) { const by = new Map(); lists.forEach(l => (l || []).forEach(a => { const set = by.get(a.user_id) || new Set(); set.add(accDay(Date.parse(a.created_at))); by.set(a.user_id, set); })); ansCache = { sig, by }; }
+  return ansCache.by.get(u) || new Set();
+}
+const daysIn = (u, n) => { const x = accIdx().by.get(u), from = accDay(Date.now() - (n - 1) * 86400000), all = new Set(ansDays(u)); if (x) x.days.forEach((_, d) => all.add(d)); let k = 0; all.forEach(d => { if (d >= from) k++; }); return k; };
+/** the access card: how many students came each day, and who has not come for a while */
+function accessCardHTML(last) {
+  const idle = +(S.idleDays || 30), all = S.members;
+  const today = Date.now(), bars = Array.from({ length: ACC_BARS }, (_, i) => accDay(today - (ACC_BARS - 1 - i) * 86400000));
+  const per = new Map(bars.map(d => [d, 0])); (S.days || []).forEach(r => { if (per.has(r.day)) per.set(r.day, per.get(r.day) + 1); });
+  const max = Math.max(1, ...per.values());
+  const dLabel = d => { try { return new Date(d + 'T12:00:00+09:00').toLocaleDateString(htmlLang(L()) === 'my' ? 'en' : htmlLang(L()), { month: 'numeric', day: 'numeric', weekday: 'short' }); } catch (e) { return d; } };
+  const chart = S.days ? `<div class="acc-bars" role="img" aria-label="${esc(T('acc.barsSub', { n: ACC_BARS }))}">${bars.map(d => { const n = per.get(d), wd = new Date(d + 'T12:00:00+09:00').getUTCDay();
+    return `<span class="acc-bar ${wd === 0 || wd === 6 ? 'we' : ''}" title="${esc(dLabel(d))}: ${esc(T('acc.nStudents', { n }))}"><i style="height:${Math.round(n / max * 100)}%"></i></span>`; }).join('')}</div>
+    <div class="acc-axis muted small"><span>${esc(dLabel(bars[0]))}</span><span>${H('acc.todayN', { n: per.get(bars[ACC_BARS - 1]), of: all.length })}</span></div>` : `<p class="acc-note small">${H('acc.needDb')}</p>`;
+  const quiet = all.map(m => ({ m, t: seenOf(m, last) })).filter(x => !x.t || daysAgo(x.t) >= idle).sort((a, b) => ((a.t || '') < (b.t || '') ? -1 : 1));
+  const seg = `<div class="seg seg-xs">${IDLE_STEPS.map(v => `<button class="seg-b ${String(idle) === v ? 'on' : ''}" data-act="rankSet" data-k="idleDays" data-v="${v}">${H('acc.daysN', { n: v })}</button>`).join('')}</div>`;
+  return `<div class="acc-card">
+    <div class="acc-col"><h3>${H('acc.title')} <small class="muted">${H('acc.barsSub', { n: ACC_BARS })}</small></h3>${chart}
+      <p class="muted small">${H('acc.active7', { n: all.filter(m => { const t = seenOf(m, last); return t && daysAgo(t) < 7; }).length, of: all.length })}</p></div>
+    <div class="acc-col"><h3>${H('acc.idleTitle')}</h3><div class="acc-idle-ctl"><span class="small">${H('acc.idleOver')}</span>${seg}</div>
+      ${quiet.length ? `<ul class="acc-quiet">${quiet.map(x => `<li><button class="who-btn" data-act="openStudent" data-u="${esc(x.m.user_id)}">${esc(x.m.nickname)}</button> <small class="muted">${x.t ? H('acc.daysAgo', { n: daysAgo(x.t) }) : '—'}</small></li>`).join('')}</ul>
+        <button class="btn btn-ghost btn-sm" data-act="hideIdle">${I.eyeOff}${H('acc.hideN', { n: quiet.length })}</button>` : `<p class="muted small">${H('acc.noIdle')}</p>`}
+    </div></div>`;
+}
+/** the students taken off the lists: put back or delete */
+function hiddenHTML(last) {
+  const list = (S.allMembers || []).filter(m => !isListed(m, last));
+  if (!list.length) return '';
+  return `<details class="acc-hidden"><summary>${I.eyeOff} ${H('acc.hiddenTitle', { n: list.length })}</summary>
+    <p class="muted small">${H('acc.hiddenNote')}</p>
+    <table class="wtable"><thead><tr><th>${H('class.nickname')}</th><th>${H('acc.hiddenAt')}</th><th>${H('acc.last')}</th><th></th></tr></thead>
+    <tbody>${list.map(m => `<tr><td><button class="who-btn" data-act="openStudent" data-u="${esc(m.user_id)}">${esc(m.nickname)}</button></td><td class="muted small">${esc(fmtTime(m.hidden_at))}</td><td class="small">${seenCellHTML(m, last)}</td>
+      <td class="acc-acts"><button class="btn btn-ghost btn-xs" data-act="unhideMember" data-u="${esc(m.user_id)}">${I.eye}${H('acc.unhide')}</button><button class="btn btn-ghost btn-xs" data-act="removeMember" data-u="${esc(m.user_id)}">${I.trash}${H('tc.remove')}</button></td></tr>`).join('')}</tbody></table></details>`;
+}
+/** one student's access history (in the student window): the last 12 weeks as a calendar, and the recent days */
+function accessHistHTML(u) {
+  const m = (S.allMembers || S.members || []).find(x => x.user_id === u); if (!m) return '';
+  const last = lastAnswers(), x = accIdx().by.get(u), t = seenOf(m, last);
+  const ad = ansDays(u);
+  const weeks = 12, today = Date.now(), wdToday = new Date(accDay(today) + 'T12:00:00+09:00').getUTCDay();
+  const start = today - ((weeks - 1) * 7 + wdToday) * 86400000;   // a Sunday, 12 weeks ago
+  const cells = Array.from({ length: weeks * 7 }, (_, i) => { const ms = start + i * 86400000, d = accDay(ms); if (ms > today + 3600000) return '<i class="fut"></i>';
+    const r = x && x.days.get(d), k = r ? (r.pings >= 6 ? 'l3' : r.pings >= 3 ? 'l2' : 'l1') : ad.has(d) ? 'l1' : '';
+    return `<i class="${k}" title="${esc(d)}${r ? ` ${esc(hhmm(r.first_at))}–${esc(hhmm(r.last_at))}` : ad.has(d) ? ` (${esc(T('acc.byAnswers'))})` : ''}"></i>`; }).join('');
+  const recent = x ? [...x.days.values()].sort((a, b) => (a.day < b.day ? 1 : -1)).slice(0, 8) : [];
+  return `<section class="acc-hist"><h3>${H('acc.histTitle')}</h3>
+    <div class="stu-sum"><span>${H('acc.last')} <b>${t ? seenCellHTML(m, last) : '—'}</b></span><span><b>${daysIn(u, 30)}</b> ${H('acc.days30')}</span><span>${H('tc.joined')} <b>${esc(fmtTime(m.joined_at))}</b></span>${isListed(m, last) ? `<button class="btn btn-ghost btn-xs" data-act="hideMember" data-u="${esc(u)}" title="${esc(T('acc.hideTip'))}">${I.eyeOff}${H('acc.hide')}</button>` : `<span class="acc-tag">${I.eyeOff}${H('acc.hiddenTag')}</span><button class="btn btn-ghost btn-xs" data-act="unhideMember" data-u="${esc(u)}">${I.eye}${H('acc.unhide')}</button>`}</div>
+    <div class="acc-cal" aria-label="${esc(T('acc.calSub'))}">${cells}</div><p class="muted small">${H('acc.calSub')}</p>
+    ${recent.length ? `<ul class="acc-days">${recent.map(r => `<li><b>${esc(r.day.slice(5).replace('-', '/'))}</b> <span class="mono">${esc(hhmm(r.first_at))}–${esc(hhmm(r.last_at))}</span></li>`).join('')}</ul>` : S.days ? `<p class="muted small">${H('acc.noDays')}</p>` : `<p class="acc-note small">${H('acc.needDb')}</p>`}
+  </section>`;
+}
+/** take students off the lists or put them back (nothing is deleted) */
+async function hideSome(ids, hide) {
+  const c = S.klass; if (!c || !ids.length) return;
+  try {
+    await backend.hideMembers(c.id, ids, hide);
+    const at = hide ? new Date(Date.now() + 1000).toISOString() : null;   // a moment ahead: the last access is before it
+    (S.allMembers || []).forEach(m => { if (ids.includes(m.user_id)) m.hidden_at = at; });
+    applyListed(); refreshTab(); toast(T(hide ? 'acc.hiddenDone' : 'acc.unhiddenDone', { n: ids.length }));
+    reloadClassData().then(refreshTab, () => {});   // the server's own time
+  } catch (e) { console.error(e); toast(T(e.message === 'hide_missing' ? 'acc.needDbHide' : 'class.netError')); }
+}
 function membersHTML(c) {
   const solved = {};
   S.attempts.filter(a => a.ok).forEach(a => { (solved[a.user_id] = solved[a.user_id] || new Set()).add(a.problem_id); });
-  const last = {};
-  [S.attempts, S.qAtt, S.lvAtt, S.tAtt, S.rkAtt, S.asAtt, S.qbAtt, S.qsAtt, S.exAtt].forEach(list => (list || []).forEach(a => { if (!last[a.user_id] || a.created_at > last[a.user_id]) last[a.user_id] = a.created_at; }));
+  const last = lastAnswers();
+  const rows = S.memSort === 'seen' ? S.members.slice().sort((a, b) => ((seenOf(a, last) || '') < (seenOf(b, last) || '') ? -1 : 1)) : S.members;
   const lv = levelsFromLog(S.lvAtt || []), counts = Array.from({ length: LV_MAX + 1 }, (_, i) => S.members.filter(m => lv.has(m.user_id) && lv.get(m.user_id).lv === i).length);
   const lvCell = m => { const x = lv.get(m.user_id); if (!x) return '<span class="muted">—</span>';
     return `<span class="lv-chip">Lv.${x.lv}</span><span class="lv-dots" title="${esc(LV_CHAPTERS.map((k, i) => `${T('ch.' + k).replace(/\{([^|}]+)\|[^}]+\}/g, '$1')}: ${x.prof[i] === null || x.prof[i] === undefined ? '–' : Math.min(LV_PER, x.prof[i]) + '/' + LV_PER}`).join('\n'))}">${LV_CHAPTERS.map((k, i) => `<i class="${i < x.lv || passed(x.prof[i]) ? 'ok' : x.prof[i] === null || x.prof[i] === undefined ? '' : 'bad'}"></i>`).join('')}</span>`; };
   // the rank tests (subject × tier): the class ranking of each test taken, and each student's best ranks
-  const nick = Object.fromEntries((S.members || []).map(m => [m.user_id, m.nickname]));
+  const nick = Object.fromEntries((S.allMembers || S.members || []).map(m => [m.user_id, m.nickname]));
   const tests = RK_CHAPTERS.flatMap(ch => RK_TIERS.map(t => rankKey(ch, t))).filter(k => (S.rkAtt || []).some(a => rankFromRow(a).test === k));
-  const boards = Object.fromEntries(tests.map(k => [k, classRanking(S.rkAtt || [], k)]));
+  const onList = new Set(S.members.map(m => m.user_id)), boards = Object.fromEntries(tests.map(k => [k, classRanking(S.rkAtt || [], k).filter(r => onList.has(r.user))]));   // not the students taken off the lists
   const testName = k => { const t = rankParse(k); return `${rubyHTML(raw('ch.' + t.ch, L()))} · ${H('rk.tierShort.' + t.tier)}`; };
   /** the class's best scores of one test: how many, average, median (to set the rank borders later) */
   const rkStats = rs => { const v = rs.map(r => r.score).sort((x, y) => x - y); if (!v.length) return '';
@@ -1277,13 +1378,15 @@ function membersHTML(c) {
   const rkCell = m => { const cells = tests.map(k => { const r = boards[k].find(x => x.user === m.user_id); return r ? `<span class="rk-chip"><small>${testName(k)}</small> <span class="rk-badge sm r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''}</span>` : ''; }).filter(Boolean);
     return cells.length ? cells.join(' ') : '<span class="muted">—</span>'; };
   const board = tests.length ? `<div class="rk-board">${tests.map(k => `<div class="card"><h3>🏅 ${testName(k)}</h3>${rkStats(boards[k])}<ol>${boards[k].map(r => `<li><b>${esc(nick[r.user] || '?')}</b> <span class="rk-badge sm r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''} ${r.score} ${r.solved != null ? `<small class="muted">○${r.solved} ×${r.misses || 0}${r.passed ? ` –${r.passed}` : ''}</small>` : ''}</li>`).join('')}</ol></div>`).join('')}</div>` : '';
-  return `${board ? `<section class="card rk-sec"><h2>${H('rk.board')}</h2><p class="muted small">${H('rk.boardSub')}</p>${board}</section>` : ''}<section class="card members">
+  return `<section class="card acc-sec">${accessCardHTML(last)}</section>${board ? `<section class="card rk-sec"><h2>${H('rk.board')}</h2><p class="muted small">${H('rk.boardSub')}</p>${board}</section>` : ''}<section class="card members">
     ${lv.size ? `<div class="lv-dist"><b>${H('lv.title')}</b>${counts.map((n, i) => `<span class="${n ? '' : 'zero'}"><small>Lv.${i}</small><b>${n}</b></span>`).join('')}<span class="zero"><small>${H('lv.notTaken')}</small><b>${S.members.filter(m => !lv.has(m.user_id)).length}</b></span></div>` : `<p class="muted small">${H('lv.teacherNote')}</p>`}
-    <table class="wtable"><thead><tr><th>${H('class.nickname')}</th>${heroCol ? `<th>${H('hero.tc.avatar')}</th>` : ''}<th>${H('lv.title')}</th><th>${H('rk.title')}</th><th>${H('qs.col')}</th><th>${H('ex.tc.col')}</th><th>${H('tc.joined')}</th><th>${H('tc.lastActive')}</th><th class="n">${H('home.solved')}</th><th>${H('tc.pin')}</th><th></th></tr></thead>
-    <tbody>${S.members.map(m => `<tr><td><b>${esc(m.nickname)}</b></td>${heroCol ? `<td>${avCell(m)}</td>` : ''}<td>${lvCell(m)}</td><td class="small">${rkCell(m)}</td><td class="small">${qsCell(m)}</td><td class="small">${exCell(m)}</td><td class="muted small">${esc(fmtTime(m.joined_at))}</td><td class="muted small">${last[m.user_id] ? esc(fmtTime(last[m.user_id])) : '—'}</td><td class="n">${(solved[m.user_id] || new Set()).size}</td>
+    <div class="acc-sort"><span class="small muted">${H('acc.sort')}</span><div class="seg seg-xs">${[['join', 'acc.sortJoin'], ['seen', 'acc.sortSeen']].map(([v, k]) => `<button class="seg-b ${(S.memSort || 'join') === v ? 'on' : ''}" data-act="rankSet" data-k="memSort" data-v="${v}">${H(k)}</button>`).join('')}</div></div>
+    <div class="tbl-scroll"><table class="wtable"><thead><tr><th>${H('class.nickname')}</th>${heroCol ? `<th>${H('hero.tc.avatar')}</th>` : ''}<th>${H('lv.title')}</th><th>${H('rk.title')}</th><th>${H('qs.col')}</th><th>${H('ex.tc.col')}</th><th>${H('tc.joined')}</th><th>${H('acc.last')}</th><th class="n">${H('acc.days30')}</th><th class="n">${H('home.solved')}</th><th>${H('tc.pin')}</th><th></th></tr></thead>
+    <tbody>${rows.map(m => `<tr><td><button class="who-btn" data-act="openStudent" data-u="${esc(m.user_id)}" title="${esc(T('tc.stuOpen'))}"><b>${esc(m.nickname)}</b></button></td>${heroCol ? `<td>${avCell(m)}</td>` : ''}<td>${lvCell(m)}</td><td class="small">${rkCell(m)}</td><td class="small">${qsCell(m)}</td><td class="small">${exCell(m)}</td><td class="muted small">${esc(fmtTime(m.joined_at))}</td><td class="small">${seenCellHTML(m, last)}</td><td class="n">${daysIn(m.user_id, 30)}</td><td class="n">${(solved[m.user_id] || new Set()).size}</td>
       <td class="small">${pinCellHTML(m)}</td>
-      <td><button class="btn btn-ghost btn-xs" data-act="removeMember" data-u="${m.user_id}">${I.trash}${H('tc.remove')}</button></td></tr>`).join('') || `<tr><td colspan="${heroCol ? 10 : 9}" class="res-empty">${H('tc.noMembers')}</td></tr>`}</tbody></table>
-    <p class="muted small">${H('tc.pinNote')}</p>
+      <td class="acc-acts"><button class="btn btn-ghost btn-xs" data-act="hideMember" data-u="${m.user_id}" title="${esc(T('acc.hideTip'))}">${I.eyeOff}${H('acc.hide')}</button><button class="btn btn-ghost btn-xs" data-act="removeMember" data-u="${m.user_id}">${I.trash}${H('tc.remove')}</button></td></tr>`).join('') || `<tr><td colspan="${heroCol ? 11 : 10}" class="res-empty">${H('tc.noMembers')}</td></tr>`}</tbody></table></div>
+    <p class="muted small">${H('tc.pinNote')} ${H('acc.lastNote')}</p>
+    ${hiddenHTML(last)}
     <div class="danger-zone"><b>${H('tc.danger')}</b>
       <button class="btn btn-ghost btn-sm" data-act="clearAttempts">${I.trash}${H('tc.clearAttempts')}</button>
       <button class="btn btn-danger btn-sm" data-act="deleteClass">${I.trash}${H('tc.deleteClass')}</button></div>
@@ -1415,8 +1518,9 @@ async function load() {
 }
 async function reloadClassData() {
   const c = S.klass;
-  const [m, a, p] = await Promise.all([backend.members(c.id), backend.attempts(c.id), backend.pinStatus(c.id).catch(() => [])]);
-  S.members = m; S.attempts = a.filter(x => x.stage !== 'quick' && !isLevelRow(x) && !isTaskRow(x) && !isRankRow(x) && !isAsRow(x) && !isQbRow(x) && !isQuestRow(x) && !isExRow(x)); S.exAtt = a.filter(isExRow); S.qbAtt = a.filter(isQbRow); S.qsAtt = a.filter(isQuestRow); S.rkAtt = a.filter(isRankRow); S.asAtt = a.filter(isAsRow); S.qAtt = a.filter(x => x.stage === 'quick'); S.tAtt = a.filter(isTaskRow); S.lvAtt = a.filter(isLevelRow); S.pins = Object.fromEntries((p || []).map(x => [x.user_id, x]));
+  const [m, a, p, days] = await Promise.all([backend.members(c.id), backend.attempts(c.id), backend.pinStatus(c.id).catch(() => []), backend.memberDays(c.id, accDay(Date.now() - ACC_KEEP * 86400000)).catch(() => null)]);
+  S.allMembers = m; S.members = m; S.days = days; S.attempts = a.filter(x => x.stage !== 'quick' && !isLevelRow(x) && !isTaskRow(x) && !isRankRow(x) && !isAsRow(x) && !isQbRow(x) && !isQuestRow(x) && !isExRow(x)); S.exAtt = a.filter(isExRow); S.qbAtt = a.filter(isQbRow); S.qsAtt = a.filter(isQuestRow); S.rkAtt = a.filter(isRankRow); S.asAtt = a.filter(isAsRow); S.qAtt = a.filter(x => x.stage === 'quick'); S.tAtt = a.filter(isTaskRow); S.lvAtt = a.filter(isLevelRow); S.pins = Object.fromEntries((p || []).map(x => [x.user_id, x]));
+  applyListed();
 }
 /* live connection: shown in the class header; when it drops, it reconnects by itself and
  * reloads the answers so nothing sent in the meantime is missed */
@@ -1439,8 +1543,8 @@ async function startWatch() {
   const id = S.klass.id, gen = ++watchGen;
   let wasLost = S.conn === 'lost';
   setConn('connecting');
-  S.unwatch = await backend.watchDashboard(id, row => { const list = isExRow(row) ? (S.exAtt = S.exAtt || []) : isQuestRow(row) ? (S.qsAtt = S.qsAtt || []) : isQbRow(row) ? (S.qbAtt = S.qbAtt || []) : isAsRow(row) ? (S.asAtt = S.asAtt || []) : isRankRow(row) ? (S.rkAtt = S.rkAtt || []) : row.stage === 'quick' ? (S.qAtt = S.qAtt || []) : isTaskRow(row) ? (S.tAtt = S.tAtt || []) : isLevelRow(row) ? (S.lvAtt = S.lvAtt || []) : S.attempts; if (!list.some(a => a.id === row.id)) list.push(row); soonRefresh(); },
-    async () => { try { await reloadClassData(); } catch (e) { S.members = await backend.members(id); } soonRefresh(); },   // a student who came back on another device brings their answers along
+  S.unwatch = await backend.watchDashboard(id, row => { const list = isExRow(row) ? (S.exAtt = S.exAtt || []) : isQuestRow(row) ? (S.qsAtt = S.qsAtt || []) : isQbRow(row) ? (S.qbAtt = S.qbAtt || []) : isAsRow(row) ? (S.asAtt = S.asAtt || []) : isRankRow(row) ? (S.rkAtt = S.rkAtt || []) : row.stage === 'quick' ? (S.qAtt = S.qAtt || []) : isTaskRow(row) ? (S.tAtt = S.tAtt || []) : isLevelRow(row) ? (S.lvAtt = S.lvAtt || []) : S.attempts; if (!list.some(a => a.id === row.id)) list.push(row); if (!S.members.some(x => x.user_id === row.user_id)) applyListed(); soonRefresh(); },
+    async () => { try { await reloadClassData(); } catch (e) { S.allMembers = await backend.members(id); applyListed(); } soonRefresh(); },   // a student who came back on another device brings their answers along
     async status => {
       if (gen !== watchGen) return;   // an old connection
       if (status === 'SUBSCRIBED') {
@@ -1484,7 +1588,7 @@ function refreshTab() {
   const big = document.querySelector('#modal .board.big');
   if (big) big.outerHTML = boardListHTML(projected(), S.boardBy, true);
   const stu = document.querySelector('#modal .stu-body');
-  if (stu) stu.innerHTML = studentBodyHTML(S.viewStudent);
+  if (stu) stu.innerHTML = accessHistHTML(S.viewStudent) + studentBodyHTML(S.viewStudent);
   const h = document.querySelector('.class-head .muted'); if (h) h.innerHTML = `${H('tc.members', { n: S.members.length })} · ${H('set.code')} <b class="mono">${esc(S.klass.set_code)}</b> · ${H('tc.policy.' + S.klass.answer_policy)}`;
 }
 
@@ -1764,8 +1868,8 @@ const actions = {
   rankSet(el) { S[el.dataset.k] = el.dataset.v; saveView(); refreshTab(); },
   openStudent(el) {
     S.viewStudent = el.dataset.u;
-    const m = S.members.find(x => x.user_id === S.viewStudent);
-    modal(`<div class="modal-head"><h2>${I.users} ${esc(m ? m.nickname : '')}</h2><button class="icon-btn" data-act="closeModal" aria-label="${esc(T('btn.close'))}">${I.x}</button></div><div class="modal-body stu-body">${studentBodyHTML(S.viewStudent)}</div>`, { wide: true });
+    const m = (S.allMembers || S.members).find(x => x.user_id === S.viewStudent);
+    modal(`<div class="modal-head"><h2>${I.users} ${esc(m ? m.nickname : '')}</h2><button class="icon-btn" data-act="closeModal" aria-label="${esc(T('btn.close'))}">${I.x}</button></div><div class="modal-body stu-body">${accessHistHTML(S.viewStudent)}${studentBodyHTML(S.viewStudent)}</div>`, { wide: true });
   },
   projectBoard() {
     const list = projected();
@@ -1796,7 +1900,14 @@ const actions = {
   },
   async removeMember(el) {
     if (!confirm(T('tc.removeConfirm'))) return;
-    try { await backend.removeMember(S.klass.id, el.dataset.u); S.members = S.members.filter(m => m.user_id !== el.dataset.u); refreshTab(); } catch (e) { toast(T('class.netError')); }
+    try { await backend.removeMember(S.klass.id, el.dataset.u); S.allMembers = (S.allMembers || S.members).filter(m => m.user_id !== el.dataset.u); applyListed(); refreshTab(); } catch (e) { toast(T('class.netError')); }
+  },
+  hideMember(el) { hideSome([el.dataset.u], true); },
+  unhideMember(el) { hideSome([el.dataset.u], false); },
+  hideIdle() {
+    const idle = +(S.idleDays || 30), last = lastAnswers();
+    const ids = S.members.filter(m => { const t = seenOf(m, last); return !t || daysAgo(t) >= idle; }).map(m => m.user_id);
+    if (ids.length && confirm(T('acc.hideConfirm', { n: ids.length, d: idle }))) hideSome(ids, true);
   },
   async clearAttempts() {
     if (!confirm(T('tc.clearConfirm'))) return;

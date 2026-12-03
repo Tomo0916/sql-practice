@@ -88,6 +88,13 @@ export async function myAsgRows(classId) {
   if (!data.session) return [];
   return check(await sb.from('attempts').select('problem_id, reason, sql, created_at').eq('class_id', classId).eq('user_id', data.session.user.id).like('problem_id', 'as:%').order('id'));
 }
+/** the student's app has the class open (the teacher sees the access days). Quiet: an old database or no network is fine. */
+let touchedAt = 0, touchOff = false;
+export async function touchMember(classId, force) {
+  if (!enabled || touchOff || !classId || (!force && Date.now() - touchedAt < 10 * 60000)) return;
+  touchedAt = Date.now();
+  try { const sb = await client(), r = await sb.rpc('touch_member', { p_class: classId }); if (r.error && missingFn(r.error)) touchOff = true; } catch (e) { touchedAt = 0; }
+}
 export async function getClass(classId) {
   const sb = await client();
   return check(await sb.from('classes').select('*').eq('id', classId).maybeSingle());
@@ -292,9 +299,25 @@ export async function startLive(id, min) { const sb = await client(); try { retu
 export async function stopLive(id) { const sb = await client(); return pinged(id, check(await sb.rpc('stop_live', { p_class: id }))); }
 export async function stopTimer(id) { const sb = await client(); return pinged(id, check(await sb.rpc('stop_timer', { p_class: id }))); }
 export async function deleteClass(id) { const sb = await client(); check(await sb.from('classes').delete().eq('id', id)); }
-export async function members(classId) {   // with anon (匿名表示) when the database has it
-  const sb = await client(), r = await sb.from('members').select('user_id, nickname, joined_at, anon').eq('class_id', classId).order('joined_at');
-  return r.error ? check(await sb.from('members').select('user_id, nickname, joined_at').eq('class_id', classId).order('joined_at')) : r.data;
+export async function members(classId) {   // with anon (匿名表示) and hidden_at (リストから外す) when the database has them
+  const sb = await client();
+  for (const cols of ['user_id, nickname, joined_at, anon, hidden_at', 'user_id, nickname, joined_at, anon']) {
+    const r = await sb.from('members').select(cols).eq('class_id', classId).order('joined_at');
+    if (!r.error) return r.data;
+  }
+  return check(await sb.from('members').select('user_id, nickname, joined_at').eq('class_id', classId).order('joined_at'));
+}
+/** the class's access days (アクセス履歴): [{ user_id, day, first_at, last_at, pings }], or null when schema.sql has not been run again yet */
+export async function memberDays(classId, sinceDay) {
+  const sb = await client(), r = await sb.from('member_days').select('user_id, day, first_at, last_at, pings').eq('class_id', classId).gte('day', sinceDay).order('day').range(0, 19999);
+  if (r.error) { if (/member_days|relation|schema cache|does not exist/i.test(r.error.message || '') || r.error.code === '42P01' || r.error.code === 'PGRST205') return null; check(r); }
+  return r.data;
+}
+/** take students off the class lists (hide = true) or put them back. Error 'hide_missing' when schema.sql has not been run again yet. */
+export async function hideMembers(classId, userIds, hide) {
+  const sb = await client();
+  try { return check(await sb.rpc('teacher_hide_members', { p_class: classId, p_users: userIds, p_hide: !!hide })); }
+  catch (e) { if (missingFn(e)) throw Object.assign(new Error('hide_missing'), { code: e.code }); throw e; }
 }
 export async function removeMember(classId, userId) { const sb = await client(); check(await sb.from('members').delete().eq('class_id', classId).eq('user_id', userId)); }
 export async function attempts(classId, sinceIso) {

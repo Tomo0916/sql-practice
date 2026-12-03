@@ -466,6 +466,69 @@ alter table public.classes add column if not exists quick_log jsonb check (quick
 -- The teacher sets it like any other class setting (classes_update policy); students read it with the class.
 alter table public.classes add column if not exists tasks jsonb check (tasks is null or jsonb_typeof(tasks) = 'object');
 
+-- ---------- アクセスの記録と「リストから外す」 (2026-12-03; here, before the rankings that leave such students out) ----------
+-- member_days = one row per student per day (Japan time): the first and the last time the app had the class open,
+--   and how many times it said so (about every 10 minutes while open). Only the teacher of the class can read it.
+--   It is not in the realtime publication, so it never wakes up the teacher's page. Rows older than 400 days go away.
+-- members.hidden_at = the teacher took the student off the class lists (nothing is deleted).
+--   A student who uses the app again after that (a newer member_days row) is back on the lists by themself.
+alter table public.members add column if not exists hidden_at timestamptz;
+create table if not exists public.member_days (
+  class_id uuid not null,
+  user_id  uuid not null,
+  day      date not null,
+  first_at timestamptz not null default now(),
+  last_at  timestamptz not null default now(),
+  pings    integer not null default 1,
+  primary key (class_id, user_id, day),
+  foreign key (class_id, user_id) references public.members (class_id, user_id) on delete cascade on update cascade
+);
+alter table public.member_days enable row level security;
+revoke all on public.member_days from public, anon, authenticated;
+grant select on public.member_days to authenticated;
+drop policy if exists member_days_select on public.member_days;
+create policy member_days_select on public.member_days for select to authenticated using (public.is_teacher_of(class_id));
+
+/* the student's app: "I have the class open" (at most once a minute counts) */
+create or replace function public.touch_member(p_class uuid) returns boolean
+  language plpgsql security definer set search_path = public as $$
+declare d date := (now() at time zone 'Asia/Tokyo')::date;
+begin
+  if auth.uid() is null or not exists (select 1 from public.members where class_id = p_class and user_id = auth.uid()) then return false; end if;
+  insert into public.member_days as x (class_id, user_id, day) values (p_class, auth.uid(), d)
+    on conflict (class_id, user_id, day) do update set last_at = now(), pings = x.pings + 1
+    where x.last_at < now() - interval '1 minute';
+  delete from public.member_days where class_id = p_class and user_id = auth.uid() and day < d - 400;
+  return true;
+end
+$$;
+
+/* the teacher takes students off the class lists (p_hide = true) or puts them back */
+create or replace function public.teacher_hide_members(p_class uuid, p_users uuid[], p_hide boolean) returns integer
+  language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  if not public.is_teacher_of(p_class) then raise exception 'not_teacher'; end if;
+  update public.members set hidden_at = case when p_hide then now() end where class_id = p_class and user_id = any(p_users);
+  get diagnostics n = row_count;
+  return n;
+end
+$$;
+
+/* on the lists? (not taken off, or used the app again after that) */
+create or replace function public.member_listed(p_class uuid, p_user uuid, p_hidden timestamptz) returns boolean
+  language sql stable security definer set search_path = public as $$
+  select p_hidden is null or p_user = auth.uid()
+      or exists (select 1 from public.member_days d where d.class_id = p_class and d.user_id = p_user and d.last_at > p_hidden)
+      or exists (select 1 from public.attempts a where a.class_id = p_class and a.user_id = p_user and a.created_at > p_hidden);
+$$;
+revoke all on function public.touch_member(uuid) from public, anon;
+revoke all on function public.teacher_hide_members(uuid, uuid[], boolean) from public, anon;
+revoke all on function public.member_listed(uuid, uuid, timestamptz) from public, anon;
+grant execute on function public.touch_member(uuid) to authenticated;
+grant execute on function public.teacher_hide_members(uuid, uuid[], boolean) to authenticated;
+grant execute on function public.member_listed(uuid, uuid, timestamptz) to authenticated;
+
 -- ---------- rank tests: the class ranking for students (2026-11) ----------
 -- ---------- (2026-12) 匿名表示: a student can keep their name out of the rankings other students see ----------
 -- members.anon = the student's own choice; classes.tasks.anonRank = true: the teacher hides every name of the class.
@@ -500,6 +563,7 @@ returns table (nickname text, score integer, rank text, passed integer, at times
   )
   select public.rank_name(p_class, b.user_id, m.nickname, m.anon), b.score, b.rank, b.passed, b.created_at, b.user_id = auth.uid()
   from best b join public.members m on m.class_id = p_class and m.user_id = b.user_id
+  where public.member_listed(p_class, b.user_id, m.hidden_at)
   order by b.score desc, (b.passed > 0), b.created_at
   limit 200;
 $$;
@@ -530,6 +594,7 @@ returns table (nickname text, total integer, tests integer, passed integer, last
               else left(m.nickname, 1) || '******' end,
          t.total, t.tests, t.passed, t.last_at, (t.class_id = p_class and t.user_id = auth.uid()), t.class_id = p_class
   from tot t join public.members m on m.class_id = t.class_id and m.user_id = t.user_id
+  where public.member_listed(t.class_id, t.user_id, m.hidden_at)
   order by t.total desc, t.passed, t.last_at
   limit 300;
 $$;
@@ -591,3 +656,4 @@ begin
 end $$;
 revoke all on function public.teacher_reset_hero(uuid, uuid) from public, anon;
 grant execute on function public.teacher_reset_hero(uuid, uuid) to authenticated;
+

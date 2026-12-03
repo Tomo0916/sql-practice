@@ -31,12 +31,15 @@ class Query {
     const isMember = cid => db.members.some(m => m.class_id === cid && m.user_id === me);
     if (this.table === 'classes') return row.teacher_id === me || isMember(row.id);
     if (this.table === 'members' || this.table === 'attempts') return row.user_id === me || isTeacher(row.class_id);
+    if (this.table === 'member_days') return isTeacher(row.class_id);   // like member_days_select
     return false;
   }
   run() {
     const db = load(); const s = session();
     if (!s) return fail('not signed in');
     let rows = db[this.table];
+    if (!rows && this.table === 'member_days') rows = db.member_days = [];
+    if (!rows) return fail(`relation "public.${this.table}" does not exist`);
     if (this.op === 'insert') {
       if (this.table !== 'attempts') return fail('permission denied');
       for (const r of this.payload) {
@@ -146,6 +149,21 @@ export function createClient() {
         db.classes.push(c); save(db); return ok(c);
       }
       if (name === 'server_now') return ok(new Date().toISOString());
+      if (name === 'touch_member') {   // the same as supabase/schema.sql (the day in Japan time)
+        if (!db.members.some(m => m.class_id === args.p_class && m.user_id === s.user.id)) return ok(false);
+        const now = new Date().toISOString(), day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+        db.member_days = db.member_days || [];
+        const r = db.member_days.find(x => x.class_id === args.p_class && x.user_id === s.user.id && x.day === day);
+        if (!r) db.member_days.push({ class_id: args.p_class, user_id: s.user.id, day, first_at: now, last_at: now, pings: 1 });
+        else if (Date.parse(r.last_at) < Date.now() - 60000) Object.assign(r, { last_at: now, pings: r.pings + 1 });
+        save(db); return ok(true);
+      }
+      if (name === 'teacher_hide_members') {
+        const c = db.classes.find(x => x.id === args.p_class && x.teacher_id === s.user.id);
+        if (!c || !listed()) return fail('not_teacher');
+        let n = 0; db.members.forEach(m => { if (m.class_id === c.id && args.p_users.includes(m.user_id)) { m.hidden_at = args.p_hide ? new Date().toISOString() : null; n++; } });
+        save(db); bc.postMessage({ table: 'members', type: 'UPDATE', row: { class_id: c.id } }); return ok(n);
+      }
       if (name === 'pin_status' || name === 'teacher_set_pin') {
         const c = db.classes.find(x => x.id === args.p_class && x.teacher_id === s.user.id);
         if (!c || !listed()) return fail('not_teacher');
@@ -186,7 +204,9 @@ export function createClient() {
           const k = a.class_id + '|' + a.user_id + '|' + test, b = best[k], r = { cls: a.class_id, user: a.user_id, test, score: +sc, rank: a.problem_id.split(':')[3], passed: pass, at: a.created_at };
           if (!b || r.score > b.score || (r.score === b.score && !r.passed && b.passed)) best[k] = r;
         });
-        const nick = (c, u) => (db.members.find(m => m.class_id === c && m.user_id === u) || {}).nickname;
+        const onList = (c, u) => { const m = db.members.find(x => x.class_id === c && x.user_id === u) || {}; if (!m.hidden_at || u === s.user.id) return true;   // member_listed
+          return (db.member_days || []).some(d => d.class_id === c && d.user_id === u && d.last_at > m.hidden_at) || db.attempts.some(a => a.class_id === c && a.user_id === u && a.created_at > m.hidden_at); };
+        const nick = (c, u) => onList(c, u) ? (db.members.find(m => m.class_id === c && m.user_id === u) || {}).nickname : undefined;
         if (name === 'rank_board') return ok(Object.values(best).filter(r => nick(r.cls, r.user)).sort((a, b) => b.score - a.score || (a.passed > 0) - (b.passed > 0) || (a.at < b.at ? -1 : 1))
           .map(r => ({ nickname: anonOf(r.cls, r.user) ? '' : nick(r.cls, r.user), score: r.score, rank: r.rank, passed: r.passed, at: r.at, me: r.user === s.user.id })));
         const tot = {};

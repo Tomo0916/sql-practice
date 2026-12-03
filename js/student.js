@@ -3010,6 +3010,7 @@ async function watchKlass() {
     const c = await backend.getClass(S.klass.id);
     if (!c) { S.klass = null; Store.del(KEYS.klass); render(); toast(T('class.removed')); return; }
     applyClassRow(c, false);
+    backend.touchMember(S.klass.id, true);   // アクセスの記録 (the teacher sees the days the student used the app)
     restoreFromServer().then(() => { if (S.route.view !== 'lesson' || !S.editor) render(); }).finally(heroRestore);
     backend.myPinSet(S.klass.id).then(v => { const need = v === false; if (need !== S.pinNeeded) { S.pinNeeded = need; if (S.route.view !== 'lesson') render(); } }).catch(() => {});
     if (unwatch) unwatch();
@@ -3024,6 +3025,7 @@ let pulsing = false;
 async function pulseClass() {
   if (!S.klass || !backend.enabled || pulsing || document.hidden || !navigator.onLine) return;
   pulsing = true;
+  backend.touchMember(S.klass.id);   // about every 10 minutes while the app is in front
   try { const c = await backend.classPulse(S.klass.id); if (c && S.klass) applyClassRow(c, true); } catch (e) { /* offline */ }
   pulsing = false;
 }
