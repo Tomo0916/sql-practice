@@ -151,6 +151,13 @@ function feedName(u) {
 const realName = u => { if (u === QB_TEACHER) return T('qb.teacher'); const m = (C.S.members || []).find(x => x.user_id === u); return m ? m.nickname : null; };
 /** a name in the boss's lists: the teacher's marker → 先生 */
 const who = n => (n === QB_TEACHER ? T('qb.teacher') : n);
+/** a student's avatar (冒険) beside their name in the live lists; none for the teacher, an unknown name or a student who chose 匿名 (or the class is 匿名) */
+function avOf(nick, size = 28) {
+  if (!nick || nick === QB_TEACHER || !C.avatar) return '';
+  const c = C.S.klass, m = (C.S.members || []).find(x => x.nickname === nick);
+  if (!m || m.anon || (c && c.tasks && c.tasks.anonRank === true)) return '';
+  const svg = C.avatar(nick, size); return svg ? `<span class="qb-av">${svg}</span>` : '';
+}
 /** a ボス戦 with the teacher's guard: the hits are halved for a while */
 const halveOf = b => (b.mode === 'raid' && Array.isArray(b.acts) ? at => b.acts.some(x => x && x.k === 'guard' && at >= x.at && at < x.at + RAID_SKILLS.guard.ms) : null);
 /** students who joined after the teams were made go to the smallest teams */
@@ -247,7 +254,7 @@ const bossNm = b => lg => t(raidSkinKey(raidSkin(b)), lg);
 const pct = (a, m) => Math.max(0, Math.min(100, Math.round(a / Math.max(1, m) * 100)));
 const secs = ms => Math.max(0, Math.ceil(ms / 1000));
 function raidLogHTML(st) {
-  return st.log.slice().reverse().map(e => `<li class="rl-${e.k}">${e.k === 'hit' ? H('raid.log.hit', { who: who(e.nick) || '?', n: e.d }) : H('raid.log.' + e.k, { n: e.d })}</li>`).join('');
+  return st.log.slice().reverse().map(e => `<li class="rl-${e.k}">${e.k === 'hit' ? avOf(e.nick) + H('raid.log.hit', { who: who(e.nick) || '?', n: e.d }) : H('raid.log.' + e.k, { n: e.d })}</li>`).join('');
 }
 /** the fight: the boss and its HP, the class's HP, what just happened (redrawn in place every half second) */
 function raidBoardHTML(b, st, now) {
@@ -428,7 +435,7 @@ function runHTML(b, ph) {
   const board = b.mode === 'team'
     ? `<ol class="qbt-bars">${res.teams.map((x, i) => `<li style="--tc:${QB_TEAM_COLORS[x.t]}"><span class="qb-place">${places(res.teams, y => y.avg)[i]}</span>${teamTag(x.t)}<span class="qbt-bar"><i style="width:${Math.round(x.avg / top * 100)}%"></i></span><b>${H('qb.avg', { n: x.avg })}</b><small class="muted">${H('qb.members', { n: x.n })}</small></li>`).join('')}${tRow}</ol>`
     : `<ol class="qbt-bars">${res.people.slice(0, 10).map((x, i) => `<li><span class="qb-place">${places(res.people, y => y.pts)[i]}</span><b class="qbt-nick">${esc(x.nick)}</b><span class="qbt-bar"><i style="width:${Math.round(x.pts / top * 100)}%"></i></span><b>${H('qb.pts', { n: x.pts })}</b></li>`).join('')}${tRow}</ol>`;
-  const recent = qbFeed(b, C.S.qbAtt || [], realName, null).map(x => `<li>${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}<b>${esc(x.nick)}</b> ${esc(T('qb.type.' + x.type))} <span class="qb-p">+${x.pts}</span>${x.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('');
+  const recent = qbFeed(b, C.S.qbAtt || [], realName, null).map(x => `<li>${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}${avOf(x.nick)}<b>${esc(x.nick)}</b> ${esc(T('qb.type.' + x.type))} <span class="qb-p">+${x.pts}</span>${x.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('');
   return `<section class="card qb-stage run"><div class="qbt-top"><h2>${I.trophy}${H(qbTitleKey(b))}</h2>
         <span class="qbt-time${ph === 'run' && left <= 30000 ? ' low' : ''}" data-ph="${ph}">${I.timer}<b id="qbt-time">${ph === 'count' ? esc(T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) })) : clock(left)}</b></span>
         <span class="muted">${H('qb.tc.joined', { n: joined })}</span>${sndBtn()}</div>

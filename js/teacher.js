@@ -26,7 +26,7 @@ import { isExRow, exByUser, exClassOk } from './exempt.js';
 import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
-import { heroSVG, heroClean, heroGoalRefs } from './hero.js';
+import { heroSVG, heroClean, heroGoalRefs, avatarSVG } from './hero.js';
 import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
 import { QUICK_COUNTS, QUICK_LIMITS, QUICK_PRESETS, KINDS, kindsOf, quickOn, newQuick, quickProblems, quickProgress, quickPhase, passOf, simpleSlots, detailSlots, applySwaps, nextFree, slotProblems, levelSlots, tableLessons, spanText, limitSecOf, QUICK_MAX_SEC, QUICK_COUNTDOWN, logPut, logDrop, quickStats, quickCSV, slotsShape, shapeSlots, SHAPE_KINDS, SHAPE_COUNTS, DIF_RATIOS, KIND_RATIOS, QK, splitBy, spreadGrid, gridSlots, shapeCountSlots, shapeCountsOf } from './quick.js';
@@ -1947,7 +1947,7 @@ function updateBanner() {
 (async function start() {
   installTables(); setTablesLang(L);
   installExplain({ S, toast });
-  installBattleTc({ S, toast, refreshTab });
+  installBattleTc({ S, toast, refreshTab, avatar: (nick, size) => { if (S.klass) loadHeroes(S.klass); const x = rkTot.heroes && rkTot.heroes.get(nick); return x ? avatarSVG(x.a, size, esc(nick)) : ''; } });
   installCheckUI({ mode: 'teacher', lang: L, engine: () => S.engine, assigned: () => (S.klass ? (S.klass.lessons || []).filter(k => LESSON_BY_KEY[k] && LESSON_BY_KEY[k].kind !== 'quiz') : []), onStart() {} });
   S.route = parseRoute();
   await Promise.all([loadLang('en'), loadLang(L()), loadLang(S.test.tlang), S.test.bilingual ? loadLang(S.test.bilingual) : null]);
