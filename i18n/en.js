@@ -2778,6 +2778,7 @@ export default {
   "rk.rule2typed": "Type the whole SQL and run it. A wrong result counts as one miss; an error (a typo and so on) does not. You can fix it and run again. {p} points a problem.",
   "rk.err": "Error (not a miss)",
   "rk.errSub": "An SQL that cannot run (a typo and so on) is not counted as a miss. Fix it and run again.",
+  "qb.errSubPy": "Code that cannot run (a typo and so on) is not counted as a miss. Fix it and run again.",
   "rk.missSubTyped": "Fix the SQL and run it again, or pass.",
   "qb.title": "SQL Quiz Battle",
   "qb.tab": "Battle",

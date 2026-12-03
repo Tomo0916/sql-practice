@@ -2777,6 +2777,7 @@ export default {
   "rk.rule2typed": "输入完整的SQL后运行。结果不对记一次错误；报错（打错字等）不算错误。可以修改后再运行。每题 {p} 分。",
   "rk.err": "报错（不算错误）",
   "rk.errSub": "因打错字等无法运行的SQL不算错误。修改后再运行。",
+  "qb.errSubPy": "因打错字等无法运行的代码不算错误。修改后再运行。",
   "rk.missSubTyped": "修改SQL后再运行，或“跳过”。",
   "qb.title": "SQL 问答对战",
   "qb.tab": "对战",

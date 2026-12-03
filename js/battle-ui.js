@@ -252,7 +252,7 @@ export function qbAnswer(prob, ok, run, sql) {
 /** the feedback under a problem of the battle (student.js feedbackHTML) */
 export function qbFeedbackHTML(prob, run) {
   if (run.grade && run.grade.ok) return `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: Q && Q.flash ? Q.flash.pts : PT()[prob.qbType] })}</h3>${Q && Q.flash ? bonusChipsHTML(Q.flash) : ''}</div></div>`;
-  if (prob.typed && run.error) return `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`;
+  if (prob.typed && run.error) return `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H(prob.py ? 'qb.errSubPy' : 'rk.errSub')}</p></div></div>`;
   return `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p></div></div>`;
 }
 

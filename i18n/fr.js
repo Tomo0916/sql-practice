@@ -2777,6 +2777,7 @@ export default {
   "rk.rule2typed": "Tapez tout le SQL et exécutez-le. Un mauvais résultat compte pour une faute ; une erreur (faute de frappe, etc.) non. Vous pouvez corriger et réexécuter. {p} points par problème.",
   "rk.err": "Erreur (pas une faute)",
   "rk.errSub": "Un SQL qui ne s’exécute pas (faute de frappe, etc.) ne compte pas comme une faute. Corrigez et réexécutez.",
+  "qb.errSubPy": "Un code qui ne s’exécute pas (faute de frappe, etc.) ne compte pas comme une faute. Corrigez et réexécutez.",
   "rk.missSubTyped": "Corrigez le SQL et réexécutez, ou passez.",
   "qb.title": "Bataille de quiz SQL",
   "qb.tab": "Bataille",

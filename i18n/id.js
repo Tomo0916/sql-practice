@@ -2777,6 +2777,7 @@ export default {
   "rk.rule2typed": "Ketik seluruh SQL lalu jalankan. Hasil yang salah dihitung satu kesalahan; error (salah ketik dan sebagainya) tidak. Anda bisa memperbaiki dan menjalankan lagi. {p} poin per soal.",
   "rk.err": "Error (bukan kesalahan)",
   "rk.errSub": "SQL yang tidak bisa dijalankan (salah ketik dan sebagainya) tidak dihitung kesalahan. Perbaiki lalu jalankan lagi.",
+  "qb.errSubPy": "Kode yang tidak bisa dijalankan (salah ketik dan sebagainya) tidak dihitung kesalahan. Perbaiki lalu jalankan lagi.",
   "rk.missSubTyped": "Perbaiki SQL lalu jalankan lagi, atau lewati.",
   "qb.title": "Pertarungan Kuis SQL",
   "qb.tab": "Pertarungan",
