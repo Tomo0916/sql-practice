@@ -2777,6 +2777,7 @@ export default {
   "rk.rule2typed": "Gõ toàn bộ SQL rồi chạy. Kết quả sai tính là một lỗi; lỗi cú pháp (gõ nhầm…) thì không tính. Có thể sửa và chạy lại. Mỗi bài {p} điểm.",
   "rk.err": "Lỗi (không tính là lỗi sai)",
   "rk.errSub": "SQL không chạy được (gõ nhầm…) không tính là lỗi. Sửa rồi chạy lại.",
+  "qb.errSubPy": "Mã không chạy được (gõ nhầm…) không tính là lỗi. Sửa rồi chạy lại.",
   "rk.missSubTyped": "Sửa SQL rồi chạy lại, hoặc bỏ qua.",
   "qb.title": "Đấu trường câu đố SQL",
   "qb.tab": "Đấu",

@@ -184,7 +184,7 @@ async function run() {
   const ok = got.ok && exp.ok && pdSame(got.result, exp.result, prob.ordered);
   if (battle) {   // the quiz battle: code that errors does not count; a wrong result counts once; no model answer, no hints
     const head = got.timeout ? `<div class="py-verdict bad">${H('pd.timeout')}</div>`
-      : !got.ok ? `<div class="py-verdict bad"><b>${H('pd.err')}</b>${got.line ? ` <span class="muted">(${H('pd.errLine', { n: got.line })})</span>` : ''}${tbHTML(got.full ? cleanTb(got.full, code) : got.error)}<p class="muted small">${H('rk.errSub')}</p></div>`
+      : !got.ok ? `<div class="py-verdict bad"><b>${H('pd.err')}</b>${got.line ? ` <span class="muted">(${H('pd.errLine', { n: got.line })})</span>` : ''}${tbHTML(got.full ? cleanTb(got.full, code) : got.error)}<p class="muted small">${H('qb.errSubPy')}</p></div>`
         : bHook(prob, ok, code);
     const html = `<section class="card py-res">${head}${got.ok && got.out ? `<div class="muted small strong">${H('pd.out')}</div><pre class="py-out">${esc(got.out)}</pre>` : ''}
       ${got.ok ? `<div class="py-two"><div><div class="muted small strong">${H('pd.yourResult')}</div>${resGrid(got.result)}</div></div>` : ''}</section>`;
