@@ -153,12 +153,12 @@ export function editHTML() {
       <ol class="hero-ai-steps">
         <li><label class="fld"><span>${H('hero.aiWhat')}</span><input type="text" data-hero-ai="what" value="${esc(ed.what)}" placeholder="${esc(T('hero.aiWhatPh'))}" maxlength="200"></label>
           <label class="chk"><input type="checkbox" data-hero-ai="base" ${ed.base ? 'checked' : ''}><span>${H('hero.aiBase')}</span></label>
-          <button type="button" class="btn btn-ghost btn-sm" data-hero-do="aiCopy">${I.copy}${H('hero.aiCopy')}</button></li>
+          <button type="button" class="btn btn-ghost btn-sm" data-hero-do="aiCopy">${I.copy}${H('hero.aiCopy')}</button>${aiSpecialHTML()}</li>
         <li><label class="fld"><span>${H('hero.aiPaste')}</span><textarea data-hero-ai="csv" rows="4" spellcheck="false" placeholder="-,-,#1B1B25,#1B1B25,…">${esc(ed.csv)}</textarea></label>
           <div class="row-btns left"><button type="button" class="btn btn-primary btn-sm" data-hero-do="aiLoad">${I.palette}${H('hero.aiLoad')}</button><label class="btn btn-ghost btn-sm">${I.paper}${H('hero.aiFile')}<input type="file" accept=".csv,.txt,text/csv,text/plain" data-hero-ai-file hidden></label></div>
           <div class="hero-ai-msg small" data-hero-ai-msg role="status">${ed.msg}</div></li>
       </ol>
-      <details class="small"><summary>${H('hero.aiFormat')}</summary><p class="muted">${H('hero.aiTip', { names: Object.keys(SPECIAL).map(specialName).join(', ') })}</p></details>
+      <details class="small"><summary>${H('hero.aiFormat')}</summary><p class="muted">${H('hero.aiTip', { names: Object.keys(SPECIAL).filter(isOpen).map(specialName).join(', ') || '—' })}</p></details>
       <div class="row-btns left"><button type="button" class="btn btn-ghost btn-sm" data-hero-do="csvOut">${I.download}${H('hero.csvOut')}</button><button type="button" class="btn btn-ghost btn-sm" data-hero-do="csvCopy">${I.copy}${H('hero.csvCopy')}</button></div></details>`;
   const draft = ed.fromDraft ? `<p class="hero-draft small" role="status">${ic('alert')} ${H('hero.draft')} <button type="button" class="btn btn-ghost btn-xs" data-hero-do="dropDraft">${I.undo}${H('hero.draftDrop')}</button></p>` : '';
   // desktop: the canvas and the AI on the left; colours, saving, preview and starting points on the right.
@@ -191,17 +191,33 @@ const resetEd = () => Object.assign(ed, { cells: null, undo: [], msg: '', csv: '
 export function editLeave() { if (ed.cells) keepDraft(); resetEd(); }
 
 /* ---------- AI: the prompt to copy, and the CSV it gives back ---------- */
+// how each special colour looks, for the AI (it only sees the word): the colours of SPECIAL in hero.js
+const SP_LOOK = Object.fromEntries(Object.entries(SPECIAL).map(([c, v]) => [c, c === 'n' ? 'a shimmering rainbow (red, yellow, green, blue, purple)'
+  : `${{ g: 'shiny metallic gold', h: 'shiny metallic silver', i: 'glossy bright pink', j: 'glossy mint green', k: 'deep starry night blue', l: 'glowing lava orange-red', m: 'sparkling ice-blue crystal' }[c] || 'a shining colour'} (light ${v[1].toUpperCase()}, middle ${v[2].toUpperCase()}, dark ${v[3].toUpperCase()})`]));
+/** the special colours this student can use, shown under the copy button (the same ones go into the prompt) */
+function aiSpecialHTML() {
+  const open = Object.keys(SPECIAL).filter(isOpen), next = Object.keys(SPECIAL).filter(c => !isOpen(c)).sort((a, b) => SPECIAL_NEED[a] - SPECIAL_NEED[b])[0];
+  const more = next ? ` <span class="muted">${H('hero.aiSpNext', { n: SPECIAL_NEED[next], name: specialName(next) })}</span>` : '';
+  return `<p class="hero-ai-sp small">${open.length ? `${H('hero.aiSp')} ${open.map(c => `<span class="hero-ai-chip"><span class="hero-sw" style="background:${avCss(c)}"></span>${esc(specialName(c))}</span>`).join(' ')}` : H('hero.aiSpNone')}${more}</p>`;
+}
 function aiPrompt() {
   const what = ed.what.trim() || 'an original hero for a retro RPG, standing and facing forward';
-  const names = Object.keys(SPECIAL).filter(isOpen).map(specialName);
+  const open = Object.keys(SPECIAL).filter(isOpen), shut = Object.keys(SPECIAL).filter(c => !isOpen(c));
+  const special = open.length ? ['',
+    'Special shining colours you may use (this player has unlocked them; they sparkle in the game):',
+    ...open.map(c => `- ${specialName(c)}: ${SP_LOOK[c] || ''}`),
+    `- To use one, write its word exactly as shown (for example ${specialName(open[0])}) in the cell. The hex values above only describe how it looks; writing them is not the same.`,
+    '- Use them as eye-catching highlights (for example a crown, trim, gem, aura or weapon), about 5 to 40 pixels in all. Draw everything else with #RRGGBB.',
+    ...(shut.length ? [`- Do not use these names (not unlocked yet): ${shut.map(specialName).join(', ')}. Do not use any other colour names.`] : ['- Do not use any other colour names.'])]
+    : ['- Use #RRGGBB colours only (no colour names).'];
   return [`Draw 16x16 pixel art of: ${what}`, '',
     ...(ed.base ? ['Start from my current picture below (same format) and change it as asked.', '```csv', avToCSV(ed.cells), '```', ''] : []),
     'Rules for your answer:',
     '- Output CSV only, in one code block, with no explanation.',
     '- Exactly 16 lines. Each line has exactly 16 values separated by commas.',
-    '- Each value is one pixel: a colour as #RRGGBB, or - for a transparent pixel.',
+    `- Each value is one pixel: a colour as #RRGGBB${open.length ? ', a special colour word from the list below' : ''}, or - for a transparent pixel.`,
     '- Keep the background transparent (-). Draw the subject large and centred, with a dark outline, like a retro game sprite.',
-    ...(names.length ? [`- You may also use these special shining colours by name: ${names.join(', ')}.`] : [])].join('\n');
+    ...special].join('\n');
 }
 function aiLoad(text) {
   const r = avFromCSV(text, isOpen), box = document.querySelector('[data-hero-ai-msg]');

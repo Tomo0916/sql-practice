@@ -3505,5 +3505,8 @@ export default {
   "acc.histTitle": "Lịch sử truy cập",
   "acc.calSub": "12 tuần gần đây. Ngày càng đậm là dùng càng lâu.",
   "acc.byAnswers": "theo câu trả lời",
-  "acc.noDays": "Chưa có lượt truy cập nào."
+  "acc.noDays": "Chưa có lượt truy cập nào.",
+  "hero.aiSp": "Màu đặc biệt trong lời nhắn:",
+  "hero.aiSpNone": "Chưa có màu đặc biệt nên AI chỉ dùng màu thường.",
+  "hero.aiSpNext": "(tiếp theo: {name} khi có {n} cúp)"
 };

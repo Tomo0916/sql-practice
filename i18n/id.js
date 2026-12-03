@@ -3505,5 +3505,8 @@ export default {
   "acc.histTitle": "Riwayat akses",
   "acc.calSub": "12 minggu terakhir. Makin gelap, makin lama dipakai.",
   "acc.byAnswers": "dari jawaban",
-  "acc.noDays": "Belum ada catatan akses."
+  "acc.noDays": "Belum ada catatan akses.",
+  "hero.aiSp": "Warna spesial dalam instruksi:",
+  "hero.aiSpNone": "Belum ada warna spesial, jadi AI hanya memakai warna biasa.",
+  "hero.aiSpNext": "(berikutnya: {name} pada {n} trofi)"
 };
