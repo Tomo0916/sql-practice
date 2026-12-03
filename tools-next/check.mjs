@@ -1329,6 +1329,35 @@ console.log('15c. Shorter joins');
   console.log(`   lecture translations (of ${list.length}): ${cover.join(' · ')}`);
 }
 
+/* ---------- 15t. the monsters of 配信 (monsters.js): 99 sprites, every item gets one, the book ---------- */
+{
+  const M = await import('../js/monsters.js'), A = await import('../js/mon-art.js');
+  const { LESSONS } = await import('../js/lessons.js'), { PD_LESSONS } = await import('../js/pandas.js');
+  if (M.MON_IDS.length !== 99 || new Set(M.MON_IDS).size !== 99) err('monsters: not 99 different ids');
+  for (const id of [...M.MON_IDS, M.MON_GUIDE_ID]) {
+    const rows = M.monRows(id), a = id === M.MON_GUIDE_ID ? A.MON_GUIDE : A.MON_ART[M.monParse(id).fam][M.monParse(id).line][M.monParse(id).tier - 1];
+    if (!rows || rows.length !== 16 || rows.some(r => r.length !== 16)) { err(`monsters: ${id} is not 16 × 16`); continue; }
+    const col = Object.assign({}, A.MON_COL, a.p), bad = [...new Set(rows.join('').replace(/\./g, ''))].filter(c => !col[c]);
+    if (bad.length) err(`monsters: ${id} uses colours it does not have (${bad.join('')})`);
+    if (!rows.join('').replace(/\./g, '').length) err(`monsters: ${id} is empty`);
+    if (!/<svg/.test(M.monSVG(id, 20))) err(`monsters: ${id} draws nothing`);
+  }
+  for (const lang of LANGS) { const miss = [...M.MON_IDS.map(M.monKey), 'mon.guide', ...M.MON_FAMS.map(f => 'mon.fam.' + f)].filter(k => !(k in dicts[lang])); if (miss.length) err(`monsters ${lang}: no name for ${miss.slice(0, 3).join(', ')}`); }
+  // every lesson and Python lesson: a monster of its family; neighbours in a chapter differ; the last one is ★3
+  LESSONS.forEach(l => { const m = M.monOf({ type: 'lecture', ref: l.key }); if (!m || !M.monParse(m.id)) err(`monsters: lesson ${l.key} has none`); });
+  PD_LESSONS.forEach(l => { const m = M.monOf({ type: 'py', ref: l.key }); if (!m || m.fam !== 'py') err(`monsters: Python ${l.key} is not in the Python family`); });
+  const byCh = {}; LESSONS.forEach(l => (byCh[l.ch] = byCh[l.ch] || []).push(M.monOf({ type: 'lecture', ref: l.key })));
+  Object.entries(byCh).forEach(([ch, ms]) => { if (ms.length > 1 && ms.some((m, i) => i && m.line === ms[i - 1].line)) err(`monsters: two lessons in a row of ${ch} have the same kind`); if (ms[ms.length - 1].tier !== 3) err(`monsters: the last lesson of ${ch} is not ★3`); });
+  const cases = [[{ type: 'rank', id: 'a', ref: 'join-beginner' }, 'join', 1], [{ type: 'rank', id: 'a', ref: 'join-advanced' }, 'join', 3], [{ type: 'pz', id: 'a', ref: '5' }, 'mix', 3], [{ type: 'pz', id: 'a', ref: '1' }, 'mix', 1],
+    [{ type: 'hr', id: 'a', ref: 'mock' }, 'mix', 3], [{ type: 'check', id: 'a', ref: 'x', n: 4 }, 'mix', 1], [{ type: 'hero', id: 'a', ref: 'weapon:sub:2' }, 'sub', 2], [{ type: 'rank', id: 'a', ref: 'agg-beginner', mon: 3 }, 'agg', 3], [{ type: 'rankup', id: 'a', ref: 'func' }, 'func', 1]];
+  cases.forEach(([it, fam, tier]) => { const m = M.monOf(it); if (!m || m.fam !== fam || m.tier !== tier) err(`monsters: ${JSON.stringify(it)} → ${m && m.id} (want ${fam} ★${tier})`); });
+  if (M.monOf({ type: 'rankup', id: 'a', ref: 'func' }, { ruTier: 2 }).tier !== 3) err('monsters: the ladder does not grow');
+  if (M.monOf({ type: 'read', id: 'a', ref: 'certs' }).id !== M.MON_GUIDE_ID) err('monsters: a document should get the guide');
+  if (M.monOf({ type: 'rank', id: 'q1', ref: 'sort-beginner' }).id !== M.monOf({ type: 'rank', id: 'q1', ref: 'sort-beginner' }).id) err('monsters: not the same monster for everyone');
+  const pr = {}; if (M.dexAdd(pr, ['basics.0.1', 'basics.0.1', 'nope']).length !== 1 || M.dexCount(pr) !== 1 || M.dexAdd(pr, ['basics.0.1']).length) err('monsters: the book does not count right');
+  console.log(`   monsters: ${M.MON_IDS.length} + the guide, ${M.MON_FAMS.length} families`);
+}
+
 /* ---------- 16. the Python course (pandas) ---------- */
 console.log('16. Python course (pandas)');
 {

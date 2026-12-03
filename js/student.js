@@ -24,7 +24,7 @@ import { isQuestRow, questsFromRows, questRowsMissing } from './questlog.js';
 import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext, isAsRow } from './assign.js';
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
-import { installHero, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
+import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
 import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive } from './battle-ui.js';
@@ -59,6 +59,8 @@ import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './
 import { lecTrEnsure } from './lec-tr.js';
 import { installExempt, exemptHTML, exStart, exAnswer, exAgain, exLinkHTML, exWhyNot } from './exempt-ui.js';
 import { exDone, exMark, isExRow } from './exempt.js';
+import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
+import { getMode } from './ui.js';
 
 const S = {
   settings: loadSettings(null),
@@ -173,7 +175,7 @@ function parseRoute() {
   if (h[0] === 'tables') return { view: 'tables' };
   if (h[0] === 'dialects') return { view: 'dialects' };
   if (h[0] === 'battle') return { view: 'session', kind: 'battle' };
-  if (h[0] === 'hero' && heroOn()) return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : null };
+  if (h[0] === 'hero' && heroOn()) return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : h[1] === 'dex' ? 'dex' : null };
   if (h[0] === 'check') return { view: 'session', kind: 'check', code: h.slice(1).join('/') || null };
   if (h[0] === 'lecture' && hasLecture(h[1])) return { view: 'lecture', key: h[1] };
   if (h[0] === 'explain') return { view: 'explain' };
@@ -271,7 +273,7 @@ function render() {
   else if (r.view === 'py') body = pyHTML();
   else if (r.view === 'hr') body = hrHTML();
   else if (r.view === 'pz') body = pzHTML();
-  else if (r.view === 'hero') { body = `<main class="wrap">${r.sub === 'edit' ? editHTML() : heroHTML()}</main>`; document.title = `${T('nav.hero')} · SQL Practice`; }
+  else if (r.view === 'hero') { body = `<main class="wrap">${r.sub === 'edit' ? editHTML() : r.sub === 'dex' ? (dexSync(), dexHTML()) : heroHTML()}</main>`; document.title = `${T(r.sub === 'dex' ? 'mon.dex' : 'nav.hero')} · SQL Practice`; }
   else if (r.view === 'dialects') { body = `<main class="wrap">${dialectsHTML(L())}</main>`; document.title = `${T('nav.dialects')} · SQL Practice`; }
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
   else body = homeHTML();
@@ -1586,8 +1588,9 @@ function ruItemHTML(it) {
     return `<span class="ru-step ${st}">${st === 'clear' ? '✓' : st === 'locked' ? '🔒' : '▶'} ${H('rk.tier.' + x)}${v.best ? ` <span class="rk-badge sm r-${esc(v.best.rank)}">${esc(v.best.rank)}</span>${v.best.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''}` : ''}${v.n ? ` <small class="muted">${H('as.ru.tries', { n: v.n })}</small>` : ''}</span>`; }).join('<i class="ru-arrow">→</i>');
   const right = !next ? `<span class="as-done">🎉 ${H('as.ru.allClear')}</span>` : closed ? `<span class="tag">${H('as.closedTag')}</span>`
     : `<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('as.ru.take', { t: T('rk.tier.' + next).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') })} · ${H('as.limit', { m: RK_SEC[next] / 60 })}</button>`;
-  return `<li class="as-item ru ${next ? '' : 'done'} ${closed ? 'closed' : ''}"><span class="as-ic">${ASG_ICON.rankup}</span>
-    <div class="as-what"><small class="muted">${H('as.type.rankup')} · ${H('as.ru.again')}</small><b>${asgLabelHTML(it, L())}</b><div class="ru-steps">${steps}</div></div>
+  const ruTier = next ? RK_TIERS.indexOf(next) : RK_TIERS.length - 1;
+  return `<li class="as-item ru ${next ? '' : 'done'} ${closed ? 'closed' : ''}">${asgMonHTML(it, { done: !next, ruTier })}
+    <div class="as-what"><small class="muted">${H('as.type.rankup')} · ${H('as.ru.again')}${monLineHTML(it, ruTier)}</small><b>${asgLabelHTML(it, L())}</b><div class="ru-steps">${steps}</div></div>
     <div class="as-right">${right}</div></li>`;
 }
 /** a sent document (read) or HackerRank practice (hr): open it; a document is done when the student says so, practice when it is finished */
@@ -1640,9 +1643,38 @@ function asgReadItemHTML(it) {
   if (rec.d) right = `<span class="as-done">✓ ${H(hr ? 'as.done' : 'as.rd.done')}</span>${rec.r ? ` <b>${esc(rec.r)}</b>` : ''}<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(it.type === 'hero' ? 'as.open' : hr ? 'as.again' : 'as.rd.again')}</button>`;
   else if (closed) right = `<span class="tag">${H('as.closedTag')}</span>`;
   else right = `${prog ? `<span class="tag">${esc(prog)}</span>` : ''}<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(hr ? 'as.open' : 'as.rd.open')}</button>${!hr && rec.s ? `<button class="btn btn-ok btn-sm" data-act="asgRead" data-id="${esc(it.id)}">✓ ${H('as.rd.mark')}</button>` : ''}`;
-  return `<li class="as-item ${rec.d ? 'done' : ''} ${closed ? 'closed' : ''}"><span class="as-ic">${ASG_ICON[it.type]}</span>
-    <div class="as-what"><small class="muted">${H('as.type.' + it.type)}${it.type === 'pz' ? ` · ${H('pz.lvSub.' + it.ref)}` : it.type === 'hero' ? ` · ${H('as.hero.how')}` : hr && it.ref !== 'mock' ? ` · ${H('as.hr.goal')}` : !hr && !rec.d && !rec.s ? ` · ${H('as.rd.how')}` : ''}</small><b>${asgLabelHTML(it, L())}</b></div>
+  const nm = asgProgNM(it);
+  return `<li class="as-item ${rec.d ? 'done' : ''} ${closed ? 'closed' : ''}">${asgMonHTML(it, { done: !!rec.d, hp: nm && nm.m ? Math.round((1 - nm.n / nm.m) * 100) : null })}
+    <div class="as-what"><small class="muted">${H('as.type.' + it.type)}${monLineHTML(it)}${it.type === 'pz' ? ` · ${H('pz.lvSub.' + it.ref)}` : it.type === 'hero' ? ` · ${H('as.hero.how')}` : hr && it.ref !== 'mock' ? ` · ${H('as.hr.goal')}` : !hr && !rec.d && !rec.s ? ` · ${H('as.rd.how')}` : ''}</small><b>${asgLabelHTML(it, L())}</b></div>
     <div class="as-right">${right}</div></li>`;
+}
+/* ---------- the monsters of the items (monsters.js): the family by the subject, the strength by the difficulty ---------- */
+const monSize = () => (getMode() === 'adv' ? 56 : 32);
+/** an item's progress on the way { n, m } (HackerRank, paiza, adventure goals): the monster's HP */
+function asgProgNM(it) {
+  if (it.type === 'hero') { const g = heroGoal(it.ref, S.progress); return g ? { n: g.n, m: g.m } : null; }
+  if (it.type === 'pz') { const ids = pzCheckIds(+it.ref); return { n: ids.filter(id => pzRec(S.progress).ok.includes(id)).length, m: ids.length }; }
+  if (it.type === 'hr' && it.ref !== 'mock') { const ids = asgHrIds(it); return { n: ids.filter(id => hrRec(S.progress).ok.includes(id)).length, m: ids.length }; }
+  return null;
+}
+function asgMonHTML(it, { done = false, hp = null, ruTier = 0 } = {}) {
+  const m = monOf(it, { ruTier }); if (!m) return `<span class="as-ic">${ASG_ICON[it.type] || '•'}</span>`;
+  const guide = m.id === MON_GUIDE_ID, name = esc(T(monKey(m.id)));
+  return `<span class="as-mon ${done && !guide ? 'beat' : ''} ${getMode() === 'adv' ? 'big' : ''}" title="${name}">${monSVG(m.id, monSize(), { label: name })}${hp !== null && !done && !guide ? `<span class="mon-hp" role="img" aria-label="HP ${hp}%"><i style="width:${hp}%"></i></span>` : ''}${done && !guide ? `<span class="mon-beat">${H('mon.beat')}</span>` : ''}</span>`;
+}
+const monLineHTML = (it, ruTier = 0) => { const m = monOf(it, { ruTier }); if (!m) return '';
+  return m.id === MON_GUIDE_ID ? ` · <span class="mon-name">${H('mon.guide')}</span>` : ` · <span class="mon-name">${H(monKey(m.id))} <span class="mon-stars" aria-label="${m.tier}/3">${monStars(m.tier)}</span></span>`; };
+/** the book: the monsters of the done items (on this class) are met; a toast for one met just now */
+let dexToastOk = false;
+function dexSync() {
+  if (!S.klass) return;
+  const ids = [];
+  asgList(S.klass).forEach(it => { const rec = asgRec(it.id) || {};
+    if (it.type === 'rankup') { const t = rec.t || {}; RK_TIERS.forEach((x, i) => { if (t[x] && t[x].clear) { const m = monOf(it, { ruTier: i }); if (m && m.fam) ids.push(m.id); } }); return; }
+    if (!rec.d) return; const m = monOf(it); if (m && m.fam) ids.push(m.id); });
+  const fresh = dexAdd(S.progress, ids);
+  if (fresh.length) { save(); if (dexToastOk && fresh.length <= 2) fresh.forEach(id => toast(T('mon.met', { m: T(monKey(id)) }))); }
+  dexToastOk = true;
 }
 function asgItemHTML(it) {
   if (it.type === 'rankup') return ruItemHTML(it);
@@ -1653,13 +1685,14 @@ function asgItemHTML(it) {
   else if (test && rec.s) right = `<span class="tag">${H('as.quit')}</span>`;
   else if (closed) right = `<span class="tag">${H('as.closedTag')}</span>`;
   else right = `<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(test ? 'as.start' : 'as.open')}</button>`;
-  return `<li class="as-item ${rec.d ? 'done' : ''} ${closed ? 'closed' : ''}"><span class="as-ic">${ASG_ICON[it.type] || '•'}</span>
-    <div class="as-what"><small class="muted">${H('as.type.' + it.type)}${test ? ` · ${lim ? H('as.limit', { m: Math.round(lim / 60) }) : H('as.noLimit')} · ${H('as.onceTag')}` : ''}</small><b>${asgLabelHTML(it, L())}</b></div>
+  return `<li class="as-item ${rec.d ? 'done' : ''} ${closed ? 'closed' : ''}">${asgMonHTML(it, { done: !!rec.d })}
+    <div class="as-what"><small class="muted">${H('as.type.' + it.type)}${monLineHTML(it)}${test ? ` · ${lim ? H('as.limit', { m: Math.round(lim / 60) }) : H('as.noLimit')} · ${H('as.onceTag')}` : ''}</small><b>${asgLabelHTML(it, L())}</b></div>
     <div class="as-right">${right}</div></li>`;
 }
 function asgListHTML() {
   const items = asgList(S.klass).filter(it => it.open !== false || (asgRec(it.id) || {}).s); if (!items.length) return '';
-  return `<section class="card as-card"><h2>📬 ${H('as.title')}</h2><p class="muted small">${H('as.sub')}</p><ul class="as-list">${items.map(asgItemHTML).join('')}</ul></section>`;
+  dexSync();
+  return `<section class="card as-card"><h2>📬 ${H('as.title')}${heroOn() ? ` <a class="as-dex small" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} <b>${dexCount(S.progress)} / ${MON_IDS.length}</b></a>` : ''}</h2><p class="muted small">${H('as.sub')}</p><ul class="as-list">${items.map(asgItemHTML).join('')}</ul></section>`;
 }
 function asgHomeHTML() {
   const n = asgTodo().length; if (!n) return '';
