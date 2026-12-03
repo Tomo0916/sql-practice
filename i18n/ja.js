@@ -3506,5 +3506,8 @@ export default {
   "acc.histTitle": "アクセス履歴",
   "acc.calSub": "直近12週。色が濃い日ほど長く使っています。",
   "acc.byAnswers": "解答の記録から",
-  "acc.noDays": "まだアクセスの記録がありません。"
+  "acc.noDays": "まだアクセスの記録がありません。",
+  "hero.aiSp": "指示文に入る特別な色：",
+  "hero.aiSpNone": "まだ特別な色はないので、AIはふつうの色だけで描きます。",
+  "hero.aiSpNext": "（トロフィー {n} 個で {name} も使えます）"
 };

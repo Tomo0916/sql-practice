@@ -3506,5 +3506,8 @@ export default {
   "acc.histTitle": "Access history",
   "acc.calSub": "The last 12 weeks. The darker the day, the longer the app was used.",
   "acc.byAnswers": "from the answers",
-  "acc.noDays": "No access recorded yet."
+  "acc.noDays": "No access recorded yet.",
+  "hero.aiSp": "Special colours in the instructions:",
+  "hero.aiSpNone": "No special colours yet, so the AI will use normal colours only.",
+  "hero.aiSpNext": "(next: {name}, trophies needed: {n})"
 };

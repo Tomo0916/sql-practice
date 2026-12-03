@@ -3505,5 +3505,8 @@ export default {
   "acc.histTitle": "访问记录",
   "acc.calSub": "最近12周。颜色越深表示当天使用越久。",
   "acc.byAnswers": "根据答题记录",
-  "acc.noDays": "还没有访问记录。"
+  "acc.noDays": "还没有访问记录。",
+  "hero.aiSp": "指示中包含的特殊颜色：",
+  "hero.aiSpNone": "还没有特殊颜色，AI 只会用普通颜色绘制。",
+  "hero.aiSpNext": "（集齐 {n} 个奖杯可使用 {name}）"
 };

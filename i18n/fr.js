@@ -3505,5 +3505,8 @@ export default {
   "acc.histTitle": "Historique des accès",
   "acc.calSub": "Les 12 dernières semaines. Plus la case est foncée, plus l’usage a été long.",
   "acc.byAnswers": "d’après les réponses",
-  "acc.noDays": "Aucun accès enregistré pour l’instant."
+  "acc.noDays": "Aucun accès enregistré pour l’instant.",
+  "hero.aiSp": "Couleurs spéciales dans les instructions :",
+  "hero.aiSpNone": "Pas encore de couleur spéciale : l’IA n’utilisera que des couleurs normales.",
+  "hero.aiSpNext": "(prochaine : {name} à {n} trophées)"
 };
