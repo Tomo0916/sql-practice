@@ -11,7 +11,7 @@ import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
-import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel } from './raid.js';
+import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
 import { PD_BY_KEY, pdTables, pdSame } from './pandas.js';
@@ -108,7 +108,7 @@ function raidFx(b) {
   const bc = raidBigComing(b, now), g = LIVE && LIVE.bid === b.id && LIVE.raid && LIVE.raid.big;
   if (bc) {
     const sec = Math.max(1, Math.ceil((bc.at - now) / 1000)), full = g && g.got >= g.need;
-    fxDanger(`<b class="fx-t">💥 ${H('raid.fx.bigComing', { b: T('raid.boss.' + (b.boss === 'teacher' ? 'teacher' : 'cpu')) })}</b><span class="fx-sec">${sec}</span>
+    fxDanger(`<b class="fx-t">💥 ${H('raid.fx.bigComing', { b: bossName(b) })}</b><span class="fx-sec">${sec}</span>
       ${g ? `<div class="fx-gauge ${full ? 'full' : ''}"><i style="width:${Math.min(100, Math.round(g.got / g.need * 100))}%"></i></div><small>${H(full ? 'raid.fx.ready' : 'raid.fx.gauge', { g: g.got, n: g.need })}</small>` : `<small>${H('raid.fx.hint')}</small>`}`);
   } else fxDanger(null);
   // what landed since the last look
@@ -360,7 +360,7 @@ const pyStatInner = () => (pyState() === 'ready' ? `🐍 ${H('qb.py.ready')}` : 
 const tplayNote = b => (b.tplay ? `<p class="qb-you">🧑‍🏫 ${H(b.mode === 'raid' && b.boss === 'teacher' ? 'qb.tplayBossS' : b.mode === 'raid' ? 'qb.tplayPartyS' : 'qb.tplayRivalS')}</p>` : '');
 function raidWaitHTML(b) {
   return `<div class="raid-rules">${raidSVG(b, 96, esc(bossName(b)))}<div><p class="qb-you">${H('raid.vs', { b: bossName(b) })}</p><p class="muted small">${H('raid.lv.' + raidLevel(b))}</p><ul class="small">
-      <li>${H('raid.r.hit')}</li><li>${H('raid.r.hp')}</li><li>${H('raid.r.miss')}</li>
+      <li>${H('raid.r.hit')}</li><li>${H(b.auto || b.balance === 'auto' ? 'raid.r.auto' : 'raid.r.hp', { p: Math.round((RAID_TARGET[raidLevel(b)] || 0.95) * 100) })}</li><li>${H('raid.r.miss')}</li>
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li><li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 const rulesHTML = b => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H(qbTypeDKey(b, k))}</small></div>`).join('')}</div>
