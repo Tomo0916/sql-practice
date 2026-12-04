@@ -212,7 +212,7 @@ function classHTML() {
   else body = liveHTML(c);
   return `<main class="wrap">
     <div class="crumbs"><a href="#/">${H('tc.myClasses')}</a><span>›</span><span>${esc(c.name)}</span></div>
-    <section class="card class-head">
+    <section class="card class-head ${tab === 'battle' && c.tasks && c.tasks.battle && c.tasks.battle.state === 'run' ? 'compact' : ''}">
       <div><h1>${esc(c.name)}</h1>
         <div class="muted small">${H('tc.members', { n: S.members.length })} · ${H('set.code')} <b class="mono">${esc(c.set_code)}</b> · ${H('tc.policy.' + c.answer_policy)}</div>
         ${connHTML()}</div>

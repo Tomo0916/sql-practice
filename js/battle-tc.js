@@ -16,7 +16,7 @@ import { grade } from './engine.js';
 import { LESSONS } from './lessons.js';
 import { nowMs } from './timer.js';
 import * as backend from './backend.js';
-import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles } from './battle.js';
+import { qbAnswers, QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles } from './battle.js';
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN, qbSkills , qbDpm } from './qbstats.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { sfx, sfxOn, sfxSet, sfxUnlock } from './battle-sfx.js';
@@ -194,6 +194,7 @@ function ensureTick() {
     }
     const ph = qbPhase(b), now = nowMs(), onTab = C.S.route.tab === 'battle', el = onTab && document.getElementById('qbt-time');
     if (onTab) soundTick(b, ph, now);
+    if (onTab && ph === 'run') watchPaint(b, now);
     if (el) {
       const left = ph === 'count' ? b.start - now : b.end - now, w = el.closest('.qbt-time');
       el.textContent = ph === 'count' ? T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) }) : clock(left);
@@ -307,9 +308,10 @@ function raidSkillsHTML(b, now) {
   const en = raidEnergy(b, now), rage = raidNow(b, now).rage;
   const btn = (k, v, label) => { const cd = raidCooldown(b, k, now, rage);
     return `<button type="button" class="btn ${k === 'atk' || k === 'big' ? 'btn-primary' : 'btn-ghost'} raid-sk ${v ? 'raid-sk-t' : ''}" data-qbt-do="skill" data-k="${k}" ${v ? `data-v="${v}"` : ''} ${skillOk(b, k, now, rage) ? '' : 'disabled'}>${en === null || v ? '' : `<span class="raid-cost">⚡${RAID_COST[k]}</span>`}${label}<small data-cd="${k}">${cd && !v ? secs(cd) + 's' : ''}</small></button>`; };
-  const keys = raidSkillKeys(b);
-  return `<div class="raid-skills"><b>${H('raid.tc.moves')}</b>${en === null ? '' : `<span class="raid-energy" data-energy>⚡ ${H('raid.energy', { n: en })}</span>`}${keys.filter(k => !RAID_TYPED_SKILLS.includes(k)).map(k => btn(k, '', H('raid.sk.' + k, { n: skN(k) }))).join('')}</div>
-    ${keys.filter(k => RAID_TYPED_SKILLS.includes(k)).map(k => `<div class="raid-skills raid-skills-t"><b>${H('raid.sk.' + k, { n: skN(k) })}${en === null ? '' : ` <span class="raid-cost">⚡${RAID_COST[k]}</span>`}<small data-cdt="${k}">${(cd => (cd ? ' ' + secs(cd) + 's' : ''))(raidCooldown(b, k, now, rage))}</small></b>${QB_TYPES.map(v => btn(k, v, H('qb.type.' + v))).join('')}</div>`).join('')}`;
+  const keys = raidSkillKeys(b), cdT = k => (cd => (cd ? ' ' + secs(cd) + 's' : ''))(raidCooldown(b, k, now, rage));
+  return `<div class="raid-skills"><div class="raid-sk-head"><b>${H('raid.tc.moves')}</b>${en === null ? '' : `<span class="raid-energy" data-energy>⚡ ${H('raid.energy', { n: en })}</span>`}</div>
+    <div class="raid-sk-grid">${keys.filter(k => !RAID_TYPED_SKILLS.includes(k)).map(k => btn(k, '', H('raid.sk.' + k, { n: skN(k) }))).join('')}</div>
+    ${keys.filter(k => RAID_TYPED_SKILLS.includes(k)).map(k => `<div class="raid-skills-t"><b>${H('raid.sk.' + k, { n: skN(k) })}${en === null ? '' : ` <span class="raid-cost">⚡${RAID_COST[k]}</span>`}<small data-cdt="${k}">${cdT(k)}</small></b>${QB_TYPES.map(v => btn(k, v, H('qb.type.' + v))).join('')}</div>`).join('')}</div>`;
 }
 let fxSeen = { id: null, n: 0 }, trickSeen = { id: null, at: 0 };
 /** the tricks' popups (and sounds) one after another: several can happen at once */
@@ -402,6 +404,7 @@ function tqAct(what, el) {
 /* ---------- the tab ---------- */
 export function battleTcHTML() {
   const c = C.S.klass, b = qbOf(c);
+  setTimeout(() => { const h = document.querySelector('.class-head'); if (h && C.S.route.tab === 'battle') h.classList.toggle('compact', !!(b && b.state === 'run')); }, 0);   // while it runs, the class's header gets small
   if (!b) return setupHTML(c, draft(c));
   syncAssign(b);
   const ph = qbPhase(b);
@@ -483,11 +486,54 @@ function runHTML(b, ph) {
   const recent = qbFeed(b, C.S.qbAtt || [], realName, null).map(x => `<li>${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}${avOf(x.nick)}<b>${esc(x.nick)}</b> ${esc(T('qb.type.' + x.type))} <span class="qb-p">+${x.pts}</span>${x.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('');
   return `<section class="card qb-stage run"><div class="qbt-top"><h2>${I.trophy}${H(qbTitleKey(b))}</h2>
         <span class="qbt-time${ph === 'run' && left <= 30000 ? ' low' : ''}" data-ph="${ph}">${I.timer}<b id="qbt-time">${ph === 'count' ? esc(T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) })) : clock(left)}</b></span>
-        <span class="muted">${H('qb.tc.joined', { n: joined })}</span>${sndBtn()}</div>
+        <span class="muted">${H('qb.tc.joined', { n: joined })}</span>
+        <span class="qbt-ctl">${sndBtn()}<button class="btn btn-ghost btn-sm" data-qbt-do="more" title="${esc(T('qb.tc.more'))}">${I.plus}${H('qb.tc.more')}</button><button class="btn btn-ghost btn-sm" data-qbt-do="full" title="${esc(T('qb.tc.full'))}">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost btn-sm qbt-stop" data-qbt-do="stop">${I.x}${H('qb.tc.stop')}</button></span></div>
       ${b.mode === 'raid' ? `<div id="raid-board">${raidBoardHTML(b, raidNow(b, nowMs()), nowMs())}</div>${raidSkillsHTML(b, nowMs())}`
         : secret ? `<div class="qbt-secret"><b>${H('qb.live.hiddenBig')}</b><p class="muted">${H('qb.tc.hidden')}</p></div>` : `${board}${recent ? `<ul class="qbt-recent">${recent}</ul>` : ''}`}
       ${b.tplay && ph === 'run' ? `<div id="tq-box">${tqHTML(b)}</div>` : ''}
-      <div class="row-btns"><button class="btn btn-ghost" data-qbt-do="full">${I.expand}${H('qb.tc.full')}</button><button class="btn btn-ghost" data-qbt-do="more">${I.plus}${H('qb.tc.more')}</button><button class="btn btn-ghost" data-qbt-do="stop">${I.x}${H('qb.tc.stop')}</button></div></section>`;
+      ${ph === 'run' ? watchHTML(b, res, secret) : ''}</section>`;
+}
+/* ---------- 参加者の様子 (the teacher's own screen, not the projector): who answers, who is stuck, which kinds go wrong ---------- */
+const IDLE_MS = 90000;   // no answer for this long: 手が止まっている
+const watchOpen = () => { try { return localStorage.getItem('sqlp.qbWatch') !== '0'; } catch (e) { return true; } };
+/** each student's latest move in this battle (an answer, a skip, joining) */
+function lastMoves(b) {
+  const pre = `qb:${b.id}:`, out = new Map();
+  (C.S.qbAtt || []).forEach(a => { if (a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)) { const t = Date.parse(a.created_at) || 0; if (t > (out.get(a.user_id) || 0)) out.set(a.user_id, t); } });
+  return out;
+}
+const idleOf = (b, t, now) => now - Math.max(t || 0, b.start || 0) >= IDLE_MS;
+const agoText = (b, t, now) => (t && t > (b.start || 0) ? T('qb.tc.ago', { n: Math.max(0, Math.round((now - t) / 1000)) }) : T('qb.tc.notYet'));
+const watchHTML = notProj(watchHTML0);
+function watchHTML0(b, res, secret) {
+  const now = nowMs(), last = lastMoves(b), ans = qbAnswers(Object.assign({}, b, { tplay: false }), C.S.qbAtt || []);
+  const byType = Object.fromEntries(QB_TYPES.map(k => [k, { n: 0, ok: 0 }]));
+  const seenP = new Set(); ans.forEach(x => { if (x.skip) return; const k = `${x.user}|${x.n}`; if (!seenP.has(k)) { seenP.add(k); byType[x.type].n++; } if (x.ok) byType[x.type].ok++; });
+  const runN = new Map(); ans.forEach(x => { if (!x.skip) runN.set(x.user, x.ok ? x.streak : 0); });
+  const rows = res.people.map(p => ({ p, t: last.get(p.user) || 0 })).map(x => Object.assign(x, { idle: idleOf(b, x.t, now) }))
+    .sort((x, y) => (y.idle - x.idle) || (y.p.pts - x.p.pts) || String(x.p.nick).localeCompare(String(y.p.nick)));
+  const idleN = rows.filter(x => x.idle).length;
+  const types = QB_TYPES.map(k => { const s = byType[k], r = s.n ? Math.round(s.ok / s.n * 100) : null;
+    return `<span class="qbw-type k-${k} ${r !== null && r < 50 && s.n >= 4 ? 'low' : ''}"><b>${H('qb.type.' + k)}</b> ${H('qb.tc.typeN', { n: s.n })}${r === null ? '' : ` · ${H('qb.tc.typeOk', { r })}`}</span>`; }).join('');
+  return `<details class="qbt-watch" ${watchOpen() ? 'open' : ''} data-qbt-watch>
+    <summary><b>${H('qb.tc.watch')}</b> <span class="muted">${H('qb.tc.joined', { n: rows.length })}</span>${idleN ? ` <span class="qbw-idle-n">${H('qb.tc.idleN', { n: idleN })}</span>` : ''}</summary>
+    <div class="qbw-types">${types}</div>
+    ${rows.length ? `<ul class="qbw-list">${rows.map(({ p, t, idle }) => `<li class="${idle ? 'idle' : ''}" data-u="${esc(p.user)}" data-t="${t}">
+      ${p.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[p.t]}"></i>` : ''}${avOf(p.nick, 24)}<b class="qbw-nick">${esc(p.nick)}</b>
+      <span class="qbw-pts">${secret ? '' : H('qb.pts', { n: p.pts })}</span>
+      <span class="qbw-meta"><span class="qbw-ok">${H('qb.tc.okOf', { ok: p.ok, n: p.tried })}</span>${runN.get(p.user) >= 3 ? `<span class="qb-streak">${H('qb.feed.streak', { n: runN.get(p.user) })}</span>` : ''}
+      <span class="qbw-ago" data-ago>${esc(agoText(b, t, now))}</span>${idle ? `<span class="qbw-flag">${H('qb.tc.idle')}</span>` : ''}</span></li>`).join('')}</ul>` : `<p class="muted small">${H('qb.tc.watchNone')}</p>`}
+    <p class="muted small">${H('qb.tc.watchNote', { n: IDLE_MS / 1000 })}</p></details>`;
+}
+/** every half second: the "… 秒前" and the stuck flags (no new render) */
+function watchPaint(b, now) {
+  const sum = document.querySelector('.qbt-watch > summary');
+  if (sum) { const n = document.querySelectorAll('.qbw-list li.idle').length; let c = sum.querySelector('.qbw-idle-n'); if (n && !c) { c = document.createElement('span'); c.className = 'qbw-idle-n'; sum.appendChild(c); } if (c) { if (n) c.innerHTML = H('qb.tc.idleN', { n }); else c.remove(); } }
+  document.querySelectorAll('.qbw-list li[data-t]').forEach(li => {
+    const t = +li.dataset.t || 0, idle = idleOf(b, t, now), ago = li.querySelector('[data-ago]');
+    if (ago) ago.textContent = agoText(b, t, now);
+    if (idle !== li.classList.contains('idle')) { li.classList.toggle('idle', idle); let f = li.querySelector('.qbw-flag'); if (idle && !f) { f = document.createElement('span'); f.className = 'qbw-flag'; f.innerHTML = H('qb.tc.idle'); (li.querySelector('.qbw-meta') || li).appendChild(f); } else if (!idle && f) f.remove(); }
+  });
 }
 function doneHTML(b) {
   const res = resultsOf(b), byType = Object.fromEntries(QB_TYPES.map(k => [k, 0]));
@@ -704,6 +750,7 @@ if (typeof document !== 'undefined') {
   });
   document.addEventListener('input', e => { if (e.target && e.target.matches && e.target.matches('[data-tq-sql]') && TQ) TQ.sql = e.target.value; });
   document.addEventListener('toggle', e => { if (e.target && e.target.matches && e.target.matches('[data-qs]')) statsOpen = e.target.open; }, true);
+  document.addEventListener('toggle', e => { if (e.target && e.target.matches && e.target.matches('[data-qbt-watch]')) { try { localStorage.setItem('sqlp.qbWatch', e.target.open ? '1' : '0'); } catch (x) { /* private mode */ } } }, true);
   document.addEventListener('lpchange', e => {
     if (!C || !C.S.klass || e.detail.id !== 'qb') return;
     const c = C.S.klass, d = draft(c);
