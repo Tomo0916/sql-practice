@@ -2524,6 +2524,7 @@ const actions = {
     if (/\(\)$/.test(k)) return S.editor.insert(k, 1);
     if (k === ',') return S.editor.insert(', ');
     if (k === '.') return S.editor.insert('.');
+    if (el.classList.contains('vl')) return S.editor.insert(k, 0, true);   // a value: no space on either side ('Osaka', not ' Osaka ')
     S.editor.insert(k + ' ');
   },
   useSql(el) {

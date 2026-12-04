@@ -81,14 +81,14 @@ export function createEditor(parent, o) {
     view,
     get: () => view.state.doc.toString(),
     set(text) { view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text }, selection: { anchor: text.length } }); },
-    /** insert at the cursor; `back` moves the cursor left afterwards (e.g. inside quotes) */
-    insert(text, back) {
+    /** insert at the cursor; `back` moves the cursor left afterwards (e.g. inside quotes); `raw`: exactly as given, no space before (a value: 'Osaka') */
+    insert(text, back, raw) {
       let { from, to } = view.state.selection.main;
       if (!touched && from === 0 && to === 0 && view.state.doc.length) {   // never clicked or typed into: add at the end (before the last ;)
         const doc = view.state.doc.toString(), end = doc.replace(/\s*;?\s*$/, '').length; from = to = end;
       }
       const before = view.state.doc.sliceString(Math.max(0, from - 1), from);
-      const pad = o.lang !== 'python' && before && !/\s|\(/.test(before) && !/^[,.)]/.test(text) ? ' ' : '';   // Python: exactly as given (df[ "a" ] …)
+      const pad = !raw && o.lang !== 'python' && before && !/\s|\(/.test(before) && !/^[,.)]/.test(text) ? ' ' : '';   // Python: exactly as given (df[ "a" ] …)
       const ins = pad + text;
       touched = true;
       view.dispatch({ changes: { from, to, insert: ins }, selection: { anchor: from + ins.length - (back || 0) } });
