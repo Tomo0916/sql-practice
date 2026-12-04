@@ -283,7 +283,12 @@ function pick(type) {
   const r = rec(b), s = session(b), wait = waitLeft();
   if (wait) { C.toast(T('qb.waitToast', { n: Math.ceil(wait / 1000) })); return; }
   const prob = qbProblem(C.S.engine, b.lessons, type, `${b.id}|${myNick()}`, r.n);
-  r.n++; C.save();
+  r.n++;
+  if (prob) {   // 問題リスト: every problem of the battle, to try again later (this device)
+    r.lessons = (b.lessons || []).slice(0, 80); r.nick = myNick(); r.mode = b.mode;
+    const lg = r.log = r.log || []; lg.push({ n: prob.qbN, type, lesson: prob.lesson }); if (lg.length > 80) lg.splice(0, lg.length - 80);
+  }
+  C.save();
   if (!prob) { C.toast(T('qb.noProblem')); return; }
   prob._t0 = Date.now();   // the time it takes goes into the records (to tune the points)
   s.items.push(prob); s.i = s.items.length - 1; s.phase = 'solve'; s.flash = null;
@@ -308,7 +313,9 @@ export function qbAnswer(prob, ok, run, sql) {
   if (ok) {
     Q.done[prob.id] = true;
     Q.run = (Q.run || 0) + 1;   // 連続正解 (the teacher's page counts the same way from the class log)
-    const p = qbPoints(b, { type, lesson: prob.lesson, ms: msOf(prob), streak: Q.run, at: nowMs() }), r = rec(b); r.score += p.pts; r.ok++; r.by[type] = (r.by[type] || 0) + 1; C.save();
+    const p = qbPoints(b, { type, lesson: prob.lesson, ms: msOf(prob), streak: Q.run, at: nowMs() }), r = rec(b); r.score += p.pts; r.ok++; r.by[type] = (r.by[type] || 0) + 1;
+    const le = (r.log || []).find(x => x.n === prob.qbN); if (le) le.ok = true;
+    C.save();
     log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql, msOf(prob)));
     if (Q.wrong[prob.id]) noteMiss(b, prob, { later: true });
     Q.flash = Object.assign(p, { run: Q.run });
@@ -549,9 +556,56 @@ function doneHTML(b, r, tm, joined) {
   const by = QB_TYPES.filter(k => r.by[k]).map(k => `${esc(T('qb.type.' + k))} ${r.by[k]}`).join(' · ');
   const mine = `<section class="card qb-mine"><h2>${H(b.mode === 'raid' ? 'raid.over' : 'qb.timeUp')}</h2><p class="qb-big">${H(b.mode === 'raid' ? 'raid.myDmg' : 'qb.myScore', { n: r.score })}</p><p class="muted">${H('qb.myOk', { n: r.ok })}${by ? ` (${by})` : ''}</p></section>`;
   const res = b.result;
-  const rv = joined ? reviewHTML(b, r) : '';
+  const rv = joined ? reviewHTML(b, r) + battleListHTML(b.id) : '';
   if (!res || !Array.isArray(res.people)) return `${joined ? mine : ''}<section class="card"><p class="muted">${H('qb.waitResult')}</p></section>${rv}`;
   return `${joined ? mine : ''}${resultHTML(b, res, tm)}${rv}`;
+}
+/* ---------- 問題リスト: every problem of the battles on this device (the last 5), to try again (not for points) ---------- */
+/** the battles' problems: [{ bid, at, mode, items: [{ n, type, lesson, st: ok | later | wrong | skip | open, prob }] }], newest first */
+export function battleLists() {
+  const all = (C.S.progress && C.S.progress.qb) || {}, cur = qbOf(C.S.klass);
+  return Object.entries(all).map(([bid, r]) => {
+    const lessons = r.lessons || (cur && cur.id === bid ? cur.lessons : null); if (!lessons || !lessons.length) return null;
+    const nick = r.nick || myNick(), miss = new Map((r.miss || []).map(e => [e.n, e]));
+    const log = r.log && r.log.length ? r.log : (r.miss || []).map(e => ({ n: e.n, type: e.type, lesson: e.lesson }));
+    const items = log.map(x => { const e = miss.get(x.n), st = x.redo || (e && e.redo) ? 'redo' : e ? (e.later ? 'later' : e.sql ? 'wrong' : e.skip ? 'skip' : 'wrong') : x.ok ? 'ok' : 'open';
+      let prob = null; try { prob = qbProblem(C.S.engine, lessons, x.type, `${bid}|${nick}`, x.n); } catch (er) { prob = null; }
+      return prob ? { n: x.n, type: x.type, lesson: prob.lesson, st, prob, yours: e && e.sql } : null; }).filter(Boolean);
+    return items.length ? { bid, at: r.at || 0, mode: r.mode || (cur && cur.id === bid ? cur.mode : 'team'), items } : null;
+  }).filter(Boolean).sort((x, y) => y.at - x.at);
+}
+/** a battle's problem as a practice problem (やり直し): no points, nothing sent to the battle; a 4択 is written in full */
+export function retryOf(bid, x) {
+  const p = x.prob; if (!p || p.py) return null;
+  const q = Object.assign({}, p, { id: `retry:${bid}:${x.n}`, kind: 'review', test: false, qb: false, typed: false, retry: { bid, n: x.n, type: x.type } });
+  if (x.type === 'choice') { q.stage = 'write'; delete q.choice; }
+  delete q.qbType; delete q.qbN; delete q._t0;
+  return q;
+}
+export const RETRY_BAD = new Set(['wrong', 'skip', 'later', 'open']);
+/** a battle's problem solved in やり直し: marked (問題リスト shows it as done) */
+export function retryDone(r) {
+  const x = C.S.progress.qb && C.S.progress.qb[r.bid]; if (!x) return;
+  [...(x.log || []), ...(x.miss || [])].forEach(e => { if (e.n === r.n) e.redo = Date.now(); });
+}
+/** start a practice round of these problems (battle-ui or student.js): the session 'retry', back to `back` at the end */
+export function retryStart(items, back) {
+  if (!items.length) return;
+  C.S.session = { kind: 'retry', items, i: 0, done: {}, back: back || '#/problems' };
+  location.hash = '#/retry';
+}
+function battleListHTML(bid) {
+  const L0 = battleLists().find(x => x.bid === bid); if (!L0) return '';
+  const bad = L0.items.filter(x => RETRY_BAD.has(x.st) && !x.prob.py);
+  return `<section class="card qb-plist"><h2>${I.steps}${H('pl.battleTitle', { n: L0.items.length })}</h2>
+    <ol class="pl-rows">${L0.items.map(x => plRowHTML(bid, x)).join('')}</ol>
+    ${bad.length ? `<div class="row-btns"><button type="button" class="btn btn-primary" data-qb-retry="bad">${I.repeat}${H('pl.retryBad', { n: bad.length })}</button></div>` : ''}
+    <p class="muted small">${H('pl.battleNote')}</p></section>`;
+}
+export function plRowHTML(bid, x) {
+  const py = !!x.prob.py, name = py ? plainT('pd.t.' + x.lesson) : plainT('L.' + x.lesson + '.title');
+  return `<li class="pl-row st-${x.st}"><span class="pl-st">${H('pl.st.' + x.st)}</span><span class="qb-kind k-${x.type}">${H('qb.type.' + x.type)}</span><span class="pl-name">${esc(name)}</span>
+    ${py ? `<a class="btn btn-ghost btn-xs" href="#/py/${encodeURIComponent(x.lesson)}/0">${H('qb.rv.pyPractice')}</a>` : `<button type="button" class="btn btn-ghost btn-xs" data-qb-retry="${x.n}" data-bid="${esc(bid)}">${I.repeat}${H('pl.retry')}</button>`}</li>`;
 }
 /* ---------- 振り返り: the problems this student missed, with the model answer; their patterns into today's review ---------- */
 const rvProb = (b, e) => qbProblem(C.S.engine, b.lessons, e.type, `${b.id}|${myNick()}`, e.n);
@@ -649,9 +703,14 @@ export function battleSeen() { const b = qbOf(C.S.klass); if (b && b.result) { c
 /* ---------- events ---------- */
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
-    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-rv], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset]'); if (!el || !C) return;
+    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-rv], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset], [data-qb-retry]'); if (!el || !C) return;
     if (el.dataset.qbJoin !== undefined) { join(); return; }
     if (el.dataset.qbRv !== undefined) { toReview(); return; }
+    if (el.dataset.qbRetry !== undefined) {
+      const bid = el.dataset.bid || (qbOf(C.S.klass) || {}).id, L0 = battleLists().find(x => x.bid === bid); if (!L0) return;
+      const pick = el.dataset.qbRetry === 'bad' ? L0.items.filter(x => RETRY_BAD.has(x.st)) : L0.items.filter(x => String(x.n) === el.dataset.qbRetry);
+      retryStart(pick.map(x => retryOf(bid, x)).filter(Boolean), '#/battle'); return;
+    }
     if (el.dataset.qbType) { pick(el.dataset.qbType); return; }
     if (el.dataset.qbSkip !== undefined) { back(); return; }
     const cur = Q && Q.phase === 'solve' ? Q.items[Q.i] : null;

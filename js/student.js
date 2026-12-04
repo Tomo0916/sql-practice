@@ -27,7 +27,7 @@ import { dialectsHTML } from './dialects.js';
 import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
-import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive } from './battle-ui.js';
+import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
 import { qbAchFromRows } from './battle.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
 import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js';
@@ -172,6 +172,8 @@ function parseRoute() {
   if (h[0] === 'words') return { view: 'words' };
   if (h[0] === 'solved') return { view: 'solved' };
   if (h[0] === 'mastery') return { view: 'mastery' };
+  if (h[0] === 'problems') return { view: 'problems', f: ['miss', 'all', 'battle'].includes(h[1]) ? h[1] : null };   // 問題リスト
+  if (h[0] === 'retry') return { view: 'session', kind: 'retry' };   // やり直し (from 問題リスト)
   if (h[0] === 'clauses') return { view: 'clauses', set: CQ_SETS.includes(h[1]) ? h[1] : null };
   if (h[0] === 'tables') return { view: 'tables' };
   if (h[0] === 'dialects') return { view: 'dialects' };
@@ -267,6 +269,7 @@ function render() {
   else if (r.view === 'quick') body = quickViewHTML();
   else if (r.view === 'solved') body = solvedHTML();
   else if (r.view === 'mastery') body = masteryHTML();
+  else if (r.view === 'problems') body = problemsHTML();
   else if (r.view === 'clauses') body = clausesHTML();
   else if (r.view === 'lecture') body = lectureHTML();
   else if (r.view === 'explain') body = explainViewHTML();
@@ -302,7 +305,7 @@ function render() {
 function navOf(r) {
   if (r.view === 'home') return 'home';
   if (r.view === 'session') return r.kind === 'rank' ? 'rank' : r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
-  if (r.view === 'mastery') return 'review';
+  if (r.view === 'mastery' || r.view === 'problems') return 'review';
   if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved'].includes(r.view)) return 'learn';
   return groupOf(r.view) || r.view;
 }
@@ -552,6 +555,7 @@ function lessonHTML() {
       <div class="plist-title"><span>${H('lesson.problems')}</span><span>${st.count}/${probs.length}</span></div>
       ${probs.map(p => `<a class="pitem st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}" href="#/l/${lesson.key}/${p.idx}" ${p.idx === prob.idx ? 'aria-current="page"' : ''}>
         <span class="ck"></span><span class="pt"><b>${stageLabelH(p)}</b><span>${esc(p.stage === 'demo' ? T('stage.demoSub') : themeName(p, L()))}</span></span></a>`).join('')}
+      <a class="pl-all small" href="#/problems/all">${I.steps}${H('pl.open')}</a>
       ${st.done ? `<div class="done-banner">✓ ${H(st.ex ? 'ex.doneBanner' : 'lesson.done')}</div>` : `<div class="rule">${H(probs.some(p => p.fmt) ? 'lesson.ruleAll' : lesson.kind === 'quiz' ? 'lesson.ruleQuiz' : stagesOf(lesson).includes('order') ? 'lesson.rule' : 'lesson.ruleNoOrder')}</div>`}
     </nav>
     ${st.done ? '' : exLinkHTML(lesson)}
@@ -619,6 +623,7 @@ function sessionHTML() {
   if (kind === 'battle') return battleHTML();
   if (kind === 'basics') return basicsHTML();
   if (kind === 'bsmix') return bsMixHTML();
+  if (kind === 'retry') return retryHTML();
   if (!S.session || S.session.kind !== kind || (kind === 'drill' && S.session.key !== S.route.key)) startSession(kind);
   const ses = S.session;
   document.title = `${T(kind === 'review' ? 'nav.review' : kind === 'drill' ? 'drill.title' : 'mix.title')} · SQL Practice`;
@@ -1189,6 +1194,68 @@ function reviewDoneHTML(ses) {
         <div class="rv-what"><small class="muted">${H('lesson.of', { a: lesson.no })} · ${lessonTitleHTML(lesson, L())}</small><b>${patNameHTML(p.lesson, p.topic)}</b></div>
         ${m ? `${ladderOf(lesson).length > 1 ? ladderHTML(lesson, m.to) : ''}<span class="rv-next muted small">${daysText(m.due)}</span>` : ''}</div>`; }).join('')}</section></main>`;
 }
+/* ---------- 問題リスト: every lesson problem with its mark, the ones missed (newest first), the battles' problems ---------- */
+/** a lesson problem's mark: ok (right), miss (wrong, not right yet), fixed (wrong once, right later), none */
+const plMark = p => { const w = (S.progress.wrong || {})[p.id] || 0, ok = isSolved(p.id); return ok ? (w ? 'fixed' : 'ok') : w ? 'miss' : 'none'; };
+function plLessons() {   // [{ l, probs: [{ p, mark, href }] }] in the class's order (its lessons first)
+  const assigned = S.klass ? (S.klass.lessons || []).filter(k => LESSON_BY_KEY[k]) : [];
+  return LESSONS.map(l => { const probs = problemsOf(l).map(p => ({ p, mark: plMark(p), href: assigned.includes(l.key) ? liveHash(p) : `#/l/${l.key}/${p.idx}` })); return { l, probs, assigned: assigned.includes(l.key) }; });
+}
+function problemsHTML() {
+  document.title = `${T('pl.title')} · SQL Practice`;
+  const ls = plLessons(), wrongAt = S.progress.wrongAt || {};
+  const missed = ls.flatMap(x => x.probs.filter(q => q.mark === 'miss' || q.mark === 'fixed').map(q => Object.assign({ l: x.l, at: wrongAt[q.p.id] || 0 }, q)));
+  const bl = battleLists(), bMiss = bl.reduce((n, B) => n + B.items.filter(x => x.st === 'wrong' || x.st === 'skip').length, 0);
+  const nMiss = missed.filter(q => q.mark === 'miss').length;
+  const f = S.route.f || (nMiss || bMiss ? 'miss' : 'all');
+  const tab = (k, n) => `<a class="seg-b ${f === k ? 'on' : ''}" href="#/problems/${k}">${H('pl.tab.' + k)}${n != null ? ` <b>${n}</b>` : ''}</a>`;
+  const row = q => `<li class="pl-row st-${q.mark}"><span class="pl-st">${H('pl.mk.' + q.mark)}</span><span class="pl-name"><span class="lesson-num">${q.l.no}</span><span>${lessonTitleHTML(q.l, L())} · ${stageLabelH(q.p)} <span class="muted small">${esc(q.p.stage === 'demo' ? '' : themeName(q.p, L()))}</span></span></span>
+    ${q.at ? `<span class="pl-when muted small">${esc(plWhen(q.at))}</span>` : ''}<a class="btn btn-ghost btn-xs" href="${q.href}">${I.repeat}${H('pl.retry')}</a></li>`;
+  let body = '';
+  if (f === 'miss') {
+    const open = missed.filter(q => q.mark === 'miss').sort((a, b) => b.at - a.at), fixed = missed.filter(q => q.mark === 'fixed').sort((a, b) => b.at - a.at);
+    const bOpen = bl.map(B => ({ B, items: B.items.filter(x => (x.st === 'wrong' || x.st === 'skip')) })).filter(x => x.items.length);
+    body = `${open.length ? `<section class="card pl-sec"><h2>${H('pl.lessonMiss', { n: open.length })}</h2><ol class="pl-rows">${open.map(row).join('')}</ol></section>` : ''}
+      ${bOpen.map(({ B, items }) => `<section class="card pl-sec"><h2>${H('pl.battleMiss', { d: plWhen(B.at), n: items.length })}</h2><ol class="pl-rows">${items.map(x => plRowHTML(B.bid, x)).join('')}</ol>
+        <div class="row-btns left"><button type="button" class="btn btn-primary btn-sm" data-act="plRetry" data-bid="${esc(B.bid)}">${I.repeat}${H('pl.retryBad', { n: items.length })}</button></div></section>`).join('')}
+      ${fixed.length ? `<details class="card pl-sec pl-fixed"><summary><b>${H('pl.lessonFixed', { n: fixed.length })}</b></summary><ol class="pl-rows">${fixed.map(row).join('')}</ol></details>` : ''}
+      ${!open.length && !bOpen.length ? `<section class="card empty"><div class="empty-icon">${I.check}</div><p>${H('pl.noMiss')}</p></section>` : ''}`;
+  } else if (f === 'battle') {
+    body = bl.length ? bl.map(B => `<section class="card pl-sec"><h2>${H('pl.battleOf', { d: plWhen(B.at), n: B.items.length })}</h2><ol class="pl-rows">${B.items.map(x => plRowHTML(B.bid, x)).join('')}</ol></section>`).join('')
+      : `<section class="card empty"><p class="muted">${H('pl.noBattle')}</p></section>`;
+  } else {
+    body = CHAPTERS.map(ch => { const xs = ls.filter(x => x.l.ch === ch.key); if (!xs.length) return '';
+      return `<section class="card pl-ch" style="--cc:var(--c-${ch.key})"><h2>${rubyHTML(raw('ch.' + ch.key, L()))}</h2>${xs.map(x => `<div class="pl-lesson"><a class="pl-lname" href="#/l/${x.l.key}/0"><span class="lesson-num">${x.l.no}</span><span>${lessonTitleHTML(x.l, L())}</span>${x.assigned ? `<span class="tag">${H('nav.assign')}</span>` : ''}</a>
+        <div class="pl-chips">${x.probs.map(q => `<a class="pl-chip mk-${q.mark}" href="${q.href}" title="${esc(T('pl.mk.' + q.mark))} · ${esc(stageLabelT(q.p))}">${q.p.idx + 1}</a>`).join('')}</div></div>`).join('')}</section>`; }).join('');
+  }
+  return `<main class="wrap narrow pl-page"><h1 class="page-title">${I.steps} ${H('pl.title')}</h1><p class="muted">${H('pl.lead')}</p>
+    <div class="seg pl-tabs">${tab('miss', nMiss + bMiss)}${tab('all', null)}${tab('battle', bl.length || null)}</div>
+    ${f === 'all' ? `<p class="pl-legend small">${['ok', 'fixed', 'miss', 'none'].map(k => `<span class="pl-chip mk-${k}">1</span> ${H('pl.mk.' + k)}`).join('　')}</p>` : ''}
+    ${body}</main>`;
+}
+const plWhen = at => { if (!at) return ''; try { return new Date(at).toLocaleString(htmlLang(L()) === 'my' ? 'en' : htmlLang(L()), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
+const stageLabelT = p => String(stageLabelH(p)).replace(/<[^>]+>/g, '');
+/** やり直し: the problems given by 問題リスト or the battle's list (S.session.kind === 'retry'), not for points */
+function retryHTML() {
+  const ses = S.session && S.session.kind === 'retry' ? S.session : null;
+  document.title = `${T('pl.retryTitle')} · SQL Practice`;
+  if (!ses || !ses.items.length) return `<main class="wrap narrow"><section class="card empty"><div class="empty-icon">${I.repeat}</div><h1>${H('pl.retryTitle')}</h1><p class="muted">${H('pl.retryNone')}</p><div class="row-btns"><a class="btn btn-primary" href="#/problems">${H('pl.title')}</a></div></section></main>`;
+  if (ses.i >= ses.items.length) {
+    const ok = Object.values(ses.done).filter(Boolean).length;
+    return `<main class="wrap narrow"><section class="card empty"><div class="empty-icon">${I.fire}</div><h1>${H('pl.retryDone')}</h1><p class="big-score">${ok} / ${ses.items.length}</p>
+      <div class="row-btns"><a class="btn btn-primary" href="${esc(ses.back || '#/problems')}">${H(ses.back === '#/battle' ? 'pl.backBattle' : 'pl.backList')}</a><a class="btn btn-ghost" href="#/problems">${H('pl.title')}</a></div></section></main>`;
+  }
+  const prob = ses.items[ses.i], lesson = LESSON_BY_KEY[prob.lesson];
+  return `<main class="wrap">
+    <div class="session-head"><h1>${I.repeat} ${H('pl.retryTitle')}</h1>
+      <div class="session-progress"><span>${ses.i + 1} / ${ses.items.length}</span><div class="bar"><i style="width:${Math.round(ses.i / ses.items.length * 100)}%"></i></div></div></div>
+    <div class="session-layout">
+      <aside class="card side-card" style="--cc:var(--c-${lesson.ch})"><div class="chap">${H('lesson.of', { a: lesson.no })}</div><h2>${lessonTitleHTML(lesson, L())}</h2>
+        ${prob.retry ? `<p class="muted small">${H('pl.fromBattle', { t: T('qb.type.' + prob.retry.type) })}</p>` : ''}
+        <details class="point-d"><summary>${H('lesson.point')}</summary><div class="point">${withGloss(bi(`L.${lesson.key}.point`, null, 'div'))}</div></details></aside>
+      <div class="main" id="ws">${workspaceHTML(prob)}</div>
+    </div></main>`;
+}
 function masteryHTML() {
   document.title = `${T('nav.review')} · SQL Practice`;
   const t = today(); let all = 0, got = 0;
@@ -1199,7 +1266,9 @@ function masteryHTML() {
         <div class="rv-cells">${lv.map(x => { const due = done && !!(x.st && x.st.n && x.st.due <= t), level = done ? x.level : 0;
           return `<span class="rv-cell lv${level} ${due ? 'due' : ''}" tabindex="0"><i></i><span class="rv-tip"><b>${lv.length > 1 ? patNameHTML(l.key, x.topic) : H(LV_KEYS[level])}</b>${lv.length > 1 ? `<small>${H(LV_KEYS[level])}</small>` : ''}${done && x.st && x.st.n && !due ? `<small>${daysText(x.st.due)}</small>` : ''}${done ? '' : `<small>${H('rv.notDone')}</small>`}</span></span>`; }).join('')}</div></div>`; }).join('')}</section>`; }).join('');
   const due = reviewCount();
+  const nMiss = LESSONS.reduce((n, l) => n + problemsOf(l).filter(p => plMark(p) === 'miss').length, 0) + battleLists().reduce((n, B) => n + B.items.filter(x => x.st === 'wrong' || x.st === 'skip').length, 0);
   return `<main class="wrap rv-map"><h1 class="page-title">${H('nav.review')}</h1><p class="muted">${H('rv.mapSub')}</p>
+    <a class="card pl-link" href="#/problems"><span class="drill-ic">${I.steps}</span><span><b>${H('pl.open')}</b><small class="muted">${H('pl.openSub')}</small></span>${nMiss ? `<span class="pl-badge">${H('pl.tab.miss')} ${nMiss}</span>` : ''}${I.next}</a>
     <section class="card rv-now">${due ? `<b>${H('rv.today', { n: due })}</b><a class="btn btn-primary" href="#/review">${I.repeat}${H('rv.start')}</a>` : `<div><b>${H('review.none')}</b><p class="muted small">${H('review.noneSub')}</p></div>`}</section>
     <h2 class="home-h">${H('rv.map')}</h2>
     <div class="card rv-top"><div class="rv-total"><b>${got}<small> / ${all}</small></b><span>${H('rv.masteredN')}</span><div class="bar"><i style="width:${all ? Math.round(got / all * 100) : 0}%"></i></div></div>
@@ -2387,7 +2456,8 @@ function record(prob, ok, run, sql) {
         if (markRound(prob.id) && !before && stateOf(lesson).done) run.lessonDone = true;
       }
       bumpStreak(S.progress);
-    } else S.progress.wrong[prob.id] = (S.progress.wrong[prob.id] || 0) + 1;
+      if (prob.retry) retryDone(prob.retry);   // a battle's problem done again
+    } else { S.progress.wrong[prob.id] = (S.progress.wrong[prob.id] || 0) + 1; if (!prob.retry && prob.kind !== 'review' && prob.kind !== 'drill') { S.progress.wrongAt = S.progress.wrongAt || {}; S.progress.wrongAt[prob.id] = Date.now(); } }   // when (問題リスト: the newest first)
     if (ok && /^task:/.test(prob.id) && Number.isInteger(prob.tn)) taskMark(prob.id.split(':')[1], prob.tn);   // the assignment: solved (also on a second try)
     if (S.route.view === 'session' && S.session && S.session.done[prob.id] === undefined) {
       S.session.done[prob.id] = ok;
@@ -2599,6 +2669,10 @@ const actions = {
   cqNext() { if (S.cq) { S.cq.i++; render(); window.scrollTo(0, 0); } },
   cqAgain() { S.cq = null; render(); window.scrollTo(0, 0); },
   levelMore() { S.session = null; render(); window.scrollTo(0, 0); },
+  plRetry(el) {   // 問題リスト: a battle's missed problems, one round
+    const B = battleLists().find(x => x.bid === el.dataset.bid); if (!B) return;
+    retryStart(B.items.filter(x => x.st === 'wrong' || x.st === 'skip').map(x => retryOf(B.bid, x)).filter(Boolean), '#/problems/miss');
+  },
   sessionNext() {
     const ses = S.session;
     if (ses && ses.kind === 'level' && ses.sub === 'test' && ses.i < ses.items.length) {   // the placement test: no answer = wrong; the next problem fits the answers so far
