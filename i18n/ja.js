@@ -2808,7 +2808,7 @@ export default {
   "qb.wait": "先生がスタートするまで待ちましょう。制限時間は {m} 分です。",
   "qb.avgNote": "チームの得点は、参加した人の平均点です（人数が少ないチームも不利になりません）。",
   "qb.soon": "まもなくスタート！",
-  "qb.pick": "問題の種類を選ぼう。難しいほど高得点！",
+  "qb.pick": "問題の種類を選ぼう。時間のかかる問題ほど高得点！",
   "qb.pickNote": "正解 {n} 問。時間いっぱいまで、何度でも選べます。",
   "qb.choiceQ": "この問題の正しいSQLはどれ？",
   "qb.choiceOnce": "答えられるのは1回だけです。",
@@ -3525,5 +3525,8 @@ export default {
   "raid.skin.t.mummy": "ミイラ先生",
   "raid.skin.t.ghost": "おばけ先生",
   "raid.skin.t.alien": "宇宙人先生",
-  "raid.skin.t.dino": "恐竜先生"
+  "raid.skin.t.dino": "恐竜先生",
+  "qb.waitRule": "4択でまちがえると、次の問題まで {n} 秒お休みです。",
+  "qb.waitNote": "4択でまちがえたので、あと {n} 秒お休み。この間に見直そう！",
+  "qb.waitToast": "4択でまちがえたので、あと {n} 秒待ってね"
 };

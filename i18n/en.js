@@ -2808,7 +2808,7 @@ export default {
   "qb.wait": "Wait for your teacher to start. The time limit is {m} min.",
   "qb.avgNote": "A team's score is the average of the members who take part (a smaller team is not behind).",
   "qb.soon": "Starting now!",
-  "qb.pick": "Pick a kind of problem. The harder, the more points!",
+  "qb.pick": "Pick a kind of problem. The longer it takes, the more points!",
   "qb.pickNote": "{n} right so far. Pick as many as you like until the time is up.",
   "qb.choiceQ": "Which SQL is right for this problem?",
   "qb.choiceOnce": "You have one try.",
@@ -3525,5 +3525,8 @@ export default {
   "raid.skin.t.mummy": "Mummy Teacher",
   "raid.skin.t.ghost": "Ghost Teacher",
   "raid.skin.t.alien": "Alien Teacher",
-  "raid.skin.t.dino": "Dino Teacher"
+  "raid.skin.t.dino": "Dino Teacher",
+  "qb.waitRule": "A wrong answer in multiple choice: wait {n} seconds before the next problem.",
+  "qb.waitNote": "Missed the choice: next problem in {n} s. Read the explanation!",
+  "qb.waitToast": "Wait {n} more seconds after a wrong choice"
 };

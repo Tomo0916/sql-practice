@@ -10,7 +10,7 @@ import { today } from './store.js';
 import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET , raidGim, raidWeak, raidSeal, raidHero, raidAtkAt, raidNextAtk, RAID_GIM } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
@@ -123,6 +123,13 @@ function nextPop() { const x = popQ.shift(); if (!x) { popBusy = false; return; 
 const weakNow = b => { const lr = LIVE && LIVE.bid === b.id && LIVE.raid; return lr && lr.weak ? lr.weak.t : raidWeak(b, nowMs()); };
 const sealNow = b => { const x = raidSeal(b, nowMs()); return x ? { t: x.type, left: x.until - nowMs() } : (LIVE && LIVE.bid === b.id && LIVE.raid && LIVE.raid.seal) || null; };
 /** the type buttons: the weak one marked ×2, the sealed one off for its seconds */
+/** after a wrong 4択: the time left before the next problem (0 = free) */
+const waitLeft = () => Math.max(0, (Q && Q.waitUntil ? Q.waitUntil : 0) - Date.now());
+function waitPaint(b) {
+  const left = qbPhase(b) === 'run' ? waitLeft() : 0, note = document.getElementById('qb-wait');
+  document.querySelectorAll('.qb-type[data-qb-type]').forEach(bt => { bt.classList.toggle('waiting', !!left); if (left) bt.disabled = true; else if (!(b.mode === 'raid' && raidGim(b))) bt.disabled = false; });
+  if (note) { note.hidden = !left; if (left) note.innerHTML = H('qb.waitNote', { n: Math.ceil(left / 1000) }); }
+}
 function trickPaint(b) {
   if (b.mode !== 'raid' || !raidGim(b)) return;
   const on = qbPhase(b) === 'run' && !(LIVE && LIVE.raid && LIVE.raid.out);   // the boss (or the class) is down: no more tricks
@@ -273,7 +280,8 @@ export function battleCurrent() {
 function pick(type) {
   const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type] || !joinedHere(b)) return;
   if (b.mode === 'raid' && raidGim(b)) { const sl = sealNow(b); if (sl && sl.t === type) { C.toast(T('raid.sealedToast', { t: typeName(type) })); return; } }
-  const r = rec(b), s = session(b);
+  const r = rec(b), s = session(b), wait = waitLeft();
+  if (wait) { C.toast(T('qb.waitToast', { n: Math.ceil(wait / 1000) })); return; }
   const prob = qbProblem(C.S.engine, b.lessons, type, `${b.id}|${myNick()}`, r.n);
   r.n++; C.save();
   if (!prob) { C.toast(T('qb.noProblem')); return; }
@@ -331,6 +339,7 @@ function ensureTick() {
     const b = qbOf(C.S.klass);
     if (!(C.S.route.view === 'session' && C.S.route.kind === 'battle') || !b) { clearInterval(tick); tick = null; lastPhase = null; fxOff(); fxLast = 0; return; }
     if (b.mode === 'raid') { raidFx(b); trickPaint(b); } else if (qbPhase(b) !== 'run') fxDanger(null);
+    waitPaint(b);
     const ph = qbPhase(b);
     if (ph !== lastPhase) { lastPhase = ph; C.render(); return; }
     const el = document.getElementById('qb-time');
@@ -424,10 +433,12 @@ function raidWaitHTML(b) {
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li>${raidGim(b) ? `<li>${H('raid.r.gim')}</li>${b.boss === 'teacher' ? `<li>${H('raid.r.gimT')}</li>` : ''}` : ''}<li>${H('raid.r.end')}</li></ul></div></div>`;
 }
 const rulesHTML = b => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H(qbTypeDKey(b, k))}</small></div>`).join('')}</div>
+    <p class="muted small">${H('qb.waitRule', { n: QB_WRONG_WAIT / 1000 })}</p>
     <p class="muted small">${H('qb.avgNote')}</p>`;
 function pickHTML(b, r) {
   return `<section class="card qb-pick"><h2>${H('qb.pick')}</h2>
       <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H(qbTypeDKey(b, k))}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
+      <p class="qb-wait" id="qb-wait" ${waitLeft() ? '' : 'hidden'}>${waitLeft() ? H('qb.waitNote', { n: Math.ceil(waitLeft() / 1000) }) : ''}</p>
       <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p>${pyStatHTML(b)}</section>`;
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
@@ -658,7 +669,7 @@ if (typeof document !== 'undefined') {
       const prob = Q.items[Q.i]; if (!prob || prob.qbType !== 'choice' || Q.picked[prob.id] !== undefined) return;
       const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.choice.options[i];
       Q.picked[prob.id] = i;
-      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); noteMiss(b, prob, { sql: opt }); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
+      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; Q.waitUntil = Date.now() + QB_WRONG_WAIT; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); noteMiss(b, prob, { sql: opt }); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
       if (ok) qbAnswer(prob, true, null, opt);
       else if (prob.py && pyState() === 'ready') {   // Python: another option may give the same result (then it is right too)
         Q.pyRes[prob.id] = { st: 'wait' };
