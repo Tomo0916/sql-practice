@@ -3509,5 +3509,21 @@ export default {
   "acc.noDays": "まだ アクセスの {記録|きろく}が ありません。",
   "hero.aiSp": "{指示文|しじぶん}に {入|はい}る {特別|とくべつ}な {色|いろ}：",
   "hero.aiSpNone": "まだ {特別|とくべつ}な {色|いろ}は ないので、AIは ふつうの {色|いろ}だけで かきます。",
-  "hero.aiSpNext": "（トロフィー {n}{個|こ}で {name} も {使|つか}えます）"
+  "hero.aiSpNext": "（トロフィー {n}{個|こ}で {name} も {使|つか}えます）",
+  "raid.skin.t.knight": "きし せんせい",
+  "raid.skin.t.pirate": "かいぞく せんせい",
+  "raid.skin.t.samurai": "さむらい せんせい",
+  "raid.skin.t.king": "おうさま せんせい",
+  "raid.skin.t.chef": "シェフ せんせい",
+  "raid.skin.t.astro": "うちゅうひこうし せんせい",
+  "raid.skin.t.vampire": "きゅうけつき せんせい",
+  "raid.skin.t.santa": "サンタ せんせい",
+  "raid.skin.t.sage": "だいけんじゃ せんせい",
+  "raid.skin.t.cat": "ネコ せんせい",
+  "raid.skin.t.hacker": "ハッカー せんせい",
+  "raid.skin.t.doctor": "はかせ せんせい",
+  "raid.skin.t.mummy": "ミイラ せんせい",
+  "raid.skin.t.ghost": "おばけ せんせい",
+  "raid.skin.t.alien": "うちゅうじん せんせい",
+  "raid.skin.t.dino": "きょうりゅう せんせい"
 };

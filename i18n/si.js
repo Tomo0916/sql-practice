@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "තවම ප්‍රවේශ වාර්තා නැත.",
   "hero.aiSp": "උපදෙස්වලට ඇතුළත් විශේෂ වර්ණ:",
   "hero.aiSpNone": "තවම විශේෂ වර්ණ නැති නිසා AI සාමාන්‍ය වර්ණ පමණක් භාවිතා කරයි.",
-  "hero.aiSpNext": "(කුසලාන {n} කින් {name} ද)"
+  "hero.aiSpNext": "(කුසලාන {n} කින් {name} ද)",
+  "raid.skin.t.knight": "නයිට් ගුරුවරයා",
+  "raid.skin.t.pirate": "මුහුදු කොල්ලකාර ගුරුවරයා",
+  "raid.skin.t.samurai": "සමුරායි ගුරුවරයා",
+  "raid.skin.t.king": "රජ ගුරුවරයා",
+  "raid.skin.t.chef": "සූපවේදී ගුරුවරයා",
+  "raid.skin.t.astro": "අභ්‍යවකාශගාමී ගුරුවරයා",
+  "raid.skin.t.vampire": "වැම්පයර් ගුරුවරයා",
+  "raid.skin.t.santa": "නත්තල් සීයා ගුරුවරයා",
+  "raid.skin.t.sage": "මහා ඍෂි ගුරුවරයා",
+  "raid.skin.t.cat": "පූසා ගුරුවරයා",
+  "raid.skin.t.hacker": "හැකර් ගුරුවරයා",
+  "raid.skin.t.doctor": "විද්‍යාඥ ගුරුවරයා",
+  "raid.skin.t.mummy": "මමී ගුරුවරයා",
+  "raid.skin.t.ghost": "අවතාර ගුරුවරයා",
+  "raid.skin.t.alien": "පිටසක්වල ගුරුවරයා",
+  "raid.skin.t.dino": "ඩයිනෝසෝර ගුරුවරයා"
 };

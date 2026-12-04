@@ -3509,5 +3509,21 @@ export default {
   "acc.noDays": "まだアクセスの記録がありません。",
   "hero.aiSp": "指示文に入る特別な色：",
   "hero.aiSpNone": "まだ特別な色はないので、AIはふつうの色だけで描きます。",
-  "hero.aiSpNext": "（トロフィー {n} 個で {name} も使えます）"
+  "hero.aiSpNext": "（トロフィー {n} 個で {name} も使えます）",
+  "raid.skin.t.knight": "騎士先生",
+  "raid.skin.t.pirate": "海賊先生",
+  "raid.skin.t.samurai": "侍先生",
+  "raid.skin.t.king": "王様先生",
+  "raid.skin.t.chef": "シェフ先生",
+  "raid.skin.t.astro": "宇宙飛行士先生",
+  "raid.skin.t.vampire": "吸血鬼先生",
+  "raid.skin.t.santa": "サンタ先生",
+  "raid.skin.t.sage": "大賢者先生",
+  "raid.skin.t.cat": "ネコ先生",
+  "raid.skin.t.hacker": "ハッカー先生",
+  "raid.skin.t.doctor": "博士先生",
+  "raid.skin.t.mummy": "ミイラ先生",
+  "raid.skin.t.ghost": "おばけ先生",
+  "raid.skin.t.alien": "宇宙人先生",
+  "raid.skin.t.dino": "恐竜先生"
 };

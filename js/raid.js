@@ -266,7 +266,7 @@ export const RAID_SPRITES = {
 /* ---------- the looks of the bosses (b.skin): the first two (16 × 16) and raid-art.js (24 × 24) ---------- */
 export const RAID_SKINS = {
   cpu: ['dragon', 'd.fire', 'd.ice', 'd.dark', 'd.mech', ...['basics', 'filter', 'sort', 'change', 'agg', 'func', 'sub', 'join', 'analysis', 'py'].flatMap(ch => [`c.${ch}.0`, `c.${ch}.1`])],
-  teacher: ['maou', 't.witch', 't.robot', 't.ninja']
+  teacher: ['maou', 't.witch', 't.robot', 't.ninja', 't.knight', 't.pirate', 't.samurai', 't.king', 't.chef', 't.astro', 't.vampire', 't.santa', 't.sage', 't.cat', 't.hacker', 't.doctor', 't.mummy', 't.ghost', 't.alien', 't.dino']
 };
 export const RAID_DRAGONS = ['dragon', 'd.fire', 'd.ice', 'd.dark', 'd.mech'];   // the mixed battles' pool
 /** the look of a battle's boss (a valid one for its kind, or the first look) */

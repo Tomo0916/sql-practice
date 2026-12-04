@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "Belum ada catatan akses.",
   "hero.aiSp": "Warna spesial dalam instruksi:",
   "hero.aiSpNone": "Belum ada warna spesial, jadi AI hanya memakai warna biasa.",
-  "hero.aiSpNext": "(berikutnya: {name} pada {n} trofi)"
+  "hero.aiSpNext": "(berikutnya: {name} pada {n} trofi)",
+  "raid.skin.t.knight": "Guru Ksatria",
+  "raid.skin.t.pirate": "Guru Bajak Laut",
+  "raid.skin.t.samurai": "Guru Samurai",
+  "raid.skin.t.king": "Guru Raja",
+  "raid.skin.t.chef": "Guru Koki",
+  "raid.skin.t.astro": "Guru Astronaut",
+  "raid.skin.t.vampire": "Guru Vampir",
+  "raid.skin.t.santa": "Guru Sinterklas",
+  "raid.skin.t.sage": "Guru Pertapa Agung",
+  "raid.skin.t.cat": "Guru Kucing",
+  "raid.skin.t.hacker": "Guru Peretas",
+  "raid.skin.t.doctor": "Guru Profesor",
+  "raid.skin.t.mummy": "Guru Mumi",
+  "raid.skin.t.ghost": "Guru Hantu",
+  "raid.skin.t.alien": "Guru Alien",
+  "raid.skin.t.dino": "Guru Dino"
 };

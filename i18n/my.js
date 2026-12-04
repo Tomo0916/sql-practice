@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "ဝင်ရောက်မှု မှတ်တမ်း မရှိသေးပါ။",
   "hero.aiSp": "ညွှန်ကြားချက်တွင် ပါမည့် အထူးအရောင်များ:",
   "hero.aiSpNone": "အထူးအရောင် မရှိသေးသဖြင့် AI သည် ရိုးရိုးအရောင်များသာ သုံးမည်။",
-  "hero.aiSpNext": "(ဆုဖလား {n} ခုဖြင့် {name} လည်း)"
+  "hero.aiSpNext": "(ဆုဖလား {n} ခုဖြင့် {name} လည်း)",
+  "raid.skin.t.knight": "သူရဲကောင်းဆရာ",
+  "raid.skin.t.pirate": "ပင်လယ်ဓားပြဆရာ",
+  "raid.skin.t.samurai": "ဆာမူရိုင်းဆရာ",
+  "raid.skin.t.king": "ဘုရင်ဆရာ",
+  "raid.skin.t.chef": "စားဖိုမှူးဆရာ",
+  "raid.skin.t.astro": "အာကာသယာဉ်မှူးဆရာ",
+  "raid.skin.t.vampire": "သွေးစုပ်ဖုတ်ဆရာ",
+  "raid.skin.t.santa": "ဆန်တာဆရာ",
+  "raid.skin.t.sage": "ပညာရှိကြီးဆရာ",
+  "raid.skin.t.cat": "ကြောင်ဆရာ",
+  "raid.skin.t.hacker": "ဟက်ကာဆရာ",
+  "raid.skin.t.doctor": "ပါမောက္ခဆရာ",
+  "raid.skin.t.mummy": "မမီဆရာ",
+  "raid.skin.t.ghost": "သရဲဆရာ",
+  "raid.skin.t.alien": "ဂြိုဟ်သားဆရာ",
+  "raid.skin.t.dino": "ဒိုင်နိုဆောဆရာ"
 };

@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "এখনও কোনো অ্যাক্সেস রেকর্ড নেই।",
   "hero.aiSp": "নির্দেশে থাকা বিশেষ রং:",
   "hero.aiSpNone": "এখনও বিশেষ রং নেই, তাই AI শুধু সাধারণ রং ব্যবহার করবে।",
-  "hero.aiSpNext": "({n}টি ট্রফিতে {name}ও)"
+  "hero.aiSpNext": "({n}টি ট্রফিতে {name}ও)",
+  "raid.skin.t.knight": "নাইট শিক্ষক",
+  "raid.skin.t.pirate": "জলদস্যু শিক্ষক",
+  "raid.skin.t.samurai": "সামুরাই শিক্ষক",
+  "raid.skin.t.king": "রাজা শিক্ষক",
+  "raid.skin.t.chef": "শেফ শিক্ষক",
+  "raid.skin.t.astro": "নভোচারী শিক্ষক",
+  "raid.skin.t.vampire": "ভ্যাম্পায়ার শিক্ষক",
+  "raid.skin.t.santa": "সান্তা শিক্ষক",
+  "raid.skin.t.sage": "মহাজ্ঞানী শিক্ষক",
+  "raid.skin.t.cat": "বিড়াল শিক্ষক",
+  "raid.skin.t.hacker": "হ্যাকার শিক্ষক",
+  "raid.skin.t.doctor": "বিজ্ঞানী শিক্ষক",
+  "raid.skin.t.mummy": "মমি শিক্ষক",
+  "raid.skin.t.ghost": "ভূত শিক্ষক",
+  "raid.skin.t.alien": "এলিয়েন শিক্ষক",
+  "raid.skin.t.dino": "ডাইনোসর শিক্ষক"
 };

@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "अहिलेसम्म पहुँच रेकर्ड छैन।",
   "hero.aiSp": "निर्देशनमा राखिने विशेष रङ:",
   "hero.aiSpNone": "अहिले विशेष रङ छैन, त्यसैले AI ले सामान्य रङ मात्र प्रयोग गर्छ।",
-  "hero.aiSpNext": "({n} ट्रफीमा {name} पनि)"
+  "hero.aiSpNext": "({n} ट्रफीमा {name} पनि)",
+  "raid.skin.t.knight": "योद्धा शिक्षक",
+  "raid.skin.t.pirate": "समुद्री डाकू शिक्षक",
+  "raid.skin.t.samurai": "सामुराई शिक्षक",
+  "raid.skin.t.king": "राजा शिक्षक",
+  "raid.skin.t.chef": "भान्से शिक्षक",
+  "raid.skin.t.astro": "अन्तरिक्ष यात्री शिक्षक",
+  "raid.skin.t.vampire": "पिशाच शिक्षक",
+  "raid.skin.t.santa": "सान्ता शिक्षक",
+  "raid.skin.t.sage": "महाज्ञानी शिक्षक",
+  "raid.skin.t.cat": "बिरालो शिक्षक",
+  "raid.skin.t.hacker": "ह्याकर शिक्षक",
+  "raid.skin.t.doctor": "वैज्ञानिक शिक्षक",
+  "raid.skin.t.mummy": "ममी शिक्षक",
+  "raid.skin.t.ghost": "भूत शिक्षक",
+  "raid.skin.t.alien": "एलियन शिक्षक",
+  "raid.skin.t.dino": "डायनासोर शिक्षक"
 };

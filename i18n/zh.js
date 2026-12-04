@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "还没有访问记录。",
   "hero.aiSp": "指示中包含的特殊颜色：",
   "hero.aiSpNone": "还没有特殊颜色，AI 只会用普通颜色绘制。",
-  "hero.aiSpNext": "（集齐 {n} 个奖杯可使用 {name}）"
+  "hero.aiSpNext": "（集齐 {n} 个奖杯可使用 {name}）",
+  "raid.skin.t.knight": "骑士老师",
+  "raid.skin.t.pirate": "海盗老师",
+  "raid.skin.t.samurai": "武士老师",
+  "raid.skin.t.king": "国王老师",
+  "raid.skin.t.chef": "厨师老师",
+  "raid.skin.t.astro": "宇航员老师",
+  "raid.skin.t.vampire": "吸血鬼老师",
+  "raid.skin.t.santa": "圣诞老人老师",
+  "raid.skin.t.sage": "大贤者老师",
+  "raid.skin.t.cat": "猫咪老师",
+  "raid.skin.t.hacker": "黑客老师",
+  "raid.skin.t.doctor": "博士老师",
+  "raid.skin.t.mummy": "木乃伊老师",
+  "raid.skin.t.ghost": "幽灵老师",
+  "raid.skin.t.alien": "外星人老师",
+  "raid.skin.t.dino": "恐龙老师"
 };
