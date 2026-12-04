@@ -2761,3 +2761,38 @@ body.map-full .map-card { bottom: 12px; }
 /* a wrong 4択: a short wait before the next problem */
 .qb-wait { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--warn-soft, #fff4d6); color: var(--warn, #8a5a00); font-weight: 700; text-align: center; }
 .qb-type.waiting { opacity: .45; }
+
+/* ---------- the teacher's battle screen while it runs (2026-12-04) ---------- */
+.class-head.compact { padding: 10px 18px; gap: 10px 18px; }
+.class-head.compact h1 { font-size: 1.15rem; margin: 0; }
+.class-head.compact .lbox, .class-head.compact .tbox, .class-head.compact .class-actions { display: none; }
+.class-head.compact .code-big { padding: 4px 12px; }
+.class-head.compact .code-big b { font-size: 1.3rem; }
+.class-head.compact .code-big small, .class-head.compact .code-big span { display: none; }
+.qb-stage.run > .qbt-top { position: sticky; top: 0; z-index: 5; background: var(--surface); margin: -6px -6px 12px; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+.qbt-ctl { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.qbt-ctl .qbt-stop { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+.qbt-watch { margin-top: 16px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--surface-2); }
+.qbt-watch > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.qbt-watch[open] > summary { margin-bottom: 8px; }
+.qbw-idle-n { padding: 1px 10px; border-radius: 999px; background: color-mix(in srgb, #e0a800 22%, var(--surface)); color: var(--ink); font-weight: 700; font-size: .85rem; }
+.qbw-types { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.qbw-type { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: .85rem; }
+.qbw-type.low { border-color: var(--bad); color: var(--bad); }
+.qbw-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; max-height: 320px; overflow: auto; }
+.qbw-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font-size: .9rem; min-width: 0; }
+.qbw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; width: 100%; padding-left: 2px; }
+.qbw-ok { font-size: .8rem; color: var(--ink-2); white-space: nowrap; }
+.qbw-list li.idle { border-color: #e0a800; background: color-mix(in srgb, #e0a800 10%, var(--surface)); }
+.qbw-nick { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qbw-pts { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qbw-ago { font-size: .78rem; color: var(--ink-3); white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto; }
+.qbw-flag { font-size: .75rem; font-weight: 700; color: var(--ink); background: color-mix(in srgb, #e0a800 28%, var(--surface)); border-radius: 999px; padding: 0 8px; white-space: nowrap; }
+/* the teacher's moves (先生がボス): one panel, the same size buttons */
+.raid-skills { display: block; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
+.raid-sk-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.raid-sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.raid-sk-grid .raid-sk { justify-content: center; min-height: 42px; margin: 0; }
+.raid-skills .raid-skills-t { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; margin-top: 8px; }
+.raid-skills-t .raid-sk-t { min-height: 34px; margin: 0; justify-content: center; }
+@media (max-width: 640px) { .raid-skills .raid-skills-t { grid-template-columns: repeat(2, minmax(0, 1fr)); } .raid-skills-t > b { grid-column: 1 / -1; } }

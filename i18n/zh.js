@@ -3527,5 +3527,15 @@ export default {
   "raid.skin.t.dino": "恐龙老师",
   "qb.waitRule": "选择题答错后，要等 {n} 秒才能做下一题。",
   "qb.waitNote": "选择题答错了，还要休息 {n} 秒。趁现在复习一下！",
-  "qb.waitToast": "选择题答错了，再等 {n} 秒"
+  "qb.waitToast": "选择题答错了，再等 {n} 秒",
+  "qb.tc.watch": "参赛者情况",
+  "qb.tc.idle": "停住了？",
+  "qb.tc.idleN": "停住的：{n}人",
+  "qb.tc.ago": "{n}秒前",
+  "qb.tc.notYet": "还没作答",
+  "qb.tc.okOf": "答对 {ok}/{n}",
+  "qb.tc.typeN": "{n}题",
+  "qb.tc.typeOk": "正确率{r}%",
+  "qb.tc.watchNone": "还没有人参加。",
+  "qb.tc.watchNote": "只显示在老师的画面上（放大显示时不出现）。{n}秒以上没作答的会标为“停住了”，可以去帮一下。"
 };
