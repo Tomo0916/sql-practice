@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "Chưa có lượt truy cập nào.",
   "hero.aiSp": "Màu đặc biệt trong lời nhắn:",
   "hero.aiSpNone": "Chưa có màu đặc biệt nên AI chỉ dùng màu thường.",
-  "hero.aiSpNext": "(tiếp theo: {name} khi có {n} cúp)"
+  "hero.aiSpNext": "(tiếp theo: {name} khi có {n} cúp)",
+  "raid.skin.t.knight": "Thầy Hiệp Sĩ",
+  "raid.skin.t.pirate": "Thầy Hải Tặc",
+  "raid.skin.t.samurai": "Thầy Samurai",
+  "raid.skin.t.king": "Thầy Vua",
+  "raid.skin.t.chef": "Thầy Đầu Bếp",
+  "raid.skin.t.astro": "Thầy Phi Hành Gia",
+  "raid.skin.t.vampire": "Thầy Ma Cà Rồng",
+  "raid.skin.t.santa": "Thầy Ông Già Noel",
+  "raid.skin.t.sage": "Thầy Đại Hiền Giả",
+  "raid.skin.t.cat": "Thầy Mèo",
+  "raid.skin.t.hacker": "Thầy Hacker",
+  "raid.skin.t.doctor": "Thầy Tiến Sĩ",
+  "raid.skin.t.mummy": "Thầy Xác Ướp",
+  "raid.skin.t.ghost": "Thầy Ma",
+  "raid.skin.t.alien": "Thầy Người Ngoài Hành Tinh",
+  "raid.skin.t.dino": "Thầy Khủng Long"
 };

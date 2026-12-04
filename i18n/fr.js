@@ -3508,5 +3508,21 @@ export default {
   "acc.noDays": "Aucun accès enregistré pour l’instant.",
   "hero.aiSp": "Couleurs spéciales dans les instructions :",
   "hero.aiSpNone": "Pas encore de couleur spéciale : l’IA n’utilisera que des couleurs normales.",
-  "hero.aiSpNext": "(prochaine : {name} à {n} trophées)"
+  "hero.aiSpNext": "(prochaine : {name} à {n} trophées)",
+  "raid.skin.t.knight": "Professeur Chevalier",
+  "raid.skin.t.pirate": "Professeur Pirate",
+  "raid.skin.t.samurai": "Professeur Samouraï",
+  "raid.skin.t.king": "Professeur Roi",
+  "raid.skin.t.chef": "Professeur Chef",
+  "raid.skin.t.astro": "Professeur Astronaute",
+  "raid.skin.t.vampire": "Professeur Vampire",
+  "raid.skin.t.santa": "Professeur Père Noël",
+  "raid.skin.t.sage": "Professeur Grand Sage",
+  "raid.skin.t.cat": "Professeur Chat",
+  "raid.skin.t.hacker": "Professeur Hacker",
+  "raid.skin.t.doctor": "Professeur Savant",
+  "raid.skin.t.mummy": "Professeur Momie",
+  "raid.skin.t.ghost": "Professeur Fantôme",
+  "raid.skin.t.alien": "Professeur Extraterrestre",
+  "raid.skin.t.dino": "Professeur Dino"
 };

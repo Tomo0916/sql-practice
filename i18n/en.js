@@ -3509,5 +3509,21 @@ export default {
   "acc.noDays": "No access recorded yet.",
   "hero.aiSp": "Special colours in the instructions:",
   "hero.aiSpNone": "No special colours yet, so the AI will use normal colours only.",
-  "hero.aiSpNext": "(next: {name}, trophies needed: {n})"
+  "hero.aiSpNext": "(next: {name}, trophies needed: {n})",
+  "raid.skin.t.knight": "Knight Teacher",
+  "raid.skin.t.pirate": "Pirate Teacher",
+  "raid.skin.t.samurai": "Samurai Teacher",
+  "raid.skin.t.king": "King Teacher",
+  "raid.skin.t.chef": "Chef Teacher",
+  "raid.skin.t.astro": "Astronaut Teacher",
+  "raid.skin.t.vampire": "Vampire Teacher",
+  "raid.skin.t.santa": "Santa Teacher",
+  "raid.skin.t.sage": "Great Sage Teacher",
+  "raid.skin.t.cat": "Cat Teacher",
+  "raid.skin.t.hacker": "Hacker Teacher",
+  "raid.skin.t.doctor": "Professor Teacher",
+  "raid.skin.t.mummy": "Mummy Teacher",
+  "raid.skin.t.ghost": "Ghost Teacher",
+  "raid.skin.t.alien": "Alien Teacher",
+  "raid.skin.t.dino": "Dino Teacher"
 };
