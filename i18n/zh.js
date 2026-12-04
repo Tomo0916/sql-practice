@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "请等老师开始。限时 {m} 分钟。",
   "qb.avgNote": "队伍得分是参加者的平均分（人数少的队伍也不吃亏）。",
   "qb.soon": "马上开始！",
-  "qb.pick": "选择题目类型。越花时间的题分越高！",
+  "qb.pick": "选择题目类型。越难分越高！",
   "qb.pickNote": "已答对 {n} 题。时间结束前可以一直选。",
   "qb.choiceQ": "这道题正确的SQL是哪个？",
   "qb.choiceOnce": "只能回答一次。",

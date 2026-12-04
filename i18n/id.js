@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "Tunggu guru memulai. Batas waktu {m} menit.",
   "qb.avgNote": "Skor tim adalah rata-rata anggota yang ikut (tim kecil tidak dirugikan).",
   "qb.soon": "Segera dimulai!",
-  "qb.pick": "Pilih jenis soal. Makin lama dikerjakan, makin banyak poin!",
+  "qb.pick": "Pilih jenis soal. Makin sulit, makin banyak poin!",
   "qb.pickNote": "{n} benar. Pilih sebanyak mungkin sampai waktu habis.",
   "qb.choiceQ": "SQL mana yang benar untuk soal ini?",
   "qb.choiceOnce": "Hanya satu kali.",
