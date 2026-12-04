@@ -3537,5 +3537,19 @@ export default {
   "qb.tc.typeN": "{n} câu",
   "qb.tc.typeOk": "đúng {r}%",
   "qb.tc.watchNone": "Chưa có ai tham gia.",
-  "qb.tc.watchNote": "Chỉ hiện trên màn hình của giáo viên (không hiện khi phóng to). Không trả lời {n} giây: đang dừng — hãy đến giúp."
+  "qb.tc.watchNote": "Chỉ hiện trên màn hình của giáo viên (không hiện khi phóng to). Không trả lời {n} giây: đang dừng — hãy đến giúp.",
+  "hero.box": "Bộ sưu tập của tôi ({n}/{m})",
+  "hero.boxNow": "Đang dùng",
+  "hero.boxLoad": "Sửa",
+  "hero.boxLoadTip": "Đưa hình này lên khung vẽ",
+  "hero.boxUse": "Dùng",
+  "hero.boxDel": "Xóa khỏi bộ sưu tập",
+  "hero.boxDelConfirm": "Xóa hình này khỏi bộ sưu tập?",
+  "hero.boxPut": "Lưu hình này vào bộ sưu tập",
+  "hero.boxPutDone": "Đã lưu vào bộ sưu tập",
+  "hero.boxHas": "Hình này đã có trong bộ sưu tập",
+  "hero.boxFull": "Bộ sưu tập đã đầy ({m}). Xóa một hình để lưu hình mới.",
+  "hero.boxNote": "Tối đa {m} hình. Lưu avatar cũng sẽ lưu ở đây; bấm “Dùng” để đổi bất cứ lúc nào. (Lưu trên trình duyệt này.)",
+  "hero.savedBox": "Đã lưu và thêm vào bộ sưu tập",
+  "hero.savedFull": "Đã lưu. Bộ sưu tập đầy ({m}) nên hình này chưa được thêm."
 };

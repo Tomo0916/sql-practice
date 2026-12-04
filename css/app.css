@@ -2796,3 +2796,16 @@ body.map-full .map-card { bottom: 12px; }
 .raid-skills .raid-skills-t { display: grid; grid-template-columns: 150px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; margin-top: 8px; }
 .raid-skills-t .raid-sk-t { min-height: 34px; margin: 0; justify-content: center; }
 @media (max-width: 640px) { .raid-skills .raid-skills-t { grid-template-columns: repeat(2, minmax(0, 1fr)); } .raid-skills-t > b { grid-column: 1 / -1; } }
+/* マイコレクション: the saved drawings (at most 5) */
+.av-box .av-slots { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.av-slot { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 4px; border: 2px solid var(--line-2); border-radius: 8px; min-width: 0; }
+.av-slot svg { width: 56px; height: 56px; }
+.av-slot.on { border-color: #f6d23c; }
+.av-slot.empty { justify-content: center; min-height: 92px; border-style: dashed; color: var(--ink-3); font-weight: 700; }
+.av-slot-now { font-size: .72rem; font-weight: 700; color: #b7791f; }
+.av-slot-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.av-slot-btns .btn-xs { padding: 2px 6px; font-size: .72rem; }
+.av-slot-btns .btn-xs svg { width: 12px; height: 12px; }
+.hero-ed-side .av-box .av-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hero-page > .av-box { margin-top: 14px; }
+@media (max-width: 520px) { .av-box .av-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

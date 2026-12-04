@@ -3537,5 +3537,19 @@ export default {
   "qb.tc.typeN": "{n}题",
   "qb.tc.typeOk": "正确率{r}%",
   "qb.tc.watchNone": "还没有人参加。",
-  "qb.tc.watchNote": "只显示在老师的画面上（放大显示时不出现）。{n}秒以上没作答的会标为“停住了”，可以去帮一下。"
+  "qb.tc.watchNote": "只显示在老师的画面上（放大显示时不出现）。{n}秒以上没作答的会标为“停住了”，可以去帮一下。",
+  "hero.box": "我的收藏（{n}/{m}）",
+  "hero.boxNow": "使用中",
+  "hero.boxLoad": "修改",
+  "hero.boxLoadTip": "把这幅画放到画布上",
+  "hero.boxUse": "使用",
+  "hero.boxDel": "从收藏中删除",
+  "hero.boxDelConfirm": "要从收藏中删除这幅画吗？",
+  "hero.boxPut": "把现在的画加入收藏",
+  "hero.boxPutDone": "已加入收藏",
+  "hero.boxHas": "这幅画已经在收藏里了",
+  "hero.boxFull": "收藏已满（{m}个）。删除一个才能加入新的画。",
+  "hero.boxNote": "最多{m}个。保存头像时也会记录在这里，随时可以用“使用”切换（保存在这个浏览器）。",
+  "hero.savedBox": "已保存，并记录到收藏",
+  "hero.savedFull": "已保存。收藏已满（{m}个），这幅画没有记录。"
 };

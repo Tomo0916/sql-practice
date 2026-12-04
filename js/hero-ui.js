@@ -59,7 +59,7 @@ export function heroHTML() {
       return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
   return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
       <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
-    <div class="hero-grid">${status}${quest}</div>${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
+    <div class="hero-grid">${status}${quest}</div>${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
 }
 
 /* ---------- the monster book (モンスター図鑑, #/hero/dex): the monsters of the things sent to the class, met when done ---------- */
@@ -130,6 +130,30 @@ function keepDraft() {
   if (!dirty()) { draftDel(); return; }
   try { localStorage.setItem(DRAFT, JSON.stringify({ cells: ed.cells, at: Date.now() })); } catch (e) { /* private window */ }
 }
+/* ---------- マイコレクション: the drawings the student made, at most BOX_MAX (progress.hero.box = [{ a, at }], this browser) ---------- */
+const BOX_MAX = 5;
+const boxOf = () => { const me = rec(); me.box = (Array.isArray(me.box) ? me.box : []).filter(x => x && avOk(x.a)).slice(0, BOX_MAX); return me.box; };
+const inBox = a => boxOf().some(x => x.a === a);
+/** put a drawing (encoded) in the collection: false if it is full (nothing is pushed out) */
+function boxAdd(a) {
+  if (inBox(a)) return true;
+  const box = boxOf();   // (after inBox: rec() makes progress.hero anew each time)
+  if (box.length >= BOX_MAX) return false;
+  box.unshift({ a, at: Date.now() }); C.save(); return true;
+}
+function boxHTML(where) {
+  const box = boxOf(), cur = rec().a, full = box.length >= BOX_MAX;
+  const slots = Array.from({ length: BOX_MAX }, (_, i) => { const x = box[i];
+    if (!x) return `<li class="av-slot empty"><span>${i + 1}</span></li>`;
+    const on = x.a === cur;
+    return `<li class="av-slot ${on ? 'on' : ''}">${avatarSVG(x.a, 56)}${on ? `<small class="av-slot-now">${H('hero.boxNow')}</small>` : ''}
+      <span class="av-slot-btns">${where === 'edit' ? `<button type="button" class="btn btn-ghost btn-xs" data-hero-do="boxLoad" data-i="${i}" title="${esc(T('hero.boxLoadTip'))}">${I.palette}${H('hero.boxLoad')}</button>` : ''}
+        ${on ? '' : `<button type="button" class="btn btn-ghost btn-xs" data-hero-do="boxUse" data-i="${i}">${I.check}${H('hero.boxUse')}</button>`}
+        ${where === 'edit' ? `<button type="button" class="btn btn-ghost btn-xs av-slot-del" data-hero-do="boxDel" data-i="${i}" title="${esc(T('hero.boxDel'))}" aria-label="${esc(T('hero.boxDel'))}">${I.trash}</button>` : ''}</span></li>`; }).join('');
+  if (where !== 'edit' && !box.length) return '';
+  return `<div class="rpg-win av-box"><h2 class="rpg-h">${H('hero.box', { n: box.length, m: BOX_MAX })}</h2><ul class="av-slots">${slots}</ul>
+    ${where === 'edit' ? `<div class="row-btns left"><button type="button" class="btn btn-ghost btn-sm" data-hero-do="boxPut" ${full ? 'disabled' : ''}>${I.save}${H('hero.boxPut')}</button></div><p class="av-sub">${H(full ? 'hero.boxFull' : 'hero.boxNote', { m: BOX_MAX })}</p>` : ''}</div>`;
+}
 function swatch(c, label, extra = '') {
   const lock = !isOpen(c), on = ed.tool !== 'erase' && ed.c === c;
   const tip = lock ? T('hero.colorLock', { n: SPECIAL_NEED[c] }) : label;
@@ -168,6 +192,7 @@ export function editHTML() {
       <div class="hero-ed-main"><div class="rpg-win ed-canvas"><div class="av-grid ${ed.mirror ? 'mirror' : ''}" data-av-grid style="--n:${AV}">${cells}</div>${tools}</div>${ai}</div>
       <div class="hero-ed-side">${palette}
         <div class="row-btns left ed-save"><button type="button" class="btn btn-primary" data-hero-do="save">${I.save}${H('hero.save')}</button><a class="btn btn-ghost" href="#/hero" data-hero-do="cancel">${H('hero.cancel')}</a></div>
+        ${boxHTML('edit')}
         <div class="rpg-win hero-prev ed-prev"><h2 class="rpg-h">${H('hero.preview')}</h2><div data-av-prev>${avatarSVG(ed.cells, 96)}${avatarSVG(ed.cells, 32)}</div></div>
         <div class="rpg-win ed-tpl"><h2 class="rpg-h">${H('hero.tpl')}</h2><div class="av-tpls">${Object.keys(AV_TEMPLATES).map(k => `<button type="button" data-hero-tpl="${k}">${avatarSVG(AV_TEMPLATES[k], 48)}<small>${H(`hero.tpl.${k}`)}</small></button>`).join('')}</div></div>
       </div></div></div>`;
@@ -344,7 +369,11 @@ if (typeof document !== 'undefined') {
     if (d === 'aiLoad') { const ta = document.querySelector('[data-hero-ai="csv"]'); ed.csv = ta ? ta.value : ed.csv; aiLoad(ed.csv); return; }
     if (d === 'csvOut') { download('avatar.csv', avToCSV(ed.cells)); return; }
     if (d === 'csvCopy') { copyText(avToCSV(ed.cells), () => C.toast && C.toast(T('hero.csvCopied'))); return; }
-    if (d === 'save') { const me = rec(); me.a = avEncode(ed.cells); me.at = Date.now(); C.save(); heroSync(); resetEd(); draftDel(); if (C.toast) C.toast(T('hero.saved')); location.hash = '#/hero'; return; }
+    if (d === 'save') { const me = rec(); me.a = avEncode(ed.cells); me.at = Date.now(); const kept = boxAdd(me.a); C.save(); heroSync(); resetEd(); draftDel(); if (C.toast) C.toast(T(kept ? 'hero.savedBox' : 'hero.savedFull', { m: BOX_MAX })); location.hash = '#/hero'; return; }
+    if (d === 'boxPut') { const a = avEncode(ed.cells); if (inBox(a)) { C.toast && C.toast(T('hero.boxHas')); return; } if (!boxAdd(a)) { C.toast && C.toast(T('hero.boxFull', { m: BOX_MAX })); return; } C.toast && C.toast(T('hero.boxPutDone')); return C.render(); }
+    if (d === 'boxLoad') { const x = boxOf()[+b.dataset.i]; if (!x) return; pushUndo(); ed.cells = avCells(x.a).slice(); keepDraft(); C.render(); window.scrollTo(0, 0); return; }
+    if (d === 'boxUse') { const x = boxOf()[+b.dataset.i]; if (!x) return; const me = rec(); me.a = x.a; me.at = Date.now(); C.save(); heroSync(); if (ed.cells) { ed.cells = avCells(x.a).slice(); draftDel(); ed.fromDraft = false; } C.toast && C.toast(T('hero.saved')); return C.render(); }
+    if (d === 'boxDel') { const box = boxOf(), x = box[+b.dataset.i]; if (!x || !confirm(T('hero.boxDelConfirm'))) return; box.splice(+b.dataset.i, 1); C.save(); return C.render(); }
     if (d === 'cancel') { if (dirty() && !confirm(T('hero.cancelConfirm'))) { e.preventDefault(); return; } resetEd(); draftDel(); return; }
     if (d === 'newsOk') { closeNews(); if (b.tagName !== 'A') e.preventDefault(); }
   });
