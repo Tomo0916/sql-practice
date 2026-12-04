@@ -3527,5 +3527,15 @@ export default {
   "raid.skin.t.dino": "Thầy Khủng Long",
   "qb.waitRule": "Chọn sai ở câu trắc nghiệm: chờ {n} giây mới được làm câu tiếp.",
   "qb.waitNote": "Chọn sai: {n} giây nữa mới làm tiếp. Xem lại nhé!",
-  "qb.waitToast": "Chọn sai nên chờ thêm {n} giây"
+  "qb.waitToast": "Chọn sai nên chờ thêm {n} giây",
+  "qb.tc.watch": "Tình hình người chơi",
+  "qb.tc.idle": "Đang dừng?",
+  "qb.tc.idleN": "{n} người đang dừng",
+  "qb.tc.ago": "{n} giây trước",
+  "qb.tc.notYet": "chưa trả lời",
+  "qb.tc.okOf": "đúng {ok}/{n}",
+  "qb.tc.typeN": "{n} câu",
+  "qb.tc.typeOk": "đúng {r}%",
+  "qb.tc.watchNone": "Chưa có ai tham gia.",
+  "qb.tc.watchNote": "Chỉ hiện trên màn hình của giáo viên (không hiện khi phóng to). Không trả lời {n} giây: đang dừng — hãy đến giúp."
 };

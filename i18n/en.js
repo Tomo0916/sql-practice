@@ -3528,5 +3528,15 @@ export default {
   "raid.skin.t.dino": "Dino Teacher",
   "qb.waitRule": "A wrong answer in multiple choice: wait {n} seconds before the next problem.",
   "qb.waitNote": "Missed the choice: next problem in {n} s. Read the explanation!",
-  "qb.waitToast": "Wait {n} more seconds after a wrong choice"
+  "qb.waitToast": "Wait {n} more seconds after a wrong choice",
+  "qb.tc.watch": "How everyone is doing",
+  "qb.tc.idle": "Stuck?",
+  "qb.tc.idleN": "{n} stuck",
+  "qb.tc.ago": "{n}s ago",
+  "qb.tc.notYet": "no answer yet",
+  "qb.tc.okOf": "{ok}/{n} right",
+  "qb.tc.typeN": "{n} tried",
+  "qb.tc.typeOk": "{r}% right",
+  "qb.tc.watchNone": "No one has joined yet.",
+  "qb.tc.watchNote": "Only on your screen (not in the big view). No answer for {n} s: stuck? — a good moment to go and help."
 };

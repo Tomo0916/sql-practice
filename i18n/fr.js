@@ -3527,5 +3527,15 @@ export default {
   "raid.skin.t.dino": "Professeur Dino",
   "qb.waitRule": "Mauvaise réponse au QCM : {n} secondes d’attente avant la question suivante.",
   "qb.waitNote": "Mauvais choix : encore {n} s d’attente. Profitez-en pour revoir !",
-  "qb.waitToast": "Mauvais choix : attendez encore {n} s"
+  "qb.waitToast": "Mauvais choix : attendez encore {n} s",
+  "qb.tc.watch": "Où en est chacun",
+  "qb.tc.idle": "Bloqué ?",
+  "qb.tc.idleN": "{n} bloqué(s)",
+  "qb.tc.ago": "il y a {n} s",
+  "qb.tc.notYet": "pas encore répondu",
+  "qb.tc.okOf": "{ok}/{n} justes",
+  "qb.tc.typeN": "{n} essais",
+  "qb.tc.typeOk": "{r} % justes",
+  "qb.tc.watchNone": "Personne n’a encore rejoint.",
+  "qb.tc.watchNote": "Seulement sur votre écran (pas en grand). Sans réponse depuis {n} s : bloqué ? — un bon moment pour aider."
 };

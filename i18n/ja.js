@@ -3528,5 +3528,15 @@ export default {
   "raid.skin.t.dino": "恐竜先生",
   "qb.waitRule": "4択でまちがえると、次の問題まで {n} 秒お休みです。",
   "qb.waitNote": "4択でまちがえたので、あと {n} 秒お休み。この間に見直そう！",
-  "qb.waitToast": "4択でまちがえたので、あと {n} 秒待ってね"
+  "qb.waitToast": "4択でまちがえたので、あと {n} 秒待ってね",
+  "qb.tc.watch": "参加者の様子",
+  "qb.tc.idle": "手が止まっている",
+  "qb.tc.idleN": "手が止まっている：{n}人",
+  "qb.tc.ago": "{n}秒前",
+  "qb.tc.notYet": "まだ答えていない",
+  "qb.tc.okOf": "正解 {ok}/{n}",
+  "qb.tc.typeN": "{n}問",
+  "qb.tc.typeOk": "正解{r}%",
+  "qb.tc.watchNone": "まだ参加者がいません。",
+  "qb.tc.watchNote": "先生の画面だけに出ます（大きく表示には出ません）。{n}秒以上答えていない人は「手が止まっている」になります。声をかけるきっかけにどうぞ。"
 };

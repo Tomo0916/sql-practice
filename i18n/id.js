@@ -3527,5 +3527,15 @@ export default {
   "raid.skin.t.dino": "Guru Dino",
   "qb.waitRule": "Salah di pilihan ganda: tunggu {n} detik sebelum soal berikutnya.",
   "qb.waitNote": "Salah pilih: tunggu {n} detik lagi. Pakai untuk mengulang!",
-  "qb.waitToast": "Salah pilih, tunggu {n} detik lagi"
+  "qb.waitToast": "Salah pilih, tunggu {n} detik lagi",
+  "qb.tc.watch": "Keadaan peserta",
+  "qb.tc.idle": "Berhenti?",
+  "qb.tc.idleN": "{n} berhenti",
+  "qb.tc.ago": "{n} dtk lalu",
+  "qb.tc.notYet": "belum menjawab",
+  "qb.tc.okOf": "benar {ok}/{n}",
+  "qb.tc.typeN": "{n} soal",
+  "qb.tc.typeOk": "benar {r}%",
+  "qb.tc.watchNone": "Belum ada peserta.",
+  "qb.tc.watchNote": "Hanya di layar guru (tidak di tampilan besar). Tidak menjawab {n} dtk: berhenti? — saatnya membantu."
 };
