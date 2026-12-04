@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "Attendez que le professeur lance. Durée : {m} min.",
   "qb.avgNote": "Le score d’une équipe est la moyenne de ses participants (une petite équipe n’est pas désavantagée).",
   "qb.soon": "C’est parti dans un instant !",
-  "qb.pick": "Choisissez un type de problème. Plus il prend de temps, plus il rapporte !",
+  "qb.pick": "Choisissez un type de problème. Plus c’est dur, plus ça rapporte !",
   "qb.pickNote": "{n} réussis. Choisissez autant que vous voulez jusqu’à la fin.",
   "qb.choiceQ": "Quel SQL est juste pour ce problème ?",
   "qb.choiceOnce": "Un seul essai.",

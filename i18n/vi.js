@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "Chờ giáo viên bắt đầu. Thời gian là {m} phút.",
   "qb.avgNote": "Điểm đội là điểm trung bình của các thành viên tham gia (đội ít người không bị thiệt).",
   "qb.soon": "Sắp bắt đầu!",
-  "qb.pick": "Chọn loại bài. Bài càng tốn thời gian càng nhiều điểm!",
+  "qb.pick": "Chọn loại bài. Càng khó càng nhiều điểm!",
   "qb.pickNote": "Đúng {n} bài. Chọn bao nhiêu cũng được đến hết giờ.",
   "qb.choiceQ": "SQL nào đúng cho bài này?",
   "qb.choiceOnce": "Chỉ được trả lời một lần.",

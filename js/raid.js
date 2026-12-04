@@ -2,7 +2,7 @@
  * raid.js — ボス戦 (the raid): the whole class against one boss, a mode of the quiz battle (battle.js).
  * The parts that are worked out, not drawn (check.mjs tests them); the screens are battle-ui.js and battle-tc.js.
  *
- *   - Every right answer hits the boss for its points (QB_PTS in battle.js: 選択 35 · 並べ替え 55 · 穴埋め 20 · 全部入力 45).
+ *   - Every right answer hits the boss for its points (QB_PTS in battle.js: 選択 35 · 並べ替え 55 · 穴埋め 20 · 全部入力 80).
  *   - The boss's HP grows with the students who took part (per head × minutes × the level), so a class of 5 and a class
  *     of 40 have the same fight. It counts at least 3/4 of the class at the start (battle.n), so the first ones in
  *     cannot beat a boss made for one before the others come.

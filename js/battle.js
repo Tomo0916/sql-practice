@@ -4,7 +4,7 @@
  *
  * The teacher splits the class into teams at random (or plays everyone for themselves) and starts a timer.
  * Until the time is up, each student picks the kind of problem again and again; the harder the kind, the more points:
- *   選択 35 (pick the right SQL of four; one try, a wrong one waits 8 s) · 並べ替え 55 · 穴埋め 20 · 全部入力 45 (wrong answers can be fixed); see QB_PTS
+ *   選択 35 (pick the right SQL of four; one try, a wrong one waits 8 s) · 並べ替え 55 · 穴埋め 20 · 全部入力 80 (wrong answers can be fixed); see QB_PTS
  * A team's score is the average of the members who took part, so a smaller team is not behind.
  * The battle lives in classes.tasks.battle (the teacher writes it); the answers are rows of the class log
  * (qb:<battle>:<n>), which the teacher's page adds up.
@@ -23,8 +23,10 @@ import { qbPyLessons, qbPyOne } from './battle-py.js';
 export const QB_TYPES = ['choice', 'order', 'fill', 'write'];
 /* The points of each kind: in proportion to the time a right answer takes (2026-12-04, from the classes' battles 12/1–12/4:
  * the same students took, per right answer with the wrong and skipped ones counted in, fill 1 : choice 1.9 : write 2.3 : order 2.8;
- * fill ≈ 10 s). choice a little under its time (it can be guessed); a wrong choice also waits QB_WRONG_WAIT. */
-export const QB_PTS = { choice: 35, order: 55, fill: 20, write: 45 };
+ * fill ≈ 10 s). choice a little under its time (it can be guessed); a wrong choice also waits QB_WRONG_WAIT.
+ * write is the hardest (it is the students who can write SQL who choose it: that is why it is quick and mostly right),
+ * so it pays the most, well over its time (the teacher, 2026-12-04). */
+export const QB_PTS = { choice: 35, order: 55, fill: 20, write: 80 };
 export const QB_WRONG_WAIT = 8000;   // a wrong 4択: this long before the next problem (guessing does not pay)
 export const QB_TEAM_COLORS = ['#e5484d', '#3e63dd', '#d99a00', '#30a46c', '#8e4ec6', '#f76b15'];
 export const QB_MAX_TEAMS = QB_TEAM_COLORS.length;

@@ -1597,10 +1597,12 @@ console.log('20. paiza practice (paiza 対策)');
   const QB = await import('../js/battle.js'), QS = await import('../js/qbstats.js');
   Object.assign(QB.QB_PTS, QB_TODAY.pts); Object.assign(QB.QB_SPEED_REF, QB_TODAY.ref);
   const P = QB.QB_PTS;
-  // the same students' time per right answer: fill 1 : choice 1.9 : write 2.3 : order 2.8 → the points in that order, choice a little under
-  if (!(P.fill < P.choice && P.choice < P.write && P.write < P.order)) err('points: not in the order of the time a right answer takes');
-  const per = { fill: 1, choice: 1.87, write: 2.31, order: 2.78 };
-  QB.QB_TYPES.forEach(k => { const r = P[k] / P.fill / per[k]; if (r < 0.8 || r > 1.25) err(`points: ${k} is ${P[k]}, far from its time (×${per[k]} of fill)`); });
+  // the same students' time per right answer: fill 1 : choice 1.9 : order 2.8 → the points in that order, choice a little under;
+  // write (2.3) is the hardest kind and pays the most, well over its time
+  if (!(P.fill < P.choice && P.choice < P.order && P.order < P.write)) err('points: not fill < choice < order < write');
+  const per = { fill: 1, choice: 1.87, order: 2.78 };
+  Object.keys(per).forEach(k => { const r = P[k] / P.fill / per[k]; if (r < 0.8 || r > 1.25) err(`points: ${k} is ${P[k]}, far from its time (×${per[k]} of fill)`); });
+  if (P.write < P.order * 1.3) err('points: write does not pay clearly the most');
   if (!(QB.QB_SPEED_REF.fill < QB.QB_SPEED_REF.choice && QB.QB_SPEED_REF.choice < QB.QB_SPEED_REF.order)) err('points: the speed times are not in the order of the kinds');
   if (!(QB.QB_WRONG_WAIT >= 5000 && QB.QB_WRONG_WAIT <= 15000)) err('points: the wait after a wrong 4択 is off');
   // a guesser (1.5 s an answer, 1 in 4 right, the wait after each wrong one) earns less a minute than the usual student (fill ≈ 10 s a right answer)
