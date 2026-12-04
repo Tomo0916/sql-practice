@@ -4,7 +4,7 @@
  *
  * The teacher splits the class into teams at random (or plays everyone for themselves) and starts a timer.
  * Until the time is up, each student picks the kind of problem again and again; the harder the kind, the more points:
- *   選択 10 (pick the right SQL of four; one try) · 並べ替え 20 · 穴埋め 30 · 全部入力 50 (wrong answers can be fixed)
+ *   選択 35 (pick the right SQL of four; one try, a wrong one waits 8 s) · 並べ替え 55 · 穴埋め 20 · 全部入力 45 (wrong answers can be fixed); see QB_PTS
  * A team's score is the average of the members who took part, so a smaller team is not behind.
  * The battle lives in classes.tasks.battle (the teacher writes it); the answers are rows of the class log
  * (qb:<battle>:<n>), which the teacher's page adds up.
@@ -21,7 +21,11 @@ import { PD_BY_KEY } from './pandas.js';
 import { qbPyLessons, qbPyOne } from './battle-py.js';
 
 export const QB_TYPES = ['choice', 'order', 'fill', 'write'];
-export const QB_PTS = { choice: 10, order: 20, fill: 30, write: 50 };
+/* The points of each kind: in proportion to the time a right answer takes (2026-12-04, from the classes' battles 12/1–12/4:
+ * the same students took, per right answer with the wrong and skipped ones counted in, fill 1 : choice 1.9 : write 2.3 : order 2.8;
+ * fill ≈ 10 s). choice a little under its time (it can be guessed); a wrong choice also waits QB_WRONG_WAIT. */
+export const QB_PTS = { choice: 35, order: 55, fill: 20, write: 45 };
+export const QB_WRONG_WAIT = 8000;   // a wrong 4択: this long before the next problem (guessing does not pay)
 export const QB_TEAM_COLORS = ['#e5484d', '#3e63dd', '#d99a00', '#30a46c', '#8e4ec6', '#f76b15'];
 export const QB_MAX_TEAMS = QB_TEAM_COLORS.length;
 export const QB_SECS = [180, 300, 420, 600];
@@ -152,7 +156,7 @@ export function qbProblem(engine, keys, type, seed, n) {
  * (the results); the student's device the same way for its own screen. */
 export const QB_BONUS_KEYS = ['ch', 'streak', 'speed', 'last'];
 export const QB_CH_MUL = { basics: 1, filter: 1, sort: 1, change: 1.2, agg: 1.2, func: 1.2, sub: 1.5, join: 1.5, analysis: 1.2 };
-export const QB_SPEED_REF = { choice: 15000, order: 40000, fill: 45000, write: 90000 };
+export const QB_SPEED_REF = { choice: 20000, order: 35000, fill: 15000, write: 30000 };   // about 2 × the usual time of a right answer: the usual one gets a quarter more
 export const QB_SPEED_MAX = 0.5;
 export const QB_STREAK_BONUS = [[5, 10], [3, 5]];
 export const QB_LAST_MS = 60000;

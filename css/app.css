@@ -2758,3 +2758,6 @@ body.map-full .map-card { bottom: 12px; }
 .hero-ai-sp { margin: 8px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .hero-ai-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px 1px 3px; border-radius: 999px; border: 1px solid var(--line); font-family: var(--mono, monospace); }
 .hero-ai-chip .hero-sw { width: 14px; height: 14px; border-width: 1px; }
+/* a wrong 4択: a short wait before the next problem */
+.qb-wait { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: var(--warn-soft, #fff4d6); color: var(--warn, #8a5a00); font-weight: 700; text-align: center; }
+.qb-type.waiting { opacity: .45; }

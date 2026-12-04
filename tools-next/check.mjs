@@ -868,6 +868,10 @@ console.log('15c. Shorter joins');
   if (!/add column if not exists anon boolean/.test(sch) || (sch.match(/public\.rank_name\(p_class/g) || []).length < 3) err('anon: schema.sql does not hide names in rank_board / rank_total / class_heroes');
 }
 
+/* The battle tests below were written with the first points (choice 10 · order 20 · fill 30 · write 50) and speed times:
+ * they check the rules with those numbers; 15w puts back today's (from the classes' records) and checks them. */
+const QB_TODAY = await (async () => { const QB = await import('../js/battle.js'); const today = { pts: { ...QB.QB_PTS }, ref: { ...QB.QB_SPEED_REF } };
+  Object.assign(QB.QB_PTS, { choice: 10, order: 20, fill: 30, write: 50 }); Object.assign(QB.QB_SPEED_REF, { choice: 15000, order: 40000, fill: 45000, write: 90000 }); return today; })();
 /* ---------- 15k. ボス戦 (raid.js): the boss's HP, the class's HP, the CPU's attacks, the teacher's moves, the end ---------- */
 {
   const RD = await import('../js/raid.js'), QB = await import('../js/battle.js');
@@ -1586,6 +1590,28 @@ console.log('20. paiza practice (paiza 対策)');
   });
   PZ.PZ_LEVELS.forEach(lv => { const d = PZ.pzLevel(lv); if (!d.length || !d[0].ex || PZ.pzCheckIds(lv).length < 2) err(`pz level ${lv}: needs an example and practice problems`); });
   console.log(`   ${PZ.PZ_PROBLEMS.length} problems`);
+}
+
+/* ---------- 15w. the points of each kind from the classes' records (2026-12-04) and the wait after a wrong 4択 ---------- */
+{
+  const QB = await import('../js/battle.js'), QS = await import('../js/qbstats.js');
+  Object.assign(QB.QB_PTS, QB_TODAY.pts); Object.assign(QB.QB_SPEED_REF, QB_TODAY.ref);
+  const P = QB.QB_PTS;
+  // the same students' time per right answer: fill 1 : choice 1.9 : write 2.3 : order 2.8 → the points in that order, choice a little under
+  if (!(P.fill < P.choice && P.choice < P.write && P.write < P.order)) err('points: not in the order of the time a right answer takes');
+  const per = { fill: 1, choice: 1.87, write: 2.31, order: 2.78 };
+  QB.QB_TYPES.forEach(k => { const r = P[k] / P.fill / per[k]; if (r < 0.8 || r > 1.25) err(`points: ${k} is ${P[k]}, far from its time (×${per[k]} of fill)`); });
+  if (!(QB.QB_SPEED_REF.fill < QB.QB_SPEED_REF.choice && QB.QB_SPEED_REF.choice < QB.QB_SPEED_REF.order)) err('points: the speed times are not in the order of the kinds');
+  if (!(QB.QB_WRONG_WAIT >= 5000 && QB.QB_WRONG_WAIT <= 15000)) err('points: the wait after a wrong 4択 is off');
+  // a guesser (1.5 s an answer, 1 in 4 right, the wait after each wrong one) earns less a minute than the usual student (fill ≈ 10 s a right answer)
+  const guess = P.choice / ((1.5 + 0.75 * QB.QB_WRONG_WAIT / 1000) / 0.25), honest = P.fill / 10;
+  if (guess >= honest) err(`points: guessing the 4択 pays (${guess.toFixed(1)} vs ${honest.toFixed(1)} a second)`);
+  // an auto-clicker's answers (10+ under 1.5 s in a battle) are left out of the records
+  const R = (u, n, type, ms, ok = true) => ({ user_id: u, problem_id: `qb:b1:${n}`, ok, reason: `${type}:where:${ms}`, created_at: new Date(1796086800000 + n * 2000).toISOString() });
+  const rows = [...Array.from({ length: 12 }, (_, n) => R('bot', n, 'order', 400)), ...Array.from({ length: 10 }, (_, n) => R('kid', n, 'fill', 9000)), ...Array.from({ length: 10 }, (_, n) => R('kid', 20 + n, 'order', 25000))];
+  const st = QS.qbStats(rows);
+  if (st.byType.order.right !== 10 || Math.round(st.byType.order.cost) !== 25000) err(`records: the auto-clicker is not left out (${st.byType.order.right} ${st.byType.order.cost})`);
+  console.log(`15w. points ${QB.QB_TYPES.map(k => k + ' ' + P[k]).join(' · ')}, wrong 4択 wait ${QB.QB_WRONG_WAIT / 1000} s`);
 }
 
 console.log('21. Ordering pieces in groups (並べ替えの語群)');

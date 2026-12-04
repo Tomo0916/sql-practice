@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "Attendez que le professeur lance. Durée : {m} min.",
   "qb.avgNote": "Le score d’une équipe est la moyenne de ses participants (une petite équipe n’est pas désavantagée).",
   "qb.soon": "C’est parti dans un instant !",
-  "qb.pick": "Choisissez un type de problème. Plus c’est dur, plus ça rapporte !",
+  "qb.pick": "Choisissez un type de problème. Plus il prend de temps, plus il rapporte !",
   "qb.pickNote": "{n} réussis. Choisissez autant que vous voulez jusqu’à la fin.",
   "qb.choiceQ": "Quel SQL est juste pour ce problème ?",
   "qb.choiceOnce": "Un seul essai.",
@@ -3524,5 +3524,8 @@ export default {
   "raid.skin.t.mummy": "Professeur Momie",
   "raid.skin.t.ghost": "Professeur Fantôme",
   "raid.skin.t.alien": "Professeur Extraterrestre",
-  "raid.skin.t.dino": "Professeur Dino"
+  "raid.skin.t.dino": "Professeur Dino",
+  "qb.waitRule": "Mauvaise réponse au QCM : {n} secondes d’attente avant la question suivante.",
+  "qb.waitNote": "Mauvais choix : encore {n} s d’attente. Profitez-en pour revoir !",
+  "qb.waitToast": "Mauvais choix : attendez encore {n} s"
 };

@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "Tunggu guru memulai. Batas waktu {m} menit.",
   "qb.avgNote": "Skor tim adalah rata-rata anggota yang ikut (tim kecil tidak dirugikan).",
   "qb.soon": "Segera dimulai!",
-  "qb.pick": "Pilih jenis soal. Makin sulit, makin banyak poin!",
+  "qb.pick": "Pilih jenis soal. Makin lama dikerjakan, makin banyak poin!",
   "qb.pickNote": "{n} benar. Pilih sebanyak mungkin sampai waktu habis.",
   "qb.choiceQ": "SQL mana yang benar untuk soal ini?",
   "qb.choiceOnce": "Hanya satu kali.",
@@ -3524,5 +3524,8 @@ export default {
   "raid.skin.t.mummy": "Guru Mumi",
   "raid.skin.t.ghost": "Guru Hantu",
   "raid.skin.t.alien": "Guru Alien",
-  "raid.skin.t.dino": "Guru Dino"
+  "raid.skin.t.dino": "Guru Dino",
+  "qb.waitRule": "Salah di pilihan ganda: tunggu {n} detik sebelum soal berikutnya.",
+  "qb.waitNote": "Salah pilih: tunggu {n} detik lagi. Pakai untuk mengulang!",
+  "qb.waitToast": "Salah pilih, tunggu {n} detik lagi"
 };

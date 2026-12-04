@@ -32,8 +32,11 @@ export function qbProblems(rows) {
     if (x.ms != null) p.ms = Math.max(p.ms || 0, x.ms);
     p.at = Math.max(p.at, x.at);
   });
-  return [...out.values()];
+  // not a person's pace: one who answered QS_BOT_N or more problems of a battle in under QS_BOT_MS each (an auto-clicker) is left out
+  const fast = new Map(); out.forEach(p => { if (p.ms != null && p.ms < QS_BOT_MS) { const k = `${p.user}|${p.bid}`; fast.set(k, (fast.get(k) || 0) + 1); } });
+  return [...out.values()].filter(p => (fast.get(`${p.user}|${p.bid}`) || 0) < QS_BOT_N).map(p => (p.ms != null && p.ms > QS_MAX_MS ? Object.assign(p, { ms: QS_MAX_MS }) : p));
 }
+const QS_BOT_MS = 1500, QS_BOT_N = 10, QS_MAX_MS = 180000;   // (a problem left open for minutes counts as 3)
 function sumUp(ps) {
   const right = ps.filter(p => p.ok), timed = ps.filter(p => p.ms != null);
   const time = timed.reduce((t, p) => t + p.ms, 0), rightT = timed.filter(p => p.ok).length;

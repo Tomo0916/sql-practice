@@ -2807,7 +2807,7 @@ export default {
   "qb.wait": "Chờ giáo viên bắt đầu. Thời gian là {m} phút.",
   "qb.avgNote": "Điểm đội là điểm trung bình của các thành viên tham gia (đội ít người không bị thiệt).",
   "qb.soon": "Sắp bắt đầu!",
-  "qb.pick": "Chọn loại bài. Càng khó càng nhiều điểm!",
+  "qb.pick": "Chọn loại bài. Bài càng tốn thời gian càng nhiều điểm!",
   "qb.pickNote": "Đúng {n} bài. Chọn bao nhiêu cũng được đến hết giờ.",
   "qb.choiceQ": "SQL nào đúng cho bài này?",
   "qb.choiceOnce": "Chỉ được trả lời một lần.",
@@ -3524,5 +3524,8 @@ export default {
   "raid.skin.t.mummy": "Thầy Xác Ướp",
   "raid.skin.t.ghost": "Thầy Ma",
   "raid.skin.t.alien": "Thầy Người Ngoài Hành Tinh",
-  "raid.skin.t.dino": "Thầy Khủng Long"
+  "raid.skin.t.dino": "Thầy Khủng Long",
+  "qb.waitRule": "Chọn sai ở câu trắc nghiệm: chờ {n} giây mới được làm câu tiếp.",
+  "qb.waitNote": "Chọn sai: {n} giây nữa mới làm tiếp. Xem lại nhé!",
+  "qb.waitToast": "Chọn sai nên chờ thêm {n} giây"
 };
