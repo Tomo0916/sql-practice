@@ -3537,5 +3537,19 @@ export default {
   "qb.tc.typeN": "{n} soal",
   "qb.tc.typeOk": "benar {r}%",
   "qb.tc.watchNone": "Belum ada peserta.",
-  "qb.tc.watchNote": "Hanya di layar guru (tidak di tampilan besar). Tidak menjawab {n} dtk: berhenti? — saatnya membantu."
+  "qb.tc.watchNote": "Hanya di layar guru (tidak di tampilan besar). Tidak menjawab {n} dtk: berhenti? — saatnya membantu.",
+  "hero.box": "Koleksiku ({n}/{m})",
+  "hero.boxNow": "Dipakai",
+  "hero.boxLoad": "Ubah",
+  "hero.boxLoadTip": "Taruh gambar ini di kanvas",
+  "hero.boxUse": "Pakai",
+  "hero.boxDel": "Hapus dari koleksi",
+  "hero.boxDelConfirm": "Hapus gambar ini dari koleksi?",
+  "hero.boxPut": "Simpan gambar ini ke koleksi",
+  "hero.boxPutDone": "Disimpan ke koleksi",
+  "hero.boxHas": "Gambar ini sudah ada di koleksi",
+  "hero.boxFull": "Koleksi penuh ({m}). Hapus satu untuk menyimpan yang baru.",
+  "hero.boxNote": "Hingga {m} gambar. Menyimpan avatar juga mencatatnya di sini; ganti kapan saja dengan “Pakai”. (Di browser ini.)",
+  "hero.savedBox": "Tersimpan dan dicatat di koleksi",
+  "hero.savedFull": "Tersimpan. Koleksi penuh ({m}), gambar ini tidak dicatat."
 };

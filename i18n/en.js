@@ -3538,5 +3538,19 @@ export default {
   "qb.tc.typeN": "{n} tried",
   "qb.tc.typeOk": "{r}% right",
   "qb.tc.watchNone": "No one has joined yet.",
-  "qb.tc.watchNote": "Only on your screen (not in the big view). No answer for {n} s: stuck? — a good moment to go and help."
+  "qb.tc.watchNote": "Only on your screen (not in the big view). No answer for {n} s: stuck? — a good moment to go and help.",
+  "hero.box": "My collection ({n}/{m})",
+  "hero.boxNow": "In use",
+  "hero.boxLoad": "Edit",
+  "hero.boxLoadTip": "Put this drawing on the canvas",
+  "hero.boxUse": "Use",
+  "hero.boxDel": "Remove from the collection",
+  "hero.boxDelConfirm": "Remove this drawing from your collection?",
+  "hero.boxPut": "Keep this drawing in the collection",
+  "hero.boxPutDone": "Kept in your collection",
+  "hero.boxHas": "This drawing is already in your collection",
+  "hero.boxFull": "The collection is full ({m}). Remove one to keep a new drawing.",
+  "hero.boxNote": "Up to {m} drawings. Saving your avatar keeps it here too; switch any time with “Use”. (Kept in this browser.)",
+  "hero.savedBox": "Saved, and kept in your collection",
+  "hero.savedFull": "Saved. The collection is full ({m}), so this drawing is not kept there."
 };

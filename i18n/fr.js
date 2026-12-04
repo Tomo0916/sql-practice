@@ -3537,5 +3537,19 @@ export default {
   "qb.tc.typeN": "{n} essais",
   "qb.tc.typeOk": "{r} % justes",
   "qb.tc.watchNone": "Personne n’a encore rejoint.",
-  "qb.tc.watchNote": "Seulement sur votre écran (pas en grand). Sans réponse depuis {n} s : bloqué ? — un bon moment pour aider."
+  "qb.tc.watchNote": "Seulement sur votre écran (pas en grand). Sans réponse depuis {n} s : bloqué ? — un bon moment pour aider.",
+  "hero.box": "Ma collection ({n}/{m})",
+  "hero.boxNow": "Utilisé",
+  "hero.boxLoad": "Modifier",
+  "hero.boxLoadTip": "Mettre ce dessin sur la toile",
+  "hero.boxUse": "Utiliser",
+  "hero.boxDel": "Retirer de la collection",
+  "hero.boxDelConfirm": "Retirer ce dessin de votre collection ?",
+  "hero.boxPut": "Garder ce dessin dans la collection",
+  "hero.boxPutDone": "Gardé dans la collection",
+  "hero.boxHas": "Ce dessin est déjà dans la collection",
+  "hero.boxFull": "Collection pleine ({m}). Retirez-en un pour en garder un nouveau.",
+  "hero.boxNote": "Jusqu’à {m} dessins. Enregistrer l’avatar le garde aussi ici ; « Utiliser » pour changer à tout moment. (Dans ce navigateur.)",
+  "hero.savedBox": "Enregistré et gardé dans la collection",
+  "hero.savedFull": "Enregistré. Collection pleine ({m}) : ce dessin n’y est pas gardé."
 };

@@ -117,7 +117,7 @@ export function avEncode(cells) {
 /** the avatar as an SVG (runs of one colour become one rectangle) */
 const svgCache = new Map();
 export function avatarSVG(a, size = 32, label = '') {
-  const cs = avCells(a) || avCells(AV_TEMPLATES.knight), key = Array.isArray(a) ? cs.join(',') : String(a);
+  const cs = (Array.isArray(a) && a.length === AV * AV ? a : avCells(a)) || avCells(AV_TEMPLATES.knight), key = Array.isArray(a) ? cs.join(',') : String(a);   // cells (the editor) or a saved drawing
   let body = svgCache.get(key);
   if (!body) {
     const out = [], used = new Set();
