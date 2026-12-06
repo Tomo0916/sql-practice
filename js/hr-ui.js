@@ -22,6 +22,29 @@ const EN = k => raw(k, 'en');
 const SQL = () => C.S.engine.SQL;
 const MKEY = 'sqlp-hr-mock';
 
+/* ---------- 本番モード / 練習モード (HackerRank and paiza, this device): the exam mode hides every help ----------
+ * exam: the problem on the left and the editor on the right, a clock from the moment the problem opened,
+ *       no translation, no how-to, no model answer, no completion in the editor, and the results say only
+ *       right or wrong (with the outputs of the sample) like the real sites.  practice: as before. */
+const QM_KEY = 'sqlp.questMode';
+export const questExam = () => { try { return localStorage.getItem(QM_KEY) === 'exam'; } catch (e) { return false; } };
+export function questModeHTML(Hx) {
+  const ex = questExam();
+  return `<div class="qm-bar"><div class="seg seg-xs qm-switch" role="group" aria-label="${esc(t('qm.label', C.L()))}">
+      <button type="button" class="seg-b ${ex ? '' : 'on'}" data-act="questMode" data-v="practice" aria-pressed="${!ex}">${Hx('qm.practice')}</button>
+      <button type="button" class="seg-b ${ex ? 'on' : ''}" data-act="questMode" data-v="exam" aria-pressed="${ex}">${Hx('qm.exam')}</button></div>
+    <span class="muted small">${Hx(ex ? 'qm.examNote' : 'qm.practiceNote')}</span>${ex ? `<span class="qm-clock" title="${esc(t('qm.clock', C.L()))}">⏱ <b id="qm-clock">0:00</b></span>` : ''}</div>`;
+}
+let qmT0 = 0, qmTick = null, qmKey = '';
+/** the clock of the exam mode: from the moment this problem opened (a re-render keeps it) */
+export function questClock(id) {
+  clearInterval(qmTick); qmTick = null;
+  if (!questExam() || !document.getElementById('qm-clock')) return;
+  if (qmKey !== id) { qmKey = id; qmT0 = Date.now(); }
+  const paint = () => { const el = document.getElementById('qm-clock'); if (!el) { clearInterval(qmTick); qmTick = null; return; } const s = Math.floor((Date.now() - qmT0) / 1000); el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  paint(); qmTick = setInterval(paint, 1000);
+}
+
 export function installHr(ctx) { C = ctx; }
 export const hrRoute = h => ({ view: 'hr', id: h[1] === 'mock' ? null : HR_BY_ID[h[1]] ? h[1] : null, mock: h[1] === 'mock' });
 const rec = () => hrRec(C.S.progress);
@@ -73,14 +96,14 @@ function statementHTML(prob, tr) {
   const k = 'hr.p.' + prob.id;
   return `<h1 class="hr-title" lang="en">${esc(EN(k + '.t'))}</h1>
     <div class="hr-text" lang="en">${para(EN(k + '.d'))}</div>
-    ${tr && L() !== 'en' ? `<details class="hr-tr"><summary>${H('hr.showTr')}</summary><h3>${rubyHTML(raw(k + '.t', L()))}</h3>${para(raw(k + '.d', L()))}</details>` : ''}
+    ${tr && L() !== 'en' && !questExam() ? `<details class="hr-tr"><summary>${H('hr.showTr')}</summary><h3>${rubyHTML(raw(k + '.t', L()))}</h3>${para(raw(k + '.d', L()))}</details>` : ''}
     <h3 class="hr-h">${H('hr.input')} <small class="muted" lang="en">Input Format</small></h3>${tablesHTML(prob)}
     <h3 class="hr-h">${H('hr.sampleOut')} <small class="muted" lang="en">Sample Output</small></h3>
     <div class="data-box hr-exp">${gridHTML(hrExpected(SQL(), prob, false))}</div>`;
 }
 function workHTML(prob, inMock) {
   return `<section class="card editor-card hr-ed">
-      <div class="hr-edhead"><span class="muted small">MySQL / SQLite</span><span class="muted small">${H('hr.keys')}</span></div>
+      <div class="hr-edhead"><span class="muted small">MySQL / SQLite</span>${questExam() ? '' : `<span class="muted small">${H('hr.keys')}</span>`}</div>
       <div id="hr-editor" class="editor" data-id="${prob.id}" data-mock="${inMock ? 1 : 0}"></div>
       <div class="hr-actions"><button class="btn btn-ghost" data-act="hrRun">▶ ${H('hr.run')}</button><button class="btn btn-primary" data-act="hrSubmit">${H('hr.submit')}</button></div>
     </section><div id="hr-out" aria-live="polite"></div>`;
@@ -106,7 +129,7 @@ function runSample() {
   const r = hrCase(SQL(), c.prob, ed.get(), false);
   if (r.err) { out.innerHTML = `<section class="card hr-res bad">${errHTML(r.err)}</section>`; return; }
   out.innerHTML = `<section class="card hr-res ${r.ok ? 'ok' : 'bad'}">
-    <p><b>${r.ok ? `✓ ${H('hr.sampleOk')}` : `✗ ${H('hr.sampleNg')}`}</b></p>${r.ok ? `<p class="muted small">${H('hr.thenSubmit')}</p>` : `<p>${reasonHTML(r.grade)}</p>`}
+    <p><b>${r.ok ? `✓ ${H('hr.sampleOk')}` : `✗ ${H('hr.sampleNg')}`}</b></p>${r.ok ? `<p class="muted small">${H('hr.thenSubmit')}</p>` : questExam() ? '' : `<p>${reasonHTML(r.grade)}</p>`}
     <div class="hr-two"><div><div class="muted small">${H('hr.yourOut')}</div><div class="data-box">${gridHTML(r.res) || `<div class="res-empty">${H('hr.g.none')}</div>`}</div></div>
       <div><div class="muted small">${H('hr.expOut')}</div><div class="data-box">${gridHTML(hrExpected(SQL(), c.prob, false))}</div></div></div></section>`;
 }
@@ -122,8 +145,8 @@ function submit() {
   let msg = '';
   if (err) msg = errHTML(err);
   else if (n === 2) msg = `<b>🎉 ${H('hr.allOk')}</b>`;
-  else if (cases[0].ok) msg = H('hr.hiddenNg');
-  else msg = reasonHTML(cases[0].grade);
+  else if (cases[0].ok) msg = H(questExam() ? 'qm.hiddenNg' : 'hr.hiddenNg');
+  else msg = questExam() ? H('qm.wrong') : reasonHTML(cases[0].grade);
   const next = !c.inMock && n === 2 ? nextOf(c.prob) : null;
   out.innerHTML = `<section class="card hr-res ${n === 2 ? 'ok' : 'bad'}"><p class="hr-score" lang="en">${n} / 2 test cases passed</p>
     <ul class="hr-cases">${cases.map(row).join('')}</ul><p>${msg}</p>
@@ -157,15 +180,17 @@ function hubHTML() {
   </main>`;
 }
 function problemHTML(prob) {
-  const r = rec(), d = hrDrill(prob.area), how = prob.ex ? raw(`hr.p.${prob.id}.how`, L()) : '';
-  return `<main class="wrap hr-page">
+  const r = rec(), d = hrDrill(prob.area), how = prob.ex ? raw(`hr.p.${prob.id}.how`, L()) : '', ex = questExam();
+  return `<main class="wrap hr-page ${ex ? 'qm-exam' : ''}">
     <div class="py-crumb"><a href="#/hr">← ${H('hr.title')}</a></div>
     <nav class="py-pills">${d.map((p, i) => `<a class="py-pill ${p === prob ? 'cur' : ''} ${r.ok.includes(p.id) ? 'on' : ''} ${p.ex ? 'demo' : ''}" href="#/hr/${p.id}">${p.ex ? '★' : i}</a>`).join('')}<span class="muted small">${areaName(prob.area)}</span></nav>
+    ${questModeHTML(H)}
+    ${ex ? `<div class="qm-cols"><section class="card hr-q">${statementHTML(prob, false)}</section><div class="qm-right">${workHTML(prob, false)}</div></div>` : `
     <section class="card hr-q">${prob.ex ? `<div class="py-tag">★ ${H('hr.example')}</div><p class="muted small">${H('hr.exampleSub')}</p>` : ''}
       ${statementHTML(prob, true)}</section>
     ${prob.ex ? `<section class="card hr-how"><h3>${H('hr.howH')}</h3><ol>${how.split('\n').filter(Boolean).map(x => `<li>${rubyHTML(x).replace(/`([^`]+)`/g, '<code>$1</code>')}</li>`).join('')}</ol></section>` : ''}
     ${workHTML(prob, false)}
-    <details class="card hr-ans"><summary>${H(prob.ex ? 'hr.ansEx' : 'hr.ans')}</summary><pre class="sql">${highlightSQL(prob.sql)}</pre></details>
+    <details class="card hr-ans"><summary>${H(prob.ex ? 'hr.ansEx' : 'hr.ans')}</summary><pre class="sql">${highlightSQL(prob.sql)}</pre></details>`}
   </main>`;
 }
 function mockHTML() {
@@ -206,16 +231,18 @@ export function hrMount() {
   if (ed) { ed.destroy(); ed = null; }
   const el = document.getElementById('hr-editor');
   if (!el) return;
+  if (el.dataset.mock !== '1') questClock('hr:' + el.dataset.id);
   if (!createEditor) { import('./editor.js').then(m => { createEditor = m.createEditor; if (el.isConnected) hrMount(); }); return; }
   const prob = HR_BY_ID[el.dataset.id], key = (el.dataset.mock === '1' ? 'hrm:' : 'hr:') + prob.id, d = C.S.progress.drafts = C.S.progress.drafts || {};
   let timer;
   ed = createEditor(el, {
-    doc: d[key] !== undefined ? d[key] : '', schema: hrSchema(prob), label: 'SQL', placeholder: 'SELECT …', key,
+    doc: d[key] !== undefined ? d[key] : '', schema: questExam() && el.dataset.mock !== '1' ? null : hrSchema(prob), label: 'SQL', placeholder: 'SELECT …', key,
     onRun: runSample,
     onChange: v => { d[key] = v; clearTimeout(timer); timer = setTimeout(() => C.save(), 400); }
   });
 }
 export const hrActions = {
+  questMode(el) { try { localStorage.setItem(QM_KEY, el.dataset.v === 'exam' ? 'exam' : 'practice'); } catch (e) { /* private mode */ } qmKey = ''; C.render(); },
   hrRun: () => runSample(),
   hrSubmit: () => submit(),
   hrMock(el) { startMock(el.dataset.tr === '1'); },

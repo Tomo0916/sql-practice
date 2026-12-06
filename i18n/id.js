@@ -3584,5 +3584,13 @@ export default {
   "pl.noMiss": "Tidak ada yang salah. Hebat!",
   "pl.noBattle": "Belum ada pertarungan di perangkat ini.",
   "pl.open": "Daftar soal",
-  "pl.openSub": "Semua soal dan tandanya; ulangi yang salah"
+  "pl.openSub": "Semua soal dan tandanya; ulangi yang salah",
+  "qm.label": "Mode",
+  "qm.practice": "Latihan (ada petunjuk)",
+  "qm.exam": "Mode ujian",
+  "qm.practiceNote": "Ada terjemahan, cara, contoh jawaban dan alasan salah.",
+  "qm.examNote": "Seperti ujian asli: soal di kiri, editor di kanan, ada waktu, tanpa petunjuk — hanya benar/salah.",
+  "qm.clock": "Waktu sejak soal dibuka",
+  "qm.hiddenNg": "Salah pada test case tersembunyi.",
+  "qm.wrong": "Jawaban salah."
 };

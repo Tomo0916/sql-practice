@@ -3585,5 +3585,13 @@ export default {
   "pl.noMiss": "Nothing missed. Well done!",
   "pl.noBattle": "No battles on this device yet.",
   "pl.open": "Problem list",
-  "pl.openSub": "Every problem with its mark; try missed ones again"
+  "pl.openSub": "Every problem with its mark; try missed ones again",
+  "qm.label": "Mode",
+  "qm.practice": "Practice (hints)",
+  "qm.exam": "Real test mode",
+  "qm.practiceNote": "Translation, how-to, model answer and why it is wrong are shown.",
+  "qm.examNote": "Like the real test: problem left, editor right, a clock, no hints — only right or wrong.",
+  "qm.clock": "Time since you opened this problem",
+  "qm.hiddenNg": "Wrong answer on a hidden test case.",
+  "qm.wrong": "Wrong answer."
 };

@@ -3584,5 +3584,13 @@ export default {
   "pl.noMiss": "Không còn bài sai. Giỏi lắm!",
   "pl.noBattle": "Thiết bị này chưa có trận đấu nào.",
   "pl.open": "Danh sách bài",
-  "pl.openSub": "Mọi bài kèm đánh dấu; làm lại bài sai"
+  "pl.openSub": "Mọi bài kèm đánh dấu; làm lại bài sai",
+  "qm.label": "Chế độ",
+  "qm.practice": "Luyện tập (có gợi ý)",
+  "qm.exam": "Chế độ thi thật",
+  "qm.practiceNote": "Có bản dịch, cách giải, đáp án mẫu và lý do sai.",
+  "qm.examNote": "Như thi thật: đề bên trái, trình soạn bên phải, có đồng hồ, không gợi ý — chỉ đúng hoặc sai.",
+  "qm.clock": "Thời gian từ khi mở bài",
+  "qm.hiddenNg": "Sai ở test ẩn.",
+  "qm.wrong": "Sai."
 };

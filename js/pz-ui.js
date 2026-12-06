@@ -9,6 +9,7 @@ import { th, t, esc, rubyHTML, raw, hasLang, loadLang } from './i18n.js';
 import { gridHTML, highlightSQL } from './ui.js';
 import { PZ_LEVELS, PZ_BY_ID, pzLevel, pzCheckIds, pzRec, pzCleared, pzReached, pzSchema, pzExpected, pzCase, pzSubmit } from './pz.js';
 import { pzRow } from './questlog.js';
+import { questExam, questModeHTML, questClock } from './hr-ui.js';
 
 let C = null;   // { S, L, save, render, asgPz }
 let createEditor = null, ed = null;
@@ -31,7 +32,7 @@ function tablesHTML(prob) {
 }
 /** the problem in Japanese (as on paiza) and, outside Japanese, the translation */
 function statementHTML(prob) {
-  const k = 'pz.p.' + prob.id, own = L() !== 'ja';
+  const k = 'pz.p.' + prob.id, own = L() !== 'ja' && !questExam();
   return `<h1 class="hr-title" lang="ja">${rubyHTML(JA(k + '.t'))}</h1>
     <div class="hr-text" lang="ja">${para(JA(k + '.d'))}</div>
     ${own ? `<details class="hr-tr"><summary>${H('pz.showTr')}</summary><h3>${rubyHTML(raw(k + '.t', L()))}</h3>${para(raw(k + '.d', L()))}</details>` : ''}
@@ -56,7 +57,7 @@ function runSample() {
   const r = pzCase(SQL(), prob, ed.get(), false);
   if (r.err) { out.innerHTML = `<section class="card hr-res bad">${errHTML(r.err)}</section>`; return; }
   out.innerHTML = `<section class="card hr-res ${r.ok ? 'ok' : 'bad'}">
-    <p><b>${r.ok ? `✓ ${H('hr.sampleOk')}` : `✗ ${H('hr.sampleNg')}`}</b></p>${r.ok ? `<p class="muted small">${H('hr.thenSubmit')}</p>` : `<p>${reasonHTML(r.grade)}</p>`}
+    <p><b>${r.ok ? `✓ ${H('hr.sampleOk')}` : `✗ ${H('hr.sampleNg')}`}</b></p>${r.ok ? `<p class="muted small">${H('hr.thenSubmit')}</p>` : questExam() ? '' : `<p>${reasonHTML(r.grade)}</p>`}
     <div class="hr-two"><div><div class="muted small">${H('hr.yourOut')}</div><div class="data-box">${gridHTML(r.res) || `<div class="res-empty">${H('hr.g.none')}</div>`}</div></div>
       <div><div class="muted small">${H('hr.expOut')}</div><div class="data-box">${gridHTML(pzExpected(SQL(), prob, false))}</div></div></div></section>`;
 }
@@ -67,7 +68,7 @@ function submit() {
   let newly = null;
   if (n === 2) { const r = rec(); if (!r.ok.includes(prob.id)) { const before = pzCleared(r.ok, prob.lv); r.ok.push(prob.id); C.save(); if (C.logQuest) C.logQuest(pzRow(prob.id)); if (!before && pzCleared(r.ok, prob.lv)) newly = prob.lv; if (C.asgPz) C.asgPz(); } }
   const row = (x, i) => `<li class="${x.ok ? 'ok' : 'bad'}"><span>${x.ok ? '✓' : '✗'}</span><span>${H('pz.case', { n: i + 1 })}</span><span class="muted small">${H(i ? 'hr.hidden' : 'hr.sample')}</span></li>`;
-  const msg = cases[0].err ? errHTML(cases[0].err) : n === 2 ? `<b>🎉 ${H('hr.allOk')}</b>` : cases[0].ok ? H('hr.hiddenNg') : reasonHTML(cases[0].grade);
+  const msg = cases[0].err ? errHTML(cases[0].err) : n === 2 ? `<b>🎉 ${H('hr.allOk')}</b>` : cases[0].ok ? H(questExam() ? 'qm.hiddenNg' : 'hr.hiddenNg') : questExam() ? H('qm.wrong') : reasonHTML(cases[0].grade);
   const d = pzLevel(prob.lv), next = n === 2 ? d[d.indexOf(prob) + 1] || null : null;
   out.innerHTML = `<section class="card hr-res ${n === 2 ? 'ok' : 'bad'}"><p class="hr-score">${H('pz.score', { n })}</p>
     <ul class="hr-cases">${cases.map(row).join('')}</ul><p>${msg}</p>
@@ -98,18 +99,26 @@ function hubHTML() {
   </main>`;
 }
 function problemHTML(prob) {
-  const r = rec(), d = pzLevel(prob.lv), how = prob.ex ? raw(`pz.p.${prob.id}.how`, L()) : '';
+  const r = rec(), d = pzLevel(prob.lv), how = prob.ex ? raw(`pz.p.${prob.id}.how`, L()) : '', ex = questExam();
+  const work = `<section class="card editor-card hr-ed">
+      <div class="hr-edhead"><span class="muted small">MySQL / SQLite</span>${ex ? '' : `<span class="muted small">${H('hr.keys')}</span>`}</div>
+      <div id="pz-editor" class="editor" data-id="${prob.id}"></div>
+      <div class="hr-actions"><button class="btn btn-ghost" data-act="pzRun">▶ ${H('hr.run')}</button><button class="btn btn-primary" data-act="pzSubmit">${H('hr.submit')}</button></div>
+    </section><div id="pz-out" aria-live="polite"></div>`;
+  if (ex) return `<main class="wrap hr-page pz-page qm-exam">
+    <div class="py-crumb"><a href="#/pz">← ${H('pz.title')}</a></div>
+    <nav class="py-pills">${d.map((p, i) => `<a class="py-pill ${p === prob ? 'cur' : ''} ${r.ok.includes(p.id) ? 'on' : ''} ${p.ex ? 'demo' : ''}" href="#/pz/${p.id}">${p.ex ? '★' : i}</a>`).join('')}<span class="muted small"><span class="pz-badge">Lv.${prob.lv}</span> ${H('pz.lv.' + prob.lv)}</span></nav>
+    ${questModeHTML(H)}
+    <div class="qm-cols"><section class="card hr-q">${statementHTML(prob)}</section><div class="qm-right">${work}</div></div>
+  </main>`;
   return `<main class="wrap hr-page pz-page">
     <div class="py-crumb"><a href="#/pz">← ${H('pz.title')}</a></div>
     <nav class="py-pills">${d.map((p, i) => `<a class="py-pill ${p === prob ? 'cur' : ''} ${r.ok.includes(p.id) ? 'on' : ''} ${p.ex ? 'demo' : ''}" href="#/pz/${p.id}">${p.ex ? '★' : i}</a>`).join('')}<span class="muted small"><span class="pz-badge">Lv.${prob.lv}</span> ${H('pz.lv.' + prob.lv)}</span></nav>
+    ${questModeHTML(H)}
     <section class="card hr-q">${prob.ex ? `<div class="py-tag">★ ${H('hr.example')}</div><p class="muted small">${H('hr.exampleSub')}</p>` : ''}
       ${statementHTML(prob)}</section>
     ${prob.ex ? `<section class="card hr-how"><h3>${H('hr.howH')}</h3><ol>${how.split('\n').filter(Boolean).map(x => `<li>${rubyHTML(x).replace(/`([^`]+)`/g, '<code>$1</code>')}</li>`).join('')}</ol></section>` : ''}
-    <section class="card editor-card hr-ed">
-      <div class="hr-edhead"><span class="muted small">MySQL / SQLite</span><span class="muted small">${H('hr.keys')}</span></div>
-      <div id="pz-editor" class="editor" data-id="${prob.id}"></div>
-      <div class="hr-actions"><button class="btn btn-ghost" data-act="pzRun">▶ ${H('hr.run')}</button><button class="btn btn-primary" data-act="pzSubmit">${H('hr.submit')}</button></div>
-    </section><div id="pz-out" aria-live="polite"></div>
+    ${work}
     <details class="card hr-ans"><summary>${H(prob.ex ? 'hr.ansEx' : 'hr.ans')}</summary><pre class="sql">${highlightSQL(prob.sql)}</pre></details>
   </main>`;
 }
@@ -122,11 +131,12 @@ export function pzMount() {
   if (ed) { ed.destroy(); ed = null; }
   const el = document.getElementById('pz-editor');
   if (!el) return;
+  questClock('pz:' + el.dataset.id);
   if (!createEditor) { import('./editor.js').then(m => { createEditor = m.createEditor; if (el.isConnected) pzMount(); }); return; }
   const prob = PZ_BY_ID[el.dataset.id], key = 'pz:' + prob.id, d = C.S.progress.drafts = C.S.progress.drafts || {};
   let timer;
   ed = createEditor(el, {
-    doc: d[key] !== undefined ? d[key] : '', schema: pzSchema(prob), label: 'SQL', placeholder: 'SELECT …', key,
+    doc: d[key] !== undefined ? d[key] : '', schema: questExam() ? null : pzSchema(prob), label: 'SQL', placeholder: 'SELECT …', key,
     onRun: runSample,
     onChange: v => { d[key] = v; clearTimeout(timer); timer = setTimeout(() => C.save(), 400); }
   });

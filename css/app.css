@@ -1852,7 +1852,7 @@ body.pj-open { overflow: hidden; }
 .hr-big { font-size: 2.2rem; font-weight: 800; margin: 6px 0; }
 .hr-big small { font-size: .9rem; font-weight: 400; }
 .hr-result.ok { border: 2px solid var(--ok); }
-.hr-page > .card, .hr-page details.card { padding: 18px 20px; }
+.hr-page > .card, .hr-page details.card, .qm-cols .card { padding: 18px 20px; }
 .hr-page .hr-q .data-box, .hr-page .hr-res .data-box { max-height: 300px; }
 .hr-page h2.home-h { margin: 8px 0 0; }
 .hr-tr p, .hr-text p { overflow-wrap: anywhere; }
@@ -2845,3 +2845,18 @@ body.map-full .map-card { bottom: 12px; }
 .pl-tabs a.seg-b { text-decoration: none; }
 .pl-lname, .pl-row .pl-name { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .pl-lname .lesson-num, .pl-row .pl-name .lesson-num { flex: none; margin: 0; }
+/* ---------- HackerRank・paiza: 練習モード / 本番モード ---------- */
+.qm-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.qm-switch { width: fit-content; max-width: 100%; }
+.qm-switch .seg-b { white-space: nowrap; }
+.qm-clock { margin-left: auto; padding: 3px 12px; border-radius: 999px; border: 1px solid var(--line-2); font-variant-numeric: tabular-nums; background: var(--surface); }
+.qm-exam .qm-switch .seg-b.on { background: var(--ink); color: var(--surface); }
+.qm-cols { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+.qm-cols > * { min-width: 0; }
+.qm-right { display: grid; gap: 14px; align-content: start; }
+@media (min-width: 1000px) {
+  .wrap.qm-exam { max-width: 1400px; }
+  .qm-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .qm-cols > .hr-q { max-height: calc(100vh - 140px); overflow: auto; position: sticky; top: 12px; }
+  .qm-right { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+}
