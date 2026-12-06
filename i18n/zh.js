@@ -3584,5 +3584,13 @@ export default {
   "pl.noMiss": "没有做错未改的题。太棒了！",
   "pl.noBattle": "这台设备上还没有对战记录。",
   "pl.open": "题目列表",
-  "pl.openSub": "所有题目的对错标记，重做做错的题"
+  "pl.openSub": "所有题目的对错标记，重做做错的题",
+  "qm.label": "模式",
+  "qm.practice": "练习模式（有提示）",
+  "qm.exam": "正式考试模式",
+  "qm.practiceNote": "可以看翻译、解法、参考答案和错误原因。",
+  "qm.examNote": "与正式考试相同：左边题目、右边编辑器、计时，无提示，只显示对或错。",
+  "qm.clock": "打开本题后的时间",
+  "qm.hiddenNg": "隐藏测试用例答案错误。",
+  "qm.wrong": "答案错误。"
 };

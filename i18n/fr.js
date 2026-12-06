@@ -3584,5 +3584,13 @@ export default {
   "pl.noMiss": "Rien de raté. Bravo !",
   "pl.noBattle": "Pas encore de bataille sur cet appareil.",
   "pl.open": "Liste des problèmes",
-  "pl.openSub": "Tous les problèmes et leurs marques ; refaire les ratés"
+  "pl.openSub": "Tous les problèmes et leurs marques ; refaire les ratés",
+  "qm.label": "Mode",
+  "qm.practice": "Entraînement (indices)",
+  "qm.exam": "Mode examen",
+  "qm.practiceNote": "Traduction, méthode, corrigé et explication des erreurs affichés.",
+  "qm.examNote": "Comme le vrai test : énoncé à gauche, éditeur à droite, chrono, sans indices — juste ou faux.",
+  "qm.clock": "Temps depuis l’ouverture",
+  "qm.hiddenNg": "Mauvaise réponse sur un test caché.",
+  "qm.wrong": "Mauvaise réponse."
 };
