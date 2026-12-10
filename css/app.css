@@ -2860,3 +2860,48 @@ body.map-full .map-card { bottom: 12px; }
   .qm-cols > .hr-q { max-height: calc(100vh - 140px); overflow: auto; position: sticky; top: 12px; }
   .qm-right { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
 }
+/* ---------- SQL実力テスト (skill-ui.js, the teacher's table in teacher.js) ---------- */
+.sk-run .sk-bar { flex-wrap: wrap; gap: 8px 14px; }
+.sk-bar .sk-time { margin-left: auto; }
+.sk-stage { padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: .85rem; background: color-mix(in srgb, var(--sk) 14%, var(--surface)); color: var(--sk); border: 1px solid color-mix(in srgb, var(--sk) 35%, transparent); }
+.sk0 { --sk: #2f80ed; } .sk1 { --sk: #0e9f6e; } .sk2 { --sk: #c27c0e; } .sk3 { --sk: #d9480f; } .sk4 { --sk: #8b3fd9; }
+.sk-dots { display: flex; gap: 4px; margin: 2px 0 10px; }
+.sk-dots i { flex: 1; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--sk) 18%, var(--surface-2)); }
+.sk-dots i.did { background: var(--sk); }
+.sk-dots i.cur { outline: 2px solid var(--sk); outline-offset: 1px; }
+.sk-how { margin: 0 0 8px; }
+.sk-fixnote { margin: 6px 0; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, #d9480f 10%, var(--surface)); border-left: 4px solid #d9480f; font-weight: 600; }
+.sk-plan { margin: 10px 0; padding-left: 1.4em; display: grid; gap: 4px; }
+.sk-result { text-align: center; }
+.sk-figs { display: flex; justify-content: center; gap: 36px; margin: 12px 0 6px; flex-wrap: wrap; }
+.sk-figs > span { display: grid; justify-items: center; gap: 2px; }
+.sk-big { font-size: 2.6rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.sk-timeup { color: #dc2626; font-weight: 700; margin: 6px 0 0; }
+.sk-stages { display: grid; gap: 6px; }
+.sk-srow { display: grid; grid-template-columns: minmax(120px, 1.3fr) 2fr auto auto minmax(80px, auto); gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.sk-srow.pass { border-color: color-mix(in srgb, var(--ok, #1f9d6a) 50%, var(--line)); }
+.sk-sname b { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--surface-2); margin-right: 4px; }
+.sk-srow.reach .sk-sname b { background: var(--ok, #1f9d6a); color: #fff; }
+.sk-sbar { height: 8px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.sk-sbar i { display: block; height: 100%; background: var(--accent); }
+.sk-srow.pass .sk-sbar i { background: var(--ok, #1f9d6a); }
+.sk-snum, .sk-spts { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sk-spts { color: var(--ink-3); font-size: .88em; }
+.sk-smark { color: var(--ok, #1f9d6a); font-weight: 700; white-space: nowrap; }
+@media (max-width: 600px) { .sk-srow { grid-template-columns: 1fr auto auto; } .sk-sbar { grid-column: 1 / -1; order: 5; } .sk-spts { display: none; } }
+.sk-areas { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.sk-area { display: grid; gap: 2px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.sk-area b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.sk-area.full { border-color: color-mix(in srgb, var(--ok, #1f9d6a) 55%, var(--line)); }
+.sk-area.none b { color: #dc2626; }
+.sk-tag { background: color-mix(in srgb, var(--sk) 14%, var(--surface)); color: var(--sk); }
+.sk-lv { display: inline-block; padding: 1px 8px; border-radius: 999px; font-weight: 700; font-size: .85em; white-space: nowrap; background: var(--surface-2); }
+.sk-lv.l3 { background: #fff3d6; color: #8a5a00; } .sk-lv.l4 { background: #ffe3d3; color: #a33b00; } .sk-lv.l5 { background: #e9dcff; color: #5b21b6; }
+.sk-lvdist { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.sk-tblwrap { overflow-x: auto; }
+.sk-tbl td, .sk-tbl th { white-space: nowrap; text-align: center; }
+.sk-tbl tbody th { text-align: left; }
+.sk-tbl .sk-c.pass { background: color-mix(in srgb, var(--ok, #1f9d6a) 14%, transparent); font-weight: 700; }
+.sk-tbl .sk-c.zero { color: #dc2626; }
+.sk-tbl tfoot td, .sk-tbl tfoot th { font-weight: 700; border-top: 2px solid var(--line-2); }
+.sk-tbl .sk-ah { font-family: var(--mono, monospace); font-size: .85em; }
