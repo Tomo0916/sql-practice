@@ -27,7 +27,7 @@ import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
 import { heroSVG, heroClean, heroGoalRefs, avatarSVG } from './hero.js';
-import { SK_STAGES, SK_AREAS, SK_LIMITS, SK_MAX, SK_N, skFromR, skAreas, skLimitOf } from './skill.js';
+import { SK_STAGES, SK_AREAS, SK_LIMITS, SK_MAX, skCount, skFromR, skAreas, skLimitOf, skPlan, skArea, skProblems } from './skill.js';
 import { skAreaName } from './skill-ui.js';
 import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
@@ -784,8 +784,8 @@ function asgFormHTML() {
   if (asD.type === 'check') what = ck ? `<p class="small">${H('as.tc.checkNow', { l: ck.lessons, n: ck.n })} <a href="#/check">${H('as.tc.checkEdit')}</a></p>
       <label class="as-lim"><span>${H('as.tc.limitMin')}</span><input type="number" min="0" max="180" value="${asD.limit || 0}" data-as="limit"></label>` : `<p class="small muted">${H('as.tc.checkNone')} <a href="#/check">${H('ck.title')}</a></p>`;
   else if (asD.type === 'level') what = `<p class="small muted">${H('as.noLimit')}</p>`;
-  else if (asD.type === 'skill') what = `<label class="as-lim"><span>${H('sk.tc.limit')}</span><select data-as="limit">${SK_LIMITS.map(m => `<option value="${m}" ${m === skLimitOf(asD) ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
-      <p class="small muted sk-tcnote">${H('sk.tc.note', { n: SK_N, p: SK_MAX })} <a href="../#/skill/try" target="_blank" rel="noopener">${H('sk.tc.try')} ↗</a></p>`;
+  else if (asD.type === 'skill') what = `<label class="as-lim"><span>${H('sk.tc.limit')}</span><select data-as="limit">${SK_LIMITS.map(m => `<option value="${m}" ${m === skLimitOf(asD) ? 'selected' : ''}>${esc(String(T('sk.minQ', { m, n: skCount(m) })))}</option>`).join('')}</select></label>
+      <p class="small muted sk-tcnote">${H('sk.tc.note', { n: skCount(skLimitOf(asD)), p: SK_MAX })} <a href="../#/skill/try" target="_blank" rel="noopener">${H('sk.tc.try')} ↗</a></p>`;
   else what = `<select data-as="ref">${(() => { const opt = ([v, lab]) => `<option value="${esc(v)}" ${v === asD.ref ? 'selected' : ''}>${esc(lab)}</option>`;
       if (!ch.some(x => x[2])) return ch.map(opt).join('');
       const gs = [...new Set(ch.map(x => x[2]))]; return gs.map(g => `<optgroup label="${esc(g)}">${ch.filter(x => x[2] === g).map(opt).join('')}</optgroup>`).join(''); })()}</select>${asD.type === 'rankup'
@@ -839,22 +839,53 @@ function asgItemTcHTML(it) {
 /** SQL実力テスト: each student's score, level, stages and areas; the class's rates at the bottom */
 function skItemTcHTML(it) {
   const rs = asgResults(S.asAtt || [], S.members || [], it), mid = rs.filter(r => r.started && !r.done).length;
-  const done = rs.filter(r => r.done).map(r => Object.assign(r, { res: skFromR((r.d || {}).r), area: skAreas((r.d || {}).r) })).sort((a, b) => b.res.score - a.res.score);
+  const done = rs.filter(r => r.done).map(r => Object.assign(r, { res: skFromR((r.d || {}).r, (r.d || {}).m || skLimitOf(it)), area: skAreas((r.d || {}).r, (r.d || {}).m || skLimitOf(it)) })).sort((a, b) => b.res.score - a.res.score);
   const avg = done.length ? Math.round(done.reduce((a, r) => a + r.res.score, 0) / done.length) : null;
   const lvN = [0, 1, 2, 3, 4, 5].map(lv => done.filter(r => r.res.lv === lv).length);
   const rate = (ok, n) => (n ? `${Math.round(ok / n * 100)}%` : '—');
   const stCell = (s, i) => `<td class="sk-c ${s.pass ? 'pass' : s.ok === 0 ? 'zero' : ''}">${s.ok}/${s.n}</td>`;
   const arCell = a => `<td class="sk-c ${a.n && a.ok === a.n ? 'pass' : a.ok === 0 ? 'zero' : ''}">${a.ok}/${a.n}</td>`;
-  const rows = done.map(r => `<tr class="done"><th>${esc(r.m.nickname)}</th><td><b>${r.res.score}</b></td><td><span class="sk-lv l${r.res.lv}">Lv.${r.res.lv}</span></td>${r.res.stages.map(stCell).join('')}${SK_AREAS.map(a => arCell(r.area[a])).join('')}<td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('')
+  const rows = done.map(r => `<tr class="done ${S.skWho === it.id + '|' + r.m.user_id ? 'sel' : ''}"><th><button type="button" class="linkbtn" data-act="skWho" data-id="${esc(it.id)}" data-u="${esc(r.m.user_id)}">${esc(r.m.nickname)}</button></th><td><b>${r.res.score}</b></td><td><span class="sk-lv l${r.res.lv}">Lv.${r.res.lv}</span></td>${r.res.stages.map(stCell).join('')}${SK_AREAS.map(a => arCell(r.area[a])).join('')}<td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('')
     + rs.filter(r => !r.done).map(r => `<tr><th>${esc(r.m.nickname)}</th><td colspan="${3 + SK_STAGES.length + SK_AREAS.length}" class="muted">${r.started ? H('as.tc.st.started') : H('as.tc.st.none')}</td></tr>`).join('');
   const foot = done.length ? `<tfoot><tr><th>${H('sk.tc.rate')}</th><td>${avg}</td><td></td>${SK_STAGES.map((s, i) => rate(done.reduce((a, r) => a + r.res.stages[i].ok, 0), done.length * done[0].res.stages[i].n)).map(v => `<td>${v}</td>`).join('')}${SK_AREAS.map(a => rate(done.reduce((x, r) => x + r.area[a].ok, 0), done.reduce((x, r) => x + r.area[a].n, 0))).map(v => `<td>${v}</td>`).join('')}<td></td></tr></tfoot>` : '';
-  return `<li class="as-item sk-tc ${it.open === false ? 'closed' : ''}"><details><summary>${tcMonHTML(it)}
+  return `<li class="as-item sk-tc ${it.open === false ? 'closed' : ''}"><details ${S.skOpen === it.id ? 'open' : ''} data-sk-item="${esc(it.id)}"><summary>${tcMonHTML(it)}
       <span class="as-what"><small class="muted">${H('as.type.skill')} · ${esc(fmtTime(it.at))} · ${H('as.limit', { m: skLimitOf(it) })} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
       <span class="as-count">${H('as.tc.count', { d: done.length, n: rs.length })}${mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}${avg !== null ? ` · ${H('sk.tc.avg', { n: avg })}` : ''}</span>${asActsHTML(it)}</summary>
     ${done.length ? `<div class="sk-lvdist"><span class="muted small">${H('sk.tc.lvDist')}</span>${lvN.map((n, lv) => `<span class="sk-lv l${lv}" title="${esc(plainT('sk.lv.' + lv))}">Lv.${lv} <b>${n}</b></span>`).join('')}</div>` : ''}
     <div class="sk-tblwrap"><table class="wtable as-tbl sk-tbl"><thead><tr><th></th><th>${H('sk.score')}</th><th>${H('sk.level')}</th>${SK_STAGES.map((s, i) => `<th title="${esc(plainT('sk.std.' + s.k))}">${i + 1}. ${H('sk.st.' + s.k)}</th>`).join('')}${SK_AREAS.map(a => `<th class="sk-ah">${skAreaName(a, L())}</th>`).join('')}<th></th></tr></thead>
       <tbody>${rows || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody>${foot}</table></div>
-    <p class="muted small">${H('sk.tc.legend')}</p></details></li>`;
+    <p class="muted small">${H('sk.tc.legend')}</p>
+    ${skWhoHTML(it, done)}${done.length ? skGridHTML(it, done) : ''}</details></li>`;
+}
+/** each problem (slot) × each student: ○ × −, the class's rate per problem (each student had other problems of the same lesson and kind) */
+function skGridHTML(it, done) {
+  const byM = new Map(); done.forEach(r => { const m = r.res.m; if (!byM.has(m)) byM.set(m, []); byM.get(m).push(r); });
+  return [...byM.entries()].map(([m, rs]) => { const plan = skPlan(m), mk = c => (c === '1' ? '<b class="ck-m ok">○</b>' : c === '0' ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>');
+    const rate = x => { const ok = rs.filter(r => r.res.r[x.n] === '1').length; return Math.round(ok / rs.length * 100); };
+    return `<h4 class="sk-gh">${H('sk.tc.grid')}${byM.size > 1 ? ` <small class="muted">${H('as.limit', { m })}</small>` : ''}</h4>
+    <div class="sk-tblwrap"><table class="wtable sk-grid"><thead><tr><th></th>${plan.map(x => `<th class="sk${x.stage}" title="${esc(plainT('sk.st.' + SK_STAGES[x.stage].k))} · ${esc(skAreaName(skArea(x), L()).replace(/<[^>]+>/g, ''))}"><span class="sk-q">Q${x.n + 1}</span><small>${skAreaName(skArea(x), L())}</small></th>`).join('')}</tr></thead>
+      <tbody>${rs.map(r => `<tr class="${S.skWho === it.id + '|' + r.m.user_id ? 'sel' : ''}"><th><button type="button" class="linkbtn" data-act="skWho" data-id="${esc(it.id)}" data-u="${esc(r.m.user_id)}">${esc(r.m.nickname)}</button></th>${plan.map(x => `<td>${mk(r.res.r[x.n])}</td>`).join('')}</tr>`).join('')}</tbody>
+      <tfoot><tr><th>${H('sk.tc.rate')}</th>${plan.map(x => { const v = rate(x); return `<td class="${v < 50 ? 'low' : ''}">${v}%</td>`; }).join('')}</tr></tfoot></table></div>
+    <p class="muted small">${H('sk.tc.gridNote')}</p>`; }).join('');
+}
+/** one student's wrong and skipped problems: the problem (made again from the seed), the answer, the model answer */
+const skCache = new Map();
+function skWhoHTML(it, done) {
+  if (!S.skWho || !S.skWho.startsWith(it.id + '|')) return '';
+  const r = done.find(x => it.id + '|' + x.m.user_id === S.skWho); if (!r) return '';
+  const d = r.d || {}, m = r.res.m, plan = skPlan(m);
+  const head = `<div class="sk-who-h"><b>${esc(r.m.nickname)}</b> · ${r.res.score} / ${SK_MAX} · Lv.${r.res.lv}<button type="button" class="btn btn-ghost btn-xs" data-act="skWho" data-id="${esc(it.id)}" data-u="">✕ ${H('sk.tc.close')}</button></div>`;
+  const miss = plan.filter(x => r.res.r[x.n] !== '1');
+  if (!miss.length) return `<section class="card sk-who">${head}<p>🎉 ${H('sk.tc.allRight')}</p></section>`;
+  let items = null;
+  if (d.k && S.engine) { const key = `${d.k}|${m}`; if (!skCache.has(key)) { if (skCache.size > 30) skCache.clear(); skCache.set(key, skProblems(S.engine, d.k, m)); } items = skCache.get(key); }
+  const byN = {}; (items || []).forEach(p => { byN[p.sk] = p; });
+  return `<section class="card sk-who">${head}${items ? '' : `<p class="muted small">${H('sk.tc.noDetail')}</p>`}
+    ${miss.map(x => { const p = byN[x.n], c = r.res.r[x.n], a = (d.w || {})[x.n];
+      return `<div class="sk-who-q"><div class="sk-who-qh">${c === '0' ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>'}<b>Q${x.n + 1}</b><span class="tag sk-tag sk${x.stage}">${H('sk.st.' + SK_STAGES[x.stage].k)}</span><span class="muted small">${skAreaName(skArea(x), L())}</span>${c === '-' ? `<span class="muted small">${H('sk.tc.skipped')}</span>` : ''}</div>
+        ${p ? `<p class="prob-text">${problemHTML(p, L())}</p>${p.skWrong ? `<div class="ck-ans"><span class="muted small">${H('sk.wasWrong')}</span><pre class="sql">${highlightSQL(p.skWrong)}</pre></div>` : ''}` : ''}
+        ${c === '0' ? `<div class="ck-ans"><span class="muted small">${H('sk.tc.theirs')}</span>${a ? `<pre class="sql">${highlightSQL(a)}</pre>` : `<p class="muted small">${H('sk.tc.noAns')}</p>`}</div>` : ''}
+        ${p ? `<div class="ck-ans"><span class="muted small">${H('hint.answer')}</span><pre class="sql">${highlightSQL(p.sql)}</pre></div>` : ''}</div>`; }).join('')}</section>`;
 }
 function asgPanelHTML(c) {
   const items = asgList(c);
@@ -1666,6 +1697,7 @@ const actions = {
     asD.note = ''; asD.url = ''; asD.title = ''; asD.mon = ''; asD.id = newAsgId();
     asgSave([...asgList(S.klass), it], 'as.tc.sent');
   },
+  skWho(el) { S.skOpen = el.dataset.id; S.skWho = el.dataset.u ? `${el.dataset.id}|${el.dataset.u}` : null; redrawAs(); const w = document.querySelector('.sk-who'); if (w) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
   asOpen(el) { asgSave(asgList(S.klass).map(it => (it.id === el.dataset.id ? Object.assign({}, it, { open: it.open === false }) : it))); },
   asDel(el) { if (!confirm(T('as.tc.delConfirm'))) return; asgSave(asgList(S.klass).filter(it => it.id !== el.dataset.id)); },
   async taskSave(el) {

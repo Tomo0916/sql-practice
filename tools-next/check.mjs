@@ -1640,23 +1640,37 @@ console.log('23. SQL skill test (SQL実力テスト, skill.js)');
 {
   const SK = await import('../js/skill.js');
   if (SK.SK_MAX !== 100) err(`skill test: ${SK.SK_MAX} points, not 100`);
-  if (SK.SK_PLAN.some(x => SK.skArea(x) === 'join')) err('skill test: a JOIN problem in the plan');
-  let made = 0;
-  for (let i = 0; i < 25; i++) {
-    const ps = SK.skProblems(eng, 'CK' + i); made += ps.length;
-    if (ps.length !== SK.SK_N) err(`skill test seed ${i}: ${ps.length} of ${SK.SK_N} problems`);
-    ps.forEach(p => {
-      if (p.skWrong) { let r = null; try { r = eng.runUser(p.skWrong); } catch (e) { r = null; } if (r && !r.error && grade(r, eng.exec(p.sql), p.ordered).ok) err(`skill test: the "fix it" SQL is already right ← ${p.skWrong}`); }
-      if (/\bJOIN\b/i.test(p.sql)) err(`skill test: JOIN in ${p.sql}`);
-    });
-    if (new Set(ps.map(p => p.sql)).size !== ps.length) err(`skill test seed ${i}: the same SQL twice`);
+  const want = { 30: 13, 45: 19, 60: 25 };
+  for (const m of SK.SK_LIMITS) {
+    const plan = SK.skPlan(m), N = plan.length;
+    if (N !== want[m]) err(`skill test ${m} min: ${N} problems, not ${want[m]}`);
+    if (plan.some(x => SK.skArea(x) === 'join')) err('skill test: a JOIN problem in the plan');
+    if (SK.SK_STAGES.some((s, st) => !plan.some(x => x.stage === st))) err(`skill test ${m} min: a stage without problems`);
+    let made = 0;
+    for (let i = 0; i < 12; i++) {
+      const ps = SK.skProblems(eng, 'CK' + i, m); made += ps.length;
+      if (ps.length !== N) err(`skill test ${m} min seed ${i}: ${ps.length} of ${N} problems`);
+      ps.forEach(p => {
+        if (p.skWrong) { let r = null; try { r = eng.runUser(p.skWrong); } catch (e) { r = null; } if (r && !r.error && grade(r, eng.exec(p.sql), p.ordered).ok) err(`skill test: the "fix it" SQL is already right ← ${p.skWrong}`); }
+        if (/\bJOIN\b/i.test(p.sql)) err(`skill test: JOIN in ${p.sql}`);
+      });
+      if (new Set(ps.map(p => p.sql)).size !== ps.length) err(`skill test ${m} min seed ${i}: the same SQL twice`);
+      // the row: the problems made again from the seed are the same; the wrong answers fit
+      const done = Object.fromEntries(ps.map(p => [p.id, false])), ans = Object.fromEntries(ps.map(p => [p.id, p.sql + ' -- ' + 'x'.repeat(200)]));
+      const d = SK.skData(SK.skResult(ps, done, m), 'CK' + i, ps, ans), js = JSON.stringify(d);
+      if (js.length > 2000) err(`skill test: the row is ${js.length} characters`);
+      if (i === 0 && (!d.w || !Object.keys(d.w).length)) err('skill test: no wrong answers in the row');
+      if (SK.skProblems(eng, d.k, d.m).map(p => p.sql).join('|') !== ps.map(p => p.sql).join('|')) err('skill test: the seed does not make the same problems');
+    }
+    const all = SK.skFromR('1'.repeat(N), m), none = SK.skFromR('', m);
+    if (all.score !== 100 || all.lv !== 5) err(`skill test ${m} min: all right is ${all.score} / Lv${all.lv}`);
+    if (none.score !== 0 || none.lv !== 0) err(`skill test ${m} min: nothing is not 0 / Lv0`);
+    const a = SK.skAreas('1'.repeat(N), m); if (Object.values(a).reduce((x, y) => x + y.n, 0) !== N) err('skill test: the areas do not cover every problem');
+    console.log(`   ${m} min: ${N} problems (${SK.SK_STAGES.map((s, st) => plan.filter(x => x.stage === st).length).join('·')}), ${made} made in 12 tests`);
   }
-  const all = SK.skFromR('1'.repeat(SK.SK_N)), none = SK.skFromR(''), r2 = SK.skFromR('1111' + '0'.repeat(15));
-  if (all.score !== 100 || all.lv !== 5) err('skill test: all right is not 100 / Lv5');
-  if (none.score !== 0 || none.lv !== 0) err('skill test: nothing is not 0 / Lv0');
-  if (r2.lv !== 1 || r2.score !== 16) err(`skill test: 4 of stage 1 → ${r2.score} / Lv${r2.lv}`);
-  const a = SK.skAreas('1'.repeat(SK.SK_N)); if (Object.values(a).reduce((x, y) => x + y.n, 0) !== SK.SK_N) err('skill test: the areas do not cover every problem');
-  console.log(`   ${made} problems in 25 tests`);
+  const r2 = SK.skFromR('1111' + '0'.repeat(15), 45); if (r2.lv !== 1 || r2.score !== 16) err(`skill test: 4 of stage 1 → ${r2.score} / Lv${r2.lv}`);
+  if ([5, 4, 3, 2, 6].map(SK.skPassN).join() !== '4,3,2,1,4') err('skill test: the pass lines changed');
+  if (SK.skFromR('1'.repeat(19)).m !== 45) err('skill test: an older row (no minutes) is not read as 45');
 }
 
 console.log('22. index.html loads every module at once (modulepreload)');

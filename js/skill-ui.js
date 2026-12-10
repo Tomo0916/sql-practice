@@ -6,7 +6,7 @@
  * until the time is up. The end: the score, the level, each stage, each area, and every problem with the model answer.
  * student.js gives this module its state and helpers with installSkill().
  * ========================================================= */
-import { SK_STAGES, SK_PLAN, SK_N, SK_MAX, SK_PASS, SK_AREAS, skProblems, skResult, skFromR, skAreas, skArea, skReason, skData, skLimitOf } from './skill.js';
+import { SK_STAGES, SK_MAX, SK_AREAS, SK_LIMITS, skPlan, skCount, skMin, skProblems, skResult, skFromR, skAreas, skArea, skReason, skData, skLimitOf } from './skill.js';
 import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML } from './ui.js';
 import { randomCode } from './engine.js';
@@ -24,7 +24,8 @@ const SKEY = id => `sqlp.sk.${id}`;
 const load = id => { try { return JSON.parse(localStorage.getItem(SKEY(id)) || 'null'); } catch (e) { return null; } };
 const store = (id, st) => { try { localStorage.setItem(SKEY(id), JSON.stringify(st)); } catch (e) { /* full or private */ } };
 const probCache = new Map();
-const itemsOf = seed => { if (!probCache.has(seed)) { if (probCache.size > 6) probCache.clear(); probCache.set(seed, skProblems(C.S.engine, seed)); } return probCache.get(seed); };
+const itemsOf = (seed, m) => { const k = `${seed}|${skMin(m)}`; if (!probCache.has(k)) { if (probCache.size > 6) probCache.clear(); probCache.set(k, skProblems(C.S.engine, seed, m)); } return probCache.get(k); };
+let tryMin = 45;   // the try-out's time (the teacher looking at 30 · 45 · 60)
 const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 export const skAreaName = (a, lang) => (a === 'sub' || a === 'fix' ? th('sk.area.' + a, lang) : esc(SYNTAX_OF[a] || a));
 export const skLvName = (lv, lang) => th('sk.lv.' + lv, lang);
@@ -37,16 +38,17 @@ let tick = null;
 function sessionFor(id, st) {
   const ses = C.S.session;
   if (ses && ses.kind === 'skill' && ses.key === id && ses.seed === st.seed) { Object.assign(ses, { i: st.end ? ses.items.length : st.i, done: st.done }); return ses; }
-  const items = itemsOf(st.seed);
+  const items = itemsOf(st.seed, st.m);
   C.S.session = { kind: 'skill', key: id, seed: st.seed, items, i: st.end ? items.length : st.i, done: st.done, picked: {}, phase: st.end ? 'done' : 'run' };
   return C.S.session;
 }
 /** a new test: new problems, the wrong SQL of "fix it" in the editor */
 function begin(id, it) {
-  const st = { seed: randomCode(6), t0: Date.now(), lim: (it ? skLimitOf(it) : skLimitOf(null)) * 60000, i: 0, done: {}, ans: {}, end: 0 };
+  const m = it ? skLimitOf(it) : skMin(tryMin);
+  const st = { seed: randomCode(6), m, t0: Date.now(), lim: m * 60000, i: 0, done: {}, ans: {}, end: 0 };
   const dr = C.S.progress.drafts;
   Object.keys(dr).forEach(k => { if (/^(o:|f:)?sk:/.test(k)) delete dr[k]; });
-  itemsOf(st.seed).forEach(p => { if (p.skWrong) dr[p.id] = p.skWrong; });
+  itemsOf(st.seed, st.m).forEach(p => { if (p.skWrong) dr[p.id] = p.skWrong; });
   C.save(); store(id, st);
   return st;
 }
@@ -65,23 +67,23 @@ export function skillHTML() {
   const ses = sessionFor(id, st);
   if (st.end) { stopTick(); return resultHTML(id, it, st, ses); }
   startTick(id);
-  const prob = ses.items[ses.i], x = SK_PLAN[prob.sk], stg = SK_STAGES[x.stage];
+  const plan = skPlan(st.m), prob = ses.items[ses.i], x = plan[prob.sk], stg = SK_STAGES[x.stage];
   return `<main class="wrap narrow rk-run sk-run">
     <div class="session-head rk-bar sk-bar"><h1>📊 ${H('sk.title')}${it ? '' : ` <small class="muted">${H('sk.tryTag')}</small>`}</h1>
       <span class="sk-stage sk${x.stage}">${H('sk.stage', { n: x.stage + 1, m: SK_STAGES.length })} · ${H('sk.st.' + stg.k)}</span>
       <span class="rk-qn-top">Q${ses.i + 1}<small> / ${ses.items.length}</small></span>
       <span class="rk-time sk-time">⏱ <b id="sk-time">${fmt(leftOf(st))}</b></span>
       <button class="btn btn-ghost btn-sm" data-act="skPass">${H('sk.pass')} ${I.next}</button></div>
-    <div class="sk-dots">${ses.items.map((p, j) => `<i class="sk${SK_PLAN[p.sk].stage}${st.done[p.id] !== undefined || (st.skip || {})[p.id] ? ' did' : ''}${j === ses.i ? ' cur' : ''}"></i>`).join('')}</div>
+    <div class="sk-dots">${ses.items.map((p, j) => `<i class="sk${plan[p.sk].stage}${st.done[p.id] !== undefined || (st.skip || {})[p.id] ? ' did' : ''}${j === ses.i ? ' cur' : ''}"></i>`).join('')}</div>
     <p class="muted small sk-how">${H('sk.how.' + (x.type === 'fix' ? 'fix' : stg.k))}</p>
     <div class="main" id="ws">${C.workspaceHTML(prob)}</div></main>`;
 }
 function readyHTML(id, it) {
-  const lim = skLimitOf(it);
+  const lim = it ? skLimitOf(it) : skMin(tryMin), cnt = SK_STAGES.map((s, i) => skPlan(lim).filter(x => x.stage === i).length);
   return `<main class="wrap narrow"><section class="card rk-ready sk-ready"><h1>📊 ${H('sk.title')}</h1><p>${H('sk.about')}</p>
-    <ol class="sk-plan">${SK_STAGES.map(s => `<li><b>${H('sk.st.' + s.k)}</b> <span class="muted small">${H('sk.std.' + s.k)} · ${H('sk.nQ', { n: s.lessons.length })}</span></li>`).join('')}</ol>
-    <ul class="rk-rules"><li>${H('sk.rule1', { n: SK_N, m: lim })}</li><li>${H('sk.rule2')}</li><li>${H('sk.rule3')}</li><li>${H('sk.rule4')}</li></ul>
-    ${it ? '' : `<p class="muted small">${H('sk.tryNote')}</p>`}
+    <ol class="sk-plan">${SK_STAGES.map((s, i) => `<li><b>${H('sk.st.' + s.k)}</b> <span class="muted small">${H('sk.std.' + s.k)} · ${H('sk.nQ', { n: cnt[i] })}</span></li>`).join('')}</ol>
+    <ul class="rk-rules"><li>${H('sk.rule1', { n: skCount(lim), m: lim })}</li><li>${H('sk.rule2')}</li><li>${H('sk.rule3')}</li><li>${H('sk.rule4')}</li></ul>
+    ${it ? '' : `<p class="muted small">${H('sk.tryNote')}</p><div class="sk-trymin"><span class="muted small">${H('sk.tc.limit')}</span><div class="seg seg-xs">${SK_LIMITS.map(m => `<button type="button" class="seg-b ${m === lim ? 'on' : ''}" data-act="skTryMin" data-v="${m}">${H('sk.minQ', { m, n: skCount(m) })}</button>`).join('')}</div></div>`}
     <div class="row-btns"><button class="btn btn-primary btn-lg" data-act="skGo">📊 ${H('sk.go')}</button></div></section></main>`;
 }
 
@@ -114,19 +116,20 @@ function next(id) {
   const ses = C.S.session;
   if (ses && ses.kind === 'skill' && ses.key === id && ses.items[st.i] && st.done[ses.items[st.i].id] === undefined && !(st.skip || {})[ses.items[st.i].id]) return;   // not answered yet (a late timer)
   st.i += 1; store(id, st);
-  if (st.i >= SK_N || (ses && st.i >= ses.items.length)) finish(id, st);
+  if (st.i >= skCount(st.m) || (ses && st.i >= ses.items.length)) finish(id, st);
   C.S.tab = 'user'; C.render(); window.scrollTo(0, 0);
 }
 /** the end: the result, the class log (a sent test), this browser's record */
 function finish(id, st, timeUp) {
   if (st.end) return;
-  const items = itemsOf(st.seed), res = skResult(items, st.done);
-  st.end = Date.now(); st.timeUp = !!timeUp; st.res = { s: res.score, lv: res.lv, r: res.r }; store(id, st);
+  const items = itemsOf(st.seed, st.m), res = skResult(items, st.done, st.m);
+  st.end = Date.now(); st.timeUp = !!timeUp; st.res = { s: res.score, lv: res.lv, r: res.r, m: res.m }; store(id, st);
   const dr = C.S.progress.drafts; Object.keys(dr).forEach(k => { if (/^(o:|f:)?sk:/.test(k)) delete dr[k]; });
   const it = itemOf(id);
   if (it && !(C.asgRec(it.id) || {}).d) {
-    C.asgSet(it.id, { s: (C.asgRec(it.id) || {}).s || st.t0, d: Date.now(), r: skReason(res), x: skData(res) });
-    if (C.S.klass && backend.enabled) backend.logAttempt(Object.assign({ class_id: C.S.klass.id }, asgRow(it, 'done', skReason(res), skData(res))));
+    const d = skData(res, st.seed, items, st.ans);
+    C.asgSet(it.id, { s: (C.asgRec(it.id) || {}).s || st.t0, d: Date.now(), r: skReason(res), x: d });
+    if (C.S.klass && backend.enabled) backend.logAttempt(Object.assign({ class_id: C.S.klass.id }, asgRow(it, 'done', skReason(res), d)));
     if (C.S.asgRun && C.S.asgRun.id === it.id) C.S.asgRun = null;
   }
   if (C.S.session && C.S.session.kind === 'skill' && C.S.session.key === id) { C.S.session.phase = 'done'; C.S.session.i = C.S.session.items.length; }
@@ -149,10 +152,10 @@ function stagesHTML(res) {
       <span class="sk-sname"><b>${i + 1}</b> ${H('sk.st.' + SK_STAGES[i].k)}</span>
       <span class="sk-sbar"><i style="width:${Math.round(s.ok / s.n * 100)}%"></i></span>
       <span class="sk-snum"><b>${s.ok}</b> / ${s.n}</span><span class="sk-spts">${s.pts} / ${s.max}</span>
-      <span class="sk-smark">${s.pass ? `✓ ${H('sk.passMark')}` : `<small class="muted">${H('sk.passNeed', { n: SK_PASS[i] })}</small>`}</span></div>`).join('')}</div>`;
+      <span class="sk-smark">${s.pass ? `✓ ${H('sk.passMark')}` : `<small class="muted">${H('sk.passNeed', { n: s.need })}</small>`}</span></div>`).join('')}</div>`;
 }
-function areasHTML(r) {
-  const a = skAreas(r);
+function areasHTML(r, m) {
+  const a = skAreas(r, m);
   return `<div class="sk-areas">${SK_AREAS.map(k => `<span class="sk-area ${a[k].n && a[k].ok === a[k].n ? 'full' : a[k].ok === 0 ? 'none' : ''}"><small>${skAreaName(k, L())}</small><b>${a[k].ok} / ${a[k].n}</b></span>`).join('')}</div>`;
 }
 function headHTML(res, st, it) {
@@ -166,12 +169,12 @@ function headHTML(res, st, it) {
       ${it && C.S.klass ? `<p class="muted small">${H('sk.sent')}</p>` : ''}
     </section>
     <h2 class="bs-h2">${H('sk.stagesH')}</h2>${stagesHTML(res)}
-    <h2 class="bs-h2">${H('sk.areasH')}</h2>${areasHTML(res.r)}`;
+    <h2 class="bs-h2">${H('sk.areasH')}</h2>${areasHTML(res.r, res.m)}`;
 }
 function resultHTML(id, it, st, ses) {
-  const res = skFromR(st.res ? st.res.r : skResult(ses.items, st.done).r);
+  const res = skFromR(st.res ? st.res.r : skResult(ses.items, st.done, st.m).r, st.m), plan = skPlan(st.m);
   const mark = v => (v === true ? '<b class="ck-m ok">○</b>' : v === false ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>');
-  const review = ses.items.map((p, i) => { const x = SK_PLAN[p.sk], v = st.done[p.id], mine = st.ans[p.id];
+  const review = ses.items.map((p, i) => { const x = plan[p.sk], v = st.done[p.id], mine = st.ans[p.id];
     return `<details class="card ck-item" ${v === true ? '' : 'open'}><summary>${mark(v)}<b>Q${i + 1}</b><span class="tag sk-tag sk${x.stage}">${H('sk.st.' + SK_STAGES[x.stage].k)}</span><span class="muted small">${skAreaName(skArea(x), L())}</span></summary>
       <p class="prob-text">${problemHTML(p, L())}</p>
       ${p.skWrong ? `<div class="ck-ans"><span class="muted small">${H('sk.wasWrong')}</span><pre class="sql">${highlightSQL(p.skWrong)}</pre></div>` : ''}
@@ -180,7 +183,7 @@ function resultHTML(id, it, st, ses) {
   return `<main class="wrap narrow sk-page">${headHTML(res, st, it)}<h2 class="bs-h2">${H('rk.review')}</h2>${review}</main>`;
 }
 function summaryHTML(it, rec) {
-  const x = rec.x || {}, res = skFromR(x.r || '');
+  const x = rec.x || {}, res = skFromR(x.r || '', x.m);
   return `<main class="wrap narrow sk-page">${headHTML(res, null, it)}<p class="muted small">${H('sk.noReview')}</p></main>`;
 }
 
@@ -188,6 +191,7 @@ function summaryHTML(it, rec) {
 export const skillActions = {
   skGo() { const id = C.S.route.id || 'try'; if (id !== 'try') return; C.S.route.go = true; C.S.session = null; C.render(); window.scrollTo(0, 0); },
   skPass() { skPass(); },
+  skTryMin(el) { tryMin = skMin(+el.dataset.v); C.render(); },
   skAgain() { const id = C.S.route.id || 'try'; if (id !== 'try') return; try { localStorage.removeItem(SKEY(id)); } catch (e) { /* */ } C.S.session = null; C.S.route.go = false; C.render(); window.scrollTo(0, 0); },
 };
 /** the 課題 list: a started skill test that is not finished can be gone on with (within its time) */

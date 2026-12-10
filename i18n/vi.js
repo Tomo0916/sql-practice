@@ -3652,5 +3652,14 @@ export default {
   "sk.tc.lvDist": "Phân bố cấp độ",
   "sk.tc.rate": "Tỉ lệ đúng của lớp",
   "sk.tc.legend": "Cột giai đoạn: số câu đúng (xanh = đạt). Cấp độ = số giai đoạn đạt liên tiếp từ giai đoạn 1.",
-  "sk.tc.limit": "Thời gian (phút)"
+  "sk.tc.limit": "Thời gian (phút)",
+  "sk.minQ": "{m} phút ({n} câu)",
+  "sk.tc.grid": "Từng câu: ○ × −",
+  "sk.tc.gridNote": "Mỗi học sinh có đề khác, nhưng cùng số câu là cùng bài học và dạng. Tỉ lệ đúng thấp cho thấy lớp vấp ở đâu. Bấm tên để xem đề.",
+  "sk.tc.close": "Đóng",
+  "sk.tc.allRight": "Đúng hết.",
+  "sk.tc.noDetail": "Kết quả này không có chi tiết đề (làm trước khi cập nhật).",
+  "sk.tc.skipped": "bỏ qua / chưa làm",
+  "sk.tc.theirs": "Câu trả lời của học sinh",
+  "sk.tc.noAns": "(không có)"
 };
