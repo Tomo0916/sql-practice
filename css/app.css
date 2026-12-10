@@ -2921,3 +2921,16 @@ body.map-full .map-card { bottom: 12px; }
 .sk-who-h .btn { margin-left: auto; }
 .sk-who-q { padding: 10px 0; border-top: 1px solid var(--line); }
 .sk-who-qh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* ---------- バトル：難しさ別の点数のカード (battle-ui cardsHTML) と先生の点数表 ---------- */
+.qb-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.qb-card { padding: 12px 14px; gap: 2px; }
+.qb-card .qb-p { font-size: 1.35rem; font-weight: 800; }
+.qb-card .qb-stars { color: #e0a100; letter-spacing: 1px; font-size: .85rem; }
+.qb-card small { color: var(--ink-3); font-family: var(--mono, monospace); font-size: .78rem; line-height: 1.3; }
+.qb-card.t4, .qb-card.t5 { box-shadow: 0 0 0 2px color-mix(in srgb, #e0a100 35%, transparent) inset; }
+.qb-tiers { margin: 8px 0; }
+.qb-tiers summary { cursor: pointer; font-weight: 700; }
+.qb-tier-tbl td small { color: #e0a100; }
+.qb-tier-tbl td.t1 { background: transparent; } .qb-tier-tbl td.t2 { background: color-mix(in srgb, #e0a100 6%, transparent); }
+.qb-tier-tbl td.t3 { background: color-mix(in srgb, #e0a100 12%, transparent); } .qb-tier-tbl td.t4 { background: color-mix(in srgb, #e0a100 20%, transparent); }
+.qb-tier-tbl td.t5 { background: color-mix(in srgb, #e0a100 30%, transparent); }

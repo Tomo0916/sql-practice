@@ -149,6 +149,93 @@ export function qbProblem(engine, keys, type, seed, n) {
   return null;
 }
 
+/* ---------- 難しさ別の点数 (battle.tier = 1, from 2026-12-10): each problem pays by its kind and its lesson ----------
+ * Every lesson a battle can ask has a difficulty 1–5 (QB_TIER: the course's order, checked against the records),
+ * and some kinds of some lessons one more or one less (QB_TIER_ADJ: the records of 12/1–12/10, ~3,800 answers —
+ * time per right answer, the wrong and skipped ones counted in, at least 1.45 × / at most 0.6 × the kind's middle, ≥ 30 answers).
+ * 全部入力 starts at 80 (the teacher, 2026-12-10: the lowest write is 80, then up by difficulty); the other kinds keep
+ * their order (穴埋め < 選択 < 並べ替え < 全部入力) and go up the same way. Students pick a card (kind + points + lessons).
+ * A Python lesson takes the difficulty of the SQL lesson it matches. The teacher's own points per kind (記録と調整)
+ * scale a kind's whole row. With difficulties, the 分野ごとの倍率 bonus is not used (it would count twice). */
+export const QB_TIER = {
+  select: 1, where: 1, orderby: 1, distinct: 1, like: 1, null: 1, aggfn: 1,
+  alias: 2, andor: 2, between: 2, limit: 2, groupby: 2, insert: 2, delete: 2, strfn: 2,
+  having: 3, wherehaving: 3, calc: 3, case: 3, coalesce: 3, dates: 3, update: 3, setops: 3, sub1: 3, inner: 3, innercols: 3,
+  subin: 4, subfrom: 4, with: 4, innerwhere: 4, left: 4, leftorder: 4,
+  antijoin: 5, join3: 5, window: 5,
+};
+/** a lesson's short name on the cards (SQL words: the same in every language) */
+export const QB_SHORT = {
+  select: 'SELECT', alias: 'AS', where: 'WHERE', andor: 'AND / OR', between: 'BETWEEN / IN', like: 'LIKE', null: 'IS NULL', orderby: 'ORDER BY',
+  distinct: 'DISTINCT', limit: 'LIMIT', setops: 'UNION', insert: 'INSERT', update: 'UPDATE', delete: 'DELETE', aggfn: 'COUNT / SUM',
+  groupby: 'GROUP BY', having: 'HAVING', wherehaving: 'WHERE + HAVING', case: 'CASE', calc: 'ROUND', coalesce: 'COALESCE', strfn: 'UPPER / SUBSTR',
+  dates: 'date()', sub1: '(SELECT …)', subin: 'IN (SELECT …)', subfrom: 'FROM (SELECT …)', with: 'WITH', window: 'OVER ()',
+  inner: 'INNER JOIN', innercols: 'JOIN + SELECT', innerwhere: 'JOIN + WHERE', left: 'LEFT JOIN', antijoin: 'LEFT JOIN + IS NULL', leftorder: 'JOIN + ORDER BY', join3: 'JOIN × 3',
+};
+export const QB_TIER_ADJ = {
+  'fill:calc': -1, 'fill:where': 1, 'fill:between': 1, 'fill:alias': 1,
+  'order:having': 1, 'order:limit': 1, 'order:case': 1, 'order:alias': 1, 'order:wherehaving': 1,
+  'choice:having': 1, 'write:calc': 1,
+};
+export const QB_TIER_PTS = {
+  fill: [20, 25, 30, 35, 45],
+  choice: [35, 40, 50, 60, 70],
+  order: [55, 65, 75, 90, 105],
+  write: [80, 95, 110, 130, 150],
+};
+/** the difficulty (1–5) of a kind of problem from a lesson */
+export function qbTierOf(type, key) {
+  const k = LESSON_BY_KEY[key] ? key : (PD_BY_KEY[key] || {}).sql || '';
+  const t = (QB_TIER[k] || 2) + (QB_TIER_ADJ[`${type}:${k}`] || 0);
+  return Math.max(1, Math.min(5, t));
+}
+/** the points of a kind of problem from a lesson in a battle (the teacher's own points per kind scale the row) */
+export function qbTierPts(b, type, key) {
+  const row = QB_TIER_PTS[type]; if (!row) return 0;
+  const own = b && b.pts ? qbPtsOf(b)[type] : null, k = own && own !== QB_PTS[type] ? own / QB_PTS[type] : 1;
+  return Math.max(5, Math.round(row[qbTierOf(type, key) - 1] * k / 5) * 5);
+}
+/** the cards to pick from: one per kind and points, with its lessons, by points (low first) → [{ type, pts, tier, keys }] */
+export function qbCards(b) {
+  const keys = qbAllLessons((b && b.lessons) || []), out = new Map();
+  QB_TYPES.forEach(type => keys.forEach(k => { const pts = qbTierPts(b, type, k), id = `${type}:${pts}`;
+    if (!out.has(id)) out.set(id, { type, pts, tier: qbTierOf(type, k), keys: [] }); out.get(id).keys.push(k); }));
+  return [...out.values()].sort((x, y) => x.pts - y.pts || QB_TYPES.indexOf(x.type) - QB_TYPES.indexOf(y.type));
+}
+/** the lowest and highest points of a kind in a battle (the rules) */
+export function qbPtsRange(b, type) {
+  const ps = qbAllLessons((b && b.lessons) || []).map(k => qbTierPts(b, type, k));
+  return ps.length ? [Math.min(...ps), Math.max(...ps)] : [qbTierPts(b, type, 'select'), qbTierPts(b, type, 'select')];
+}
+/**
+ * Problem n of a card (battle.tier): the same as qbProblem, but each lesson is tried with its own random numbers,
+ * so the problem can be made again from its lesson alone (keys = [lesson]: the review, the 問題リスト, the teacher's examples).
+ */
+export function qbProblem2(engine, keys, type, seed, n) {
+  const R = makeRng(`qbp2|${seed}|${n}|${type}`), ks = R.shuffle(qbAllLessons(keys));
+  if (!ks.length || !QB_PTS[type]) return null;
+  for (const key of ks) {
+    for (let a = 0; a < 3; a++) {
+      if (PD_BY_KEY[key]) { const p = qbPyOne(key, type, seed, n, a); if (p) return p; continue; }
+      const lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson); if (!sets.length) break;
+      const Rk = makeRng(`qbp2|${seed}|${n}|${type}|${key}|${a}`);
+      const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[Rk.int(0, sets.length - 1)], sd = `QB2${seed}|${n}|${type}|${key}|${a}`;
+      const p = lv ? engine.genLevel(lesson, ds, sd, lv) || engine.genOne(lesson, ds, sd) : engine.genOne(lesson, ds, sd);
+      if (!p) continue;
+      const prob = engine.buildProblem(lesson, p, type === 'order' ? 'order2' : type === 'fill' ? 'fill' : 'write', 0, ds.table || ds.key);
+      Object.assign(prob, { id: `qb:${seed}:${n}:${prob.id}`, kind: 'practice', test: true, qb: true, qbType: type, qbN: n });
+      if (type === 'order') { const t = engine.orderTask(prob); if (!t || !t.fine) continue; prob._order = capPieces(t, QB_PIECES); }
+      else if (type === 'fill') { let t = null; try { t = engine.fillTask(prob); } catch (e) { t = null; } if (!t || !t.answers || !t.answers.length || t.answers.some(x => !x)) continue; }
+      else if (type === 'choice') { const c = choiceTask(engine, prob, Rk); if (!c) continue; Object.assign(prob, { stage: 'choice', choice: c }); }
+      else prob.typed = true;
+      return prob;
+    }
+  }
+  return null;
+}
+/** a problem made again: a battle with difficulties from its lesson, an older one as before */
+export const qbProblemAgain = (engine, b, lesson, type, seed, n) => (b && b.tier && lesson ? qbProblem2(engine, [lesson], type, seed, n) : qbProblem(engine, (b && b.lessons) || [], type, seed, n));
+
 /* ---------- ボーナス (battle.bonus = { ch, streak, speed, last }, battle.chMul, battle.speedRef): the points of one right answer ----------
  *   ch      分野ごとの倍率: the points × the chapter's multiplier (battle.chMul, else QB_CH_MUL)
  *   speed   スピード: + up to half the points, less the longer it took (nothing at the usual time of its kind: battle.speedRef)
@@ -172,8 +259,8 @@ export function qbBonusOf(b) {
 }
 /** the points of one right answer x = { type, lesson, ms, streak (right answers in a row, this one included), at } → { pts, base, mul, speed, streak, last } */
 export function qbPoints(b, x) {
-  const bo = qbBonusOf(b), base = qbPtsOf(b)[x.type] || 0, ch = qbChOf(x.lesson);
-  const mul = bo.ch && ch ? bo.chMul[ch] || 1 : 1, p = base * mul;
+  const bo = qbBonusOf(b), base = b && b.tier ? qbTierPts(b, x.type, x.lesson) : qbPtsOf(b)[x.type] || 0, ch = qbChOf(x.lesson);
+  const mul = bo.ch && ch && !(b && b.tier) ? bo.chMul[ch] || 1 : 1, p = base * mul;
   const speed = bo.speed && Number.isFinite(x.ms) ? Math.round(p * QB_SPEED_MAX * Math.max(0, 1 - x.ms / bo.ref[x.type])) : 0;
   const streak = bo.streak ? ((QB_STREAK_BONUS.find(([n]) => (x.streak || 0) >= n) || [0, 0])[1]) : 0;
   const last = !!(bo.last && b.end && x.at >= lastFrom(b) && x.at <= b.end + 3000);
@@ -181,7 +268,7 @@ export function qbPoints(b, x) {
 }
 /** the bonuses in words (H: the screen's words, chName: a chapter's name) */
 export function qbBonusRulesHTML(b, H, chName) {
-  const bo = qbBonusOf(b), on = QB_BONUS_KEYS.filter(k => bo[k]); if (!on.length) return '';
+  const bo = qbBonusOf(b), on = QB_BONUS_KEYS.filter(k => bo[k] && !(k === 'ch' && b && b.tier)); if (!on.length) return '';   // with difficulties the points already go by the lesson
   const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const muls = Object.entries(bo.chMul).filter(([, v]) => v !== 1).map(([ch, v]) => `${e(chName(ch))} ×${v}`).join(' · ');
   return `<ul class="qb-bonus-rules">${on.map(k => `<li><b>${H('qb.bonus.' + k)}</b> ${H('qb.bonusD.' + k)}${k === 'ch' && muls ? ` <small class="muted">${muls}</small>` : ''}</li>`).join('')}</ul>`;

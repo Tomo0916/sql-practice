@@ -1636,6 +1636,29 @@ console.log('21. Ordering pieces in groups (並べ替えの語群)');
   console.log(`   ${n} pieces checked`);
 }
 
+console.log('24. battle points by difficulty (難しさ別の点数)');
+{
+  const QB = await import('../js/battle.js'), { LESSONS } = await import('../js/lessons.js');
+  const all = QB.qbLessons(LESSONS.map(l => l.key));
+  const miss = all.filter(k => !QB.QB_TIER[k]); if (miss.length) err(`battle tiers: no difficulty for ${miss.join(', ')}`);
+  Object.keys(QB.QB_TIER_ADJ).forEach(k => { const [t, l] = k.split(':'); if (!QB.QB_TYPES.includes(t) || !QB.QB_TIER[l]) err(`battle tiers: a wrong adjustment ${k}`); });
+  QB.QB_TYPES.forEach(t => { const r = QB.QB_TIER_PTS[t]; if (!r || r.length !== 5 || r.some((v, i) => i && v <= r[i - 1])) err(`battle tiers: the ${t} row does not go up`); });
+  if (QB.QB_TIER_PTS.write[0] !== 80) err('battle tiers: the lowest write is not 80');
+  const minW = Math.min(...all.map(k => QB.qbTierPts({ tier: 1 }, 'write', k))); if (minW !== 80) err(`battle tiers: the lowest write in the course is ${minW}`);
+  const b = { id: 'tierb1', tier: 1, lessons: all.slice() }, cards = QB.qbCards(b);
+  if (cards.some((c, i) => i && c.pts < cards[i - 1].pts)) err('battle tiers: the cards are not in order of points');
+  if (cards.reduce((a, c) => a + c.keys.length, 0) !== all.length * 4) err('battle tiers: the cards do not cover every lesson and kind');
+  let again = 0, tries = 0;
+  cards.forEach((c, i) => { for (let n = 0; n < 2; n++) { const p = QB.qbProblem2(eng, c.keys, c.type, `tierb1|aki${i}`, n); if (!p) continue; tries++;
+    const q = QB.qbProblemAgain(eng, b, p.lesson, c.type, `tierb1|aki${i}`, n); if (q && q.sql === p.sql && (c.type !== 'choice' || JSON.stringify(q.choice) === JSON.stringify(p.choice))) again++;
+    else err(`battle tiers: ${c.type} ${p.lesson} cannot be made again from its lesson`); } });
+  const pp = QB.qbPoints(b, { type: 'write', lesson: 'select', ms: 999999, streak: 0, at: 0 }), ph = QB.qbPoints(Object.assign({ bonus: { ch: true } }, b), { type: 'write', lesson: 'antijoin', ms: 999999, streak: 0, at: 0 });
+  if (pp.pts !== 80 || ph.pts !== 150) err(`battle tiers: points of a write problem ${pp.pts} / ${ph.pts}`);
+  if (QB.qbPoints({ id: 'old' }, { type: 'write', lesson: 'antijoin', ms: 999999, streak: 0, at: 0 }).pts !== QB.QB_PTS.write) err('battle tiers: an older battle changed its points');
+  if (QB.qbTierPts({ tier: 1, pts: { choice: 35, order: 55, fill: 20, write: 100 } }, 'write', 'select') !== 100) err('battle tiers: the teacher\'s own points do not scale the row');
+  console.log(`   ${all.length} lessons, ${cards.length} cards, ${again}/${tries} problems made again from their lesson`);
+}
+
 console.log('23. SQL skill test (SQL実力テスト, skill.js)');
 {
   const SK = await import('../js/skill.js');

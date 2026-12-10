@@ -3661,5 +3661,12 @@ export default {
   "sk.tc.noDetail": "此结果没有题目详情（在更新前作答）。",
   "sk.tc.skipped": "跳过或未作答",
   "sk.tc.theirs": "学生的回答",
-  "sk.tc.noAns": "（无记录）"
+  "sk.tc.noAns": "（无记录）",
+  "qb.ptsRange": "{a}–{b} 分",
+  "qb.pickCard": "选择题目：越难分越高！",
+  "qb.cardsNote": "★越多越难，分数越高。卡片下方是出题的课程。",
+  "qb.tierAria": "难度 {n}/5",
+  "qb.tc.tierTable": "每道题的分数（{n} 课）",
+  "qb.tc.tierNote": "★为难度（1–5），根据课程顺序和以往对战记录（答对所需时间、正确率）确定。全部输入 ★1 为 80 分。在“记录与调整”中修改某题型的分数，该行会按同一比例变化。",
+  "qs.tierNote": "现在的对战按每道题的难度（★）计分，因此不使用这些分领域倍率（表格仅供查看记录）。"
 };

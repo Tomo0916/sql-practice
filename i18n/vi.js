@@ -3661,5 +3661,12 @@ export default {
   "sk.tc.noDetail": "Kết quả này không có chi tiết đề (làm trước khi cập nhật).",
   "sk.tc.skipped": "bỏ qua / chưa làm",
   "sk.tc.theirs": "Câu trả lời của học sinh",
-  "sk.tc.noAns": "(không có)"
+  "sk.tc.noAns": "(không có)",
+  "qb.ptsRange": "{a}–{b} điểm",
+  "qb.pickCard": "Chọn bài: càng khó càng nhiều điểm!",
+  "qb.cardsNote": "Càng nhiều ★ càng khó và càng nhiều điểm. Dưới thẻ là các bài học được hỏi.",
+  "qb.tierAria": "độ khó {n}/5",
+  "qb.tc.tierTable": "Điểm của từng bài ({n} bài học)",
+  "qb.tc.tierNote": "★ = độ khó (1–5), dựa trên thứ tự khoá học và các trận trước (thời gian đến khi đúng, tỉ lệ đúng). Viết toàn bộ ★1 là 80 điểm. Đổi điểm một dạng trong “Ghi chép và điều chỉnh” sẽ đổi cả hàng.",
+  "qs.tierNote": "Trận đấu hiện tính điểm theo độ khó (★) của từng bài, nên hệ số theo chủ đề này không được dùng (bảng chỉ để xem ghi chép)."
 };
