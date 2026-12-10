@@ -32,7 +32,7 @@ import { rankParse, RK_SEC, RK_TIERS, RK_RANKS } from './rank.js';
 import { hrDrill } from './hr.js';
 import { pzLevel } from './pz.js';
 import { heroGoalParse, SYNTAX_OF, WEAPON_OF } from './hero.js';
-import { skLimitOf, SK_N } from './skill.js';
+import { skLimitOf, skCount } from './skill.js';
 
 export const ASG_TYPES = ['read', 'hero', 'hr', 'pz', 'skill', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py'];
 export const ASG_TEST = new Set(['rank', 'check', 'level', 'skill']);
@@ -117,7 +117,7 @@ function labelCore(it, lang) {
     case 'rankup': return `${R('ch.' + it.ref)} <small class="muted">${RK_TIERS.map(t => R('rk.tier.' + t)).join(' → ')} · ${R('as.ru.pass').replace('{r}', esc(it.pass || 'B'))}</small>`;
     case 'check': return `${R('ck.title')}${it.n ? ` <small class="muted">(${R('as.nQ').replace('{n}', it.n)})</small>` : ''}`;
     case 'level': return R('lv.testTitle');
-    case 'skill': return `${R('sk.title')} <small class="muted">(${R('as.nQ').replace('{n}', SK_N)})</small>`;
+    case 'skill': return `${R('sk.title')} <small class="muted">(${R('as.nQ').replace('{n}', skCount(skLimitOf(it)))})</small>`;
     case 'basics': { const b = BASIC_BY_KEY[it.ref]; return !b ? esc(it.ref) : b.core ? R('bs.s.' + it.ref) : lesson(b.lesson); }
     case 'clauses': return it.ref === 'all' ? R('cq.all') : `<code>${esc(KW[it.ref] || it.ref)}</code>`;
     case 'table': return (it.tables || [it.ref]).map(t => `<b class="mono">${esc(t)}</b>`).join(' + ');

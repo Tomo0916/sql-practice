@@ -3653,5 +3653,14 @@ export default {
   "sk.tc.lvDist": "Levels",
   "sk.tc.rate": "Class rate",
   "sk.tc.legend": "Stages: right answers (green = passed). The level is the stages passed in a row from stage 1.",
-  "sk.tc.limit": "Time limit (minutes)"
+  "sk.tc.limit": "Time limit (minutes)",
+  "sk.minQ": "{m} min ({n} problems)",
+  "sk.tc.grid": "Each problem: ○ × −",
+  "sk.tc.gridNote": "Each student had other problems, but the same Q number is the same lesson and kind. A low class rate shows where the class stumbles. Click a name to see the problems.",
+  "sk.tc.close": "Close",
+  "sk.tc.allRight": "All right — nothing to check.",
+  "sk.tc.noDetail": "This result has no problem details (taken before this update).",
+  "sk.tc.skipped": "passed / not reached",
+  "sk.tc.theirs": "The student’s answer",
+  "sk.tc.noAns": "(not recorded)"
 };

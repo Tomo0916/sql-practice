@@ -3652,5 +3652,14 @@ export default {
   "sk.tc.lvDist": "等级分布",
   "sk.tc.rate": "全班正确率",
   "sk.tc.legend": "阶段栏为答对数（绿色为通过）。等级为从阶段 1 起连续通过的阶段数。",
-  "sk.tc.limit": "限时（分钟）"
+  "sk.tc.limit": "限时（分钟）",
+  "sk.minQ": "{m} 分钟（{n} 题）",
+  "sk.tc.grid": "每道题的 ○×",
+  "sk.tc.gridNote": "每个学生的题目不同，但同一题号是同一课、同一题型。正确率低的题号就是全班的难点。点击名字可查看题目。",
+  "sk.tc.close": "关闭",
+  "sk.tc.allRight": "全部答对。",
+  "sk.tc.noDetail": "此结果没有题目详情（在更新前作答）。",
+  "sk.tc.skipped": "跳过或未作答",
+  "sk.tc.theirs": "学生的回答",
+  "sk.tc.noAns": "（无记录）"
 };

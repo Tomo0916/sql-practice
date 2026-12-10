@@ -3652,5 +3652,14 @@ export default {
   "sk.tc.lvDist": "Niveaux",
   "sk.tc.rate": "Taux de la classe",
   "sk.tc.legend": "Étapes : bonnes réponses (vert = réussi). Le niveau = étapes réussies d’affilée depuis l’étape 1.",
-  "sk.tc.limit": "Durée (minutes)"
+  "sk.tc.limit": "Durée (minutes)",
+  "sk.minQ": "{m} min ({n} questions)",
+  "sk.tc.grid": "Chaque question : ○ × −",
+  "sk.tc.gridNote": "Chaque élève a d’autres questions, mais un même numéro = même leçon et même type. Un taux bas montre où la classe bloque. Cliquez sur un nom pour voir les questions.",
+  "sk.tc.close": "Fermer",
+  "sk.tc.allRight": "Tout est juste.",
+  "sk.tc.noDetail": "Ce résultat n’a pas de détails (passé avant la mise à jour).",
+  "sk.tc.skipped": "passée / non atteinte",
+  "sk.tc.theirs": "Réponse de l’élève",
+  "sk.tc.noAns": "(non enregistrée)"
 };

@@ -3652,5 +3652,14 @@ export default {
   "sk.tc.lvDist": "Sebaran level",
   "sk.tc.rate": "Persentase kelas",
   "sk.tc.legend": "Kolom tahap: jumlah benar (hijau = lulus). Level = tahap yang lulus berturut-turut dari tahap 1.",
-  "sk.tc.limit": "Batas waktu (menit)"
+  "sk.tc.limit": "Batas waktu (menit)",
+  "sk.minQ": "{m} menit ({n} soal)",
+  "sk.tc.grid": "Setiap soal: ○ × −",
+  "sk.tc.gridNote": "Setiap siswa punya soal berbeda, tetapi nomor yang sama berarti pelajaran dan jenis yang sama. Persentase rendah menunjukkan titik sulit kelas. Klik nama untuk melihat soal.",
+  "sk.tc.close": "Tutup",
+  "sk.tc.allRight": "Semua benar.",
+  "sk.tc.noDetail": "Hasil ini tidak punya detail soal (dikerjakan sebelum pembaruan).",
+  "sk.tc.skipped": "dilewati / belum dijawab",
+  "sk.tc.theirs": "Jawaban siswa",
+  "sk.tc.noAns": "(tidak tercatat)"
 };
