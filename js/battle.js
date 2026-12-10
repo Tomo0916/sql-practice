@@ -78,7 +78,7 @@ export function qbAssign(nicks, teams, seed, old = {}, skill = null) {
 }
 
 /* ---------- 選択: the right SQL among three wrong ones ---------- */
-const SWAPS = [[/\bDESC\b/, 'ASC'], [/\bASC\b/, 'DESC'], [/ >= /, ' <= '], [/ <= /, ' >= '], [/ > /, ' < '], [/ < /, ' > '], [/ <> /, ' = '], [/ = (?=\d|')/, ' <> '],
+export const SWAPS = [[/\bDESC\b/, 'ASC'], [/\bASC\b/, 'DESC'], [/ >= /, ' <= '], [/ <= /, ' >= '], [/ > /, ' < '], [/ < /, ' > '], [/ <> /, ' = '], [/ = (?=\d|')/, ' <> '],
   [/\bAND\b/, 'OR'], [/\bOR\b/, 'AND'], [/\bINNER JOIN\b/, 'LEFT JOIN'], [/\bLEFT JOIN\b/, 'INNER JOIN'], [/\bIS NOT NULL\b/, 'IS NULL'], [/\bIS NULL\b/, 'IS NOT NULL'],
   [/\bMAX\(/, 'MIN('], [/\bMIN\(/, 'MAX('], [/\bSUM\(/, 'AVG('], [/\bAVG\(/, 'SUM('], [/\bCOUNT\(\*\)/, 'COUNT(DISTINCT 1)'], [/\bUPPER\(/, 'LOWER('], [/\bLOWER\(/, 'UPPER('],
   [/\bHAVING\b/, 'WHERE'], [/\bNOT IN\b/, 'IN'], [/\bDISTINCT /, ''], [/(?<=[a-z0-9_)]) \* (?=[a-z0-9_(])/, ' + '], [/(?<=[a-z0-9_)]) \+ (?=[a-z0-9_(])/, ' - '], [/(?<=[a-z0-9_)]) - (?=[a-z0-9_(])/, ' + '], [/(?<=[a-z0-9_)]) \/ (?=[a-z0-9_(])/, ' * '], [/\bUNION\b/, 'INTERSECT'], [/\bEXCEPT\b/, 'UNION']];

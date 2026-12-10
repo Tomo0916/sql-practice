@@ -62,6 +62,7 @@ export function monOf(it, { ruTier = 0 } = {}) {
     case 'table': m = { fam: 'mix', line, tier: 1 }; break;
     case 'check': { const n = +it.n || 0; m = { fam: 'mix', line, tier: n <= 5 ? 1 : n <= 10 ? 2 : 3 }; break; }
     case 'level': m = { fam: 'mix', line, tier: 2 }; break;
+    case 'skill': m = { fam: 'mix', line, tier: 3 }; break;
     case 'hr': m = { fam: 'mix', line, tier: it.ref === 'mock' ? 3 : 2 }; break;
     case 'pz': { const lv = +it.ref || 1; m = { fam: 'mix', line, tier: lv <= 2 ? 1 : lv === 3 ? 2 : 3 }; break; }
     case 'hero': { const g = heroGoalParse(it.ref); if (!g) break;

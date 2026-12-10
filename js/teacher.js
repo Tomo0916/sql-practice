@@ -27,6 +27,8 @@ import { checkLessons } from './check.js';
 import { tableSets } from './mastery.js';
 import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLessons } from './level.js';
 import { heroSVG, heroClean, heroGoalRefs, avatarSVG } from './hero.js';
+import { SK_STAGES, SK_AREAS, SK_LIMITS, SK_MAX, SK_N, skFromR, skAreas, skLimitOf } from './skill.js';
+import { skAreaName } from './skill-ui.js';
 import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
 import { QUICK_COUNTS, QUICK_LIMITS, QUICK_PRESETS, KINDS, kindsOf, quickOn, newQuick, quickProblems, quickProgress, quickPhase, passOf, simpleSlots, detailSlots, applySwaps, nextFree, slotProblems, levelSlots, tableLessons, spanText, limitSecOf, QUICK_MAX_SEC, QUICK_COUNTDOWN, logPut, logDrop, quickStats, quickCSV, slotsShape, shapeSlots, SHAPE_KINDS, SHAPE_COUNTS, DIF_RATIOS, KIND_RATIOS, QK, splitBy, spreadGrid, gridSlots, shapeCountSlots, shapeCountsOf } from './quick.js';
@@ -648,7 +650,7 @@ function assignHTML(c) {
 /* ---------- 配信: everything sent to the class in one place: the live lessons, the shape mix, tests, practice,
  * documents and certification practice; who has done what in one table ---------- */
 const PRACTICE_TYPES = new Set(['basics', 'clauses', 'drill', 'practice', 'table']);   // the practice corner (features.js)
-const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
+const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['skill', 'rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
   .map(([g, ts]) => [g, (FEATURES.practice ? ts : ts.filter(t => !PRACTICE_TYPES.has(t))).filter(t => t !== 'hero' || FEATURES.hero)]).filter(([, ts]) => ts.length);   // hidden from the students: not offered (items sent before still open)
 const SEND_ICON = Object.assign({ lessons: '📚', mix: '🧱' }, ASG_ICON);
 const typeName = t => plainT(t === 'lessons' ? 'tc.send.lessons' : t === 'mix' ? 'tc.task.title' : 'as.type.' + t);
@@ -782,6 +784,8 @@ function asgFormHTML() {
   if (asD.type === 'check') what = ck ? `<p class="small">${H('as.tc.checkNow', { l: ck.lessons, n: ck.n })} <a href="#/check">${H('as.tc.checkEdit')}</a></p>
       <label class="as-lim"><span>${H('as.tc.limitMin')}</span><input type="number" min="0" max="180" value="${asD.limit || 0}" data-as="limit"></label>` : `<p class="small muted">${H('as.tc.checkNone')} <a href="#/check">${H('ck.title')}</a></p>`;
   else if (asD.type === 'level') what = `<p class="small muted">${H('as.noLimit')}</p>`;
+  else if (asD.type === 'skill') what = `<label class="as-lim"><span>${H('sk.tc.limit')}</span><select data-as="limit">${SK_LIMITS.map(m => `<option value="${m}" ${m === skLimitOf(asD) ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      <p class="small muted sk-tcnote">${H('sk.tc.note', { n: SK_N, p: SK_MAX })} <a href="../#/skill/try" target="_blank" rel="noopener">${H('sk.tc.try')} ↗</a></p>`;
   else what = `<select data-as="ref">${(() => { const opt = ([v, lab]) => `<option value="${esc(v)}" ${v === asD.ref ? 'selected' : ''}>${esc(lab)}</option>`;
       if (!ch.some(x => x[2])) return ch.map(opt).join('');
       const gs = [...new Set(ch.map(x => x[2]))]; return gs.map(g => `<optgroup label="${esc(g)}">${ch.filter(x => x[2] === g).map(opt).join('')}</optgroup>`).join(''); })()}</select>${asD.type === 'rankup'
@@ -795,7 +799,7 @@ function asgFormHTML() {
   what += monPickHTML({ id: asD.id, type: asD.type, ref: asD.ref, mon: +asD.mon || undefined });
   what += `<label class="as-lim as-wide"><span>${H('as.tc.note')}</span><input type="text" maxlength="120" value="${esc(asD.note)}" data-as="note" placeholder="${esc(plainT('as.tc.notePh'))}"></label>`;
   const lim = asD.type === 'rank' ? asgLimit({ type: 'rank', ref: asD.ref }) : 0;
-  const ok = asD.type === 'check' ? !!ck : asD.type === 'level' || !!asD.ref;
+  const ok = asD.type === 'check' ? !!ck : asD.type === 'level' || asD.type === 'skill' || !!asD.ref;
   return `<div class="as-form">
       ${sendTypeHTML()}
       <div class="as-what">${what}</div>
@@ -820,6 +824,7 @@ function hrProgress(it) {
 }
 function asgItemTcHTML(it) {
   if (it.type === 'rankup') return ruItemTcHTML(it);
+  if (it.type === 'skill') return skItemTcHTML(it);
   const rs = asgResults(S.asAtt || [], S.members || [], it), done = rs.filter(r => r.done).length, mid = rs.filter(r => r.started && !r.done).length, test = ASG_TEST.has(it.type);
   const prog = it.type === 'hr' || it.type === 'pz' || it.type === 'hero' ? hrProgress(it) : {};
   const res = r => { if (!r.done) return prog[r.m.user_id] ? `<span class="tag">${esc(prog[r.m.user_id])}</span>` : r.started ? `<span class="tag">${H(it.type === 'read' ? 'as.tc.st.opened' : 'as.tc.st.started')}</span>` : `<span class="muted">${H('as.tc.st.none')}</span>`;
@@ -830,6 +835,26 @@ function asgItemTcHTML(it) {
       <span class="as-what"><small class="muted">${H('as.type.' + it.type)} · ${esc(fmtTime(it.at))} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
       <span class="as-count">${H('as.tc.count', { d: done, n: rs.length })}${test && mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}</span>${asActsHTML(it)}</summary>
     <table class="wtable as-tbl"><tbody>${order.map(r => `<tr class="${r.done ? 'done' : ''}"><th>${esc(r.m.nickname)}</th><td>${res(r)}</td><td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('') || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody></table></details></li>`;
+}
+/** SQL実力テスト: each student's score, level, stages and areas; the class's rates at the bottom */
+function skItemTcHTML(it) {
+  const rs = asgResults(S.asAtt || [], S.members || [], it), mid = rs.filter(r => r.started && !r.done).length;
+  const done = rs.filter(r => r.done).map(r => Object.assign(r, { res: skFromR((r.d || {}).r), area: skAreas((r.d || {}).r) })).sort((a, b) => b.res.score - a.res.score);
+  const avg = done.length ? Math.round(done.reduce((a, r) => a + r.res.score, 0) / done.length) : null;
+  const lvN = [0, 1, 2, 3, 4, 5].map(lv => done.filter(r => r.res.lv === lv).length);
+  const rate = (ok, n) => (n ? `${Math.round(ok / n * 100)}%` : '—');
+  const stCell = (s, i) => `<td class="sk-c ${s.pass ? 'pass' : s.ok === 0 ? 'zero' : ''}">${s.ok}/${s.n}</td>`;
+  const arCell = a => `<td class="sk-c ${a.n && a.ok === a.n ? 'pass' : a.ok === 0 ? 'zero' : ''}">${a.ok}/${a.n}</td>`;
+  const rows = done.map(r => `<tr class="done"><th>${esc(r.m.nickname)}</th><td><b>${r.res.score}</b></td><td><span class="sk-lv l${r.res.lv}">Lv.${r.res.lv}</span></td>${r.res.stages.map(stCell).join('')}${SK_AREAS.map(a => arCell(r.area[a])).join('')}<td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('')
+    + rs.filter(r => !r.done).map(r => `<tr><th>${esc(r.m.nickname)}</th><td colspan="${3 + SK_STAGES.length + SK_AREAS.length}" class="muted">${r.started ? H('as.tc.st.started') : H('as.tc.st.none')}</td></tr>`).join('');
+  const foot = done.length ? `<tfoot><tr><th>${H('sk.tc.rate')}</th><td>${avg}</td><td></td>${SK_STAGES.map((s, i) => rate(done.reduce((a, r) => a + r.res.stages[i].ok, 0), done.length * done[0].res.stages[i].n)).map(v => `<td>${v}</td>`).join('')}${SK_AREAS.map(a => rate(done.reduce((x, r) => x + r.area[a].ok, 0), done.reduce((x, r) => x + r.area[a].n, 0))).map(v => `<td>${v}</td>`).join('')}<td></td></tr></tfoot>` : '';
+  return `<li class="as-item sk-tc ${it.open === false ? 'closed' : ''}"><details><summary>${tcMonHTML(it)}
+      <span class="as-what"><small class="muted">${H('as.type.skill')} · ${esc(fmtTime(it.at))} · ${H('as.limit', { m: skLimitOf(it) })} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
+      <span class="as-count">${H('as.tc.count', { d: done.length, n: rs.length })}${mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}${avg !== null ? ` · ${H('sk.tc.avg', { n: avg })}` : ''}</span>${asActsHTML(it)}</summary>
+    ${done.length ? `<div class="sk-lvdist"><span class="muted small">${H('sk.tc.lvDist')}</span>${lvN.map((n, lv) => `<span class="sk-lv l${lv}" title="${esc(plainT('sk.lv.' + lv))}">Lv.${lv} <b>${n}</b></span>`).join('')}</div>` : ''}
+    <div class="sk-tblwrap"><table class="wtable as-tbl sk-tbl"><thead><tr><th></th><th>${H('sk.score')}</th><th>${H('sk.level')}</th>${SK_STAGES.map((s, i) => `<th title="${esc(plainT('sk.std.' + s.k))}">${i + 1}. ${H('sk.st.' + s.k)}</th>`).join('')}${SK_AREAS.map(a => `<th class="sk-ah">${skAreaName(a, L())}</th>`).join('')}<th></th></tr></thead>
+      <tbody>${rows || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody>${foot}</table></div>
+    <p class="muted small">${H('sk.tc.legend')}</p></details></li>`;
 }
 function asgPanelHTML(c) {
   const items = asgList(c);
@@ -1629,6 +1654,7 @@ const actions = {
     if ([1, 2, 3].includes(+asD.mon) && !MON_SET.has(asD.type)) it.mon = +asD.mon;
     if (asD.type === 'check') { const ck = currentCheck(); if (!ck) { toast(T('ck.pickLesson')); return; } Object.assign(it, { ref: ck.code, n: ck.n, limit: Math.max(0, Math.min(180, Math.round(asD.limit) || 0)) }); }
     if (asD.type === 'level') it.ref = '';
+    if (asD.type === 'skill') Object.assign(it, { ref: 'b1', limit: skLimitOf(asD) });
     if (asD.type === 'rankup') it.pass = RK_RANKS.includes(asD.pass) ? asD.pass : 'B';
     if (asD.type === 'table') { const x = tableSets(S.engine).find(t => t.key === asD.ref); if (x) it.tables = x.tables; }
     if (asD.type === 'read' && asD.ref === 'url') {
