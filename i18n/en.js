@@ -3662,5 +3662,12 @@ export default {
   "sk.tc.noDetail": "This result has no problem details (taken before this update).",
   "sk.tc.skipped": "passed / not reached",
   "sk.tc.theirs": "The student’s answer",
-  "sk.tc.noAns": "(not recorded)"
+  "sk.tc.noAns": "(not recorded)",
+  "qb.ptsRange": "{a}–{b} pts",
+  "qb.pickCard": "Pick a problem: the harder, the more points!",
+  "qb.cardsNote": "The more ★, the harder and the more points. Under each card: the lessons it asks.",
+  "qb.tierAria": "difficulty {n} of 5",
+  "qb.tc.tierTable": "Points of every problem ({n} lessons)",
+  "qb.tc.tierNote": "★ = difficulty (1–5), from the order of the course and the battles so far (time to a right answer, rate of right answers). A write problem is 80 at ★1. Changing a kind’s points in “Records and tuning” moves its whole row.",
+  "qs.tierNote": "Battles now pay by each problem’s difficulty (★), so these chapter multipliers are not used (the table is for checking the records)."
 };

@@ -10,7 +10,7 @@ import { today } from './store.js';
 import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbProblem2, qbProblemAgain, qbCards, qbPtsRange, QB_SHORT, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET , raidGim, raidWeak, raidSeal, raidHero, raidAtkAt, raidNextAtk, RAID_GIM } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
@@ -277,15 +277,16 @@ export function battleCurrent() {
   return prob && prob.qbType !== 'choice' && !prob.py ? { lesson: LESSON_BY_KEY[prob.lesson], probs: Q.items, prob } : null;   // (a Python one has its own buttons too)
 }
 /** a new problem of one kind */
-function pick(type) {
+function pick(type, card) {
   const b = qbOf(C.S.klass); if (!b || qbPhase(b) !== 'run' || !QB_PTS[type] || !joinedHere(b)) return;
   if (b.mode === 'raid' && raidGim(b)) { const sl = sealNow(b); if (sl && sl.t === type) { C.toast(T('raid.sealedToast', { t: typeName(type) })); return; } }
   const r = rec(b), s = session(b), wait = waitLeft();
   if (wait) { C.toast(T('qb.waitToast', { n: Math.ceil(wait / 1000) })); return; }
-  const prob = qbProblem(C.S.engine, b.lessons, type, `${b.id}|${myNick()}`, r.n);
+  const cd = b.tier ? qbCards(b)[+card] : null; if (b.tier && (!cd || cd.type !== type)) return;
+  const prob = b.tier ? qbProblem2(C.S.engine, cd.keys, type, `${b.id}|${myNick()}`, r.n) : qbProblem(C.S.engine, b.lessons, type, `${b.id}|${myNick()}`, r.n);
   r.n++;
   if (prob) {   // 問題リスト: every problem of the battle, to try again later (this device)
-    r.lessons = (b.lessons || []).slice(0, 80); r.nick = myNick(); r.mode = b.mode;
+    r.lessons = (b.lessons || []).slice(0, 80); r.nick = myNick(); r.mode = b.mode; if (b.tier) r.tier = 1;
     const lg = r.log = r.log || []; lg.push({ n: prob.qbN, type, lesson: prob.lesson }); if (lg.length > 80) lg.splice(0, lg.length - 80);
   }
   C.save();
@@ -439,10 +440,25 @@ function raidWaitHTML(b) {
       <li>${H('raid.r.hit')}</li><li>${H(b.auto || b.balance === 'auto' ? 'raid.r.auto' : 'raid.r.hp', { p: Math.round((RAID_TARGET[raidLevel(b)] || 0.95) * 100) })}</li><li>${H('raid.r.miss')}</li>
       <li>${b.boss === 'teacher' ? H('raid.r.teacher', { d: RAID_SKILLS.atk.dmg }) : H('raid.r.cpu', { d: raidCpuDmg(b) })}</li><li>${H('raid.r.big')}</li>${raidGim(b) ? `<li>${H('raid.r.gim')}</li>${b.boss === 'teacher' ? `<li>${H('raid.r.gimT')}</li>` : ''}` : ''}<li>${H('raid.r.end')}</li></ul></div></div>`;
 }
-const rulesHTML = b => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><small class="muted">${H(qbTypeDKey(b, k))}</small></div>`).join('')}</div>
+const ptsText = (b, k) => { if (!b || !b.tier) return H('qb.pts', { n: PT()[k] }); const [lo, hi] = qbPtsRange(b, k); return lo === hi ? H('qb.pts', { n: lo }) : H('qb.ptsRange', { a: lo, b: hi }); };
+const rulesHTML = b => `<div class="qb-rules">${QB_TYPES.map(k => `<div class="qb-rule k-${k}"><b>${H('qb.type.' + k)}</b><span class="qb-p">${ptsText(b, k)}</span><small class="muted">${H(qbTypeDKey(b, k))}</small></div>`).join('')}</div>
     <p class="muted small">${H('qb.waitRule', { n: QB_WRONG_WAIT / 1000 })}</p>
     <p class="muted small">${H('qb.avgNote')}</p>`;
+/** 難しさ別: the cards (kind + points + its lessons), low points first; one line each */
+const lessonFull = k => (PD_BY_KEY[k] ? plainT('pd.t.' + k) : plainT('L.' + k + '.title'));
+/** a lesson's short name: the SQL (or Python) words in its title's brackets — 「列を選んで取り出す (SELECT, FROM)」 → SELECT, FROM */
+const lessonShort = k => { if (QB_SHORT[k]) return QB_SHORT[k]; const t = lessonFull(k), m = t.match(/[（(]([^（()）]+)[)）]\s*$/); return m ? m[1] : t; };   // Python: the words in its title's brackets
+const cardLessons = keys => { const names = keys.map(lessonShort); return names.length > 3 ? `${names.slice(0, 3).join(' · ')} +${names.length - 3}` : names.join(' · '); };
+function cardsHTML(b, r) {
+  const cards = qbCards(b);
+  return `<section class="card qb-pick qb-cards-wrap"><h2>${H('qb.pickCard')}</h2><p class="muted small">${H('qb.cardsNote')}</p>
+      <div class="qb-cards">${cards.map((cd, i) => `<button type="button" class="qb-type qb-card k-${cd.type} t${cd.tier}" data-qb-type="${cd.type}" data-qb-card="${i}" title="${esc(cd.keys.map(lessonFull).join(' / '))}">
+        <span class="qb-p">${H('qb.pts', { n: cd.pts })}</span><b>${H('qb.type.' + cd.type)}</b><span class="qb-stars" aria-label="${esc(T('qb.tierAria', { n: cd.tier }))}">${'★'.repeat(cd.tier)}</span><small>${esc(cardLessons(cd.keys))}</small></button>`).join('')}</div>
+      <p class="qb-wait" id="qb-wait" ${waitLeft() ? '' : 'hidden'}>${waitLeft() ? H('qb.waitNote', { n: Math.ceil(waitLeft() / 1000) }) : ''}</p>
+      <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p>${pyStatHTML(b)}</section>`;
+}
 function pickHTML(b, r) {
+  if (b.tier) return cardsHTML(b, r);
   return `<section class="card qb-pick"><h2>${H('qb.pick')}</h2>
       <div class="qb-types">${QB_TYPES.map(k => `<button type="button" class="qb-type k-${k}" data-qb-type="${k}"><span class="qb-p">${H('qb.pts', { n: PT()[k] })}</span><b>${H('qb.type.' + k)}</b><small>${H(qbTypeDKey(b, k))}</small>${r.by[k] ? `<i class="qb-n">○ ${r.by[k]}</i>` : ''}</button>`).join('')}</div>
       <p class="qb-wait" id="qb-wait" ${waitLeft() ? '' : 'hidden'}>${waitLeft() ? H('qb.waitNote', { n: Math.ceil(waitLeft() / 1000) }) : ''}</p>
@@ -569,7 +585,7 @@ export function battleLists() {
     const nick = r.nick || myNick(), miss = new Map((r.miss || []).map(e => [e.n, e]));
     const log = r.log && r.log.length ? r.log : (r.miss || []).map(e => ({ n: e.n, type: e.type, lesson: e.lesson }));
     const items = log.map(x => { const e = miss.get(x.n), st = x.redo || (e && e.redo) ? 'redo' : e ? (e.later ? 'later' : e.sql ? 'wrong' : e.skip ? 'skip' : 'wrong') : x.ok ? 'ok' : 'open';
-      let prob = null; try { prob = qbProblem(C.S.engine, lessons, x.type, `${bid}|${nick}`, x.n); } catch (er) { prob = null; }
+      let prob = null; try { prob = qbProblemAgain(C.S.engine, { tier: r.tier || (cur && cur.id === bid && cur.tier), lessons }, x.lesson, x.type, `${bid}|${nick}`, x.n); } catch (er) { prob = null; }
       return prob ? { n: x.n, type: x.type, lesson: prob.lesson, st, prob, yours: e && e.sql } : null; }).filter(Boolean);
     return items.length ? { bid, at: r.at || 0, mode: r.mode || (cur && cur.id === bid ? cur.mode : 'team'), items } : null;
   }).filter(Boolean).sort((x, y) => y.at - x.at);
@@ -608,7 +624,7 @@ export function plRowHTML(bid, x) {
     ${py ? `<a class="btn btn-ghost btn-xs" href="#/py/${encodeURIComponent(x.lesson)}/0">${H('qb.rv.pyPractice')}</a>` : `<button type="button" class="btn btn-ghost btn-xs" data-qb-retry="${x.n}" data-bid="${esc(bid)}">${I.repeat}${H('pl.retry')}</button>`}</li>`;
 }
 /* ---------- 振り返り: the problems this student missed, with the model answer; their patterns into today's review ---------- */
-const rvProb = (b, e) => qbProblem(C.S.engine, b.lessons, e.type, `${b.id}|${myNick()}`, e.n);
+const rvProb = (b, e) => qbProblemAgain(C.S.engine, b, e.lesson, e.type, `${b.id}|${myNick()}`, e.n);
 function reviewHTML(b, r) {
   const items = (r.miss || []).map(e => ({ e, p: rvProb(b, e) })).filter(x => x.p);
   if (!items.length) return r.ok ? `<section class="card qb-rv"><h2>${I.check}${H('qb.rv.title')}</h2><p class="muted">${H('qb.rv.none')}</p></section>` : '';
@@ -711,7 +727,7 @@ if (typeof document !== 'undefined') {
       const pick = el.dataset.qbRetry === 'bad' ? L0.items.filter(x => RETRY_BAD.has(x.st)) : L0.items.filter(x => String(x.n) === el.dataset.qbRetry);
       retryStart(pick.map(x => retryOf(bid, x)).filter(Boolean), '#/battle'); return;
     }
-    if (el.dataset.qbType) { pick(el.dataset.qbType); return; }
+    if (el.dataset.qbType) { pick(el.dataset.qbType, el.dataset.qbCard); return; }
     if (el.dataset.qbSkip !== undefined) { back(); return; }
     const cur = Q && Q.phase === 'solve' ? Q.items[Q.i] : null;
     if (cur && cur.py && (el.dataset.qbPlace || el.dataset.qbUnplace || el.dataset.qbPyreset !== undefined)) {   // Python 並べ替え: place, take back, start again

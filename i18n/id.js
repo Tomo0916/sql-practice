@@ -3661,5 +3661,12 @@ export default {
   "sk.tc.noDetail": "Hasil ini tidak punya detail soal (dikerjakan sebelum pembaruan).",
   "sk.tc.skipped": "dilewati / belum dijawab",
   "sk.tc.theirs": "Jawaban siswa",
-  "sk.tc.noAns": "(tidak tercatat)"
+  "sk.tc.noAns": "(tidak tercatat)",
+  "qb.ptsRange": "{a}–{b} poin",
+  "qb.pickCard": "Pilih soal: makin sulit, makin tinggi poinnya!",
+  "qb.cardsNote": "Makin banyak ★, makin sulit dan makin tinggi poinnya. Di bawah kartu: pelajaran yang ditanyakan.",
+  "qb.tierAria": "kesulitan {n} dari 5",
+  "qb.tc.tierTable": "Poin setiap soal ({n} pelajaran)",
+  "qb.tc.tierNote": "★ = kesulitan (1–5), berdasarkan urutan kursus dan catatan pertarungan (waktu sampai benar, persentase benar). Tulis semua ★1 = 80 poin. Mengubah poin jenis di “Catatan dan penyesuaian” mengubah seluruh barisnya.",
+  "qs.tierNote": "Pertarungan kini memberi poin sesuai kesulitan (★) tiap soal, jadi pengali per bidang ini tidak dipakai (tabel hanya untuk melihat catatan)."
 };

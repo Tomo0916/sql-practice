@@ -72,7 +72,7 @@ export function qbSuggestPts(st) {
 /* ---------- the bosses ---------- */
 /** a finished battle as it is kept (classes.tasks.qbHist): what is needed to work it out again */
 export function qbHistEntry(b) {
-  const keep = ['id', 'mode', 'teams', 'boss', 'skin', 'level', 'sec', 'start', 'end', 'n', 'rate', 'pts', 'bonus', 'chMul', 'speedRef', 'lastFrom'];
+  const keep = ['id', 'mode', 'teams', 'boss', 'skin', 'level', 'sec', 'start', 'end', 'n', 'rate', 'pts', 'bonus', 'chMul', 'speedRef', 'lastFrom', 'tier'];
   const h = Object.fromEntries(keep.filter(k => b[k] !== undefined).map(k => [k, b[k]]));
   if (Array.isArray(b.acts) && b.acts.length) h.acts = b.acts.slice(-60);
   if (b.result && b.result.raid) h.raid = b.result.raid;

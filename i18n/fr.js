@@ -3661,5 +3661,12 @@ export default {
   "sk.tc.noDetail": "Ce résultat n’a pas de détails (passé avant la mise à jour).",
   "sk.tc.skipped": "passée / non atteinte",
   "sk.tc.theirs": "Réponse de l’élève",
-  "sk.tc.noAns": "(non enregistrée)"
+  "sk.tc.noAns": "(non enregistrée)",
+  "qb.ptsRange": "{a}–{b} pts",
+  "qb.pickCard": "Choisissez un problème : plus c’est dur, plus ça rapporte !",
+  "qb.cardsNote": "Plus il y a de ★, plus c’est dur et plus ça rapporte. Sous chaque carte : les leçons posées.",
+  "qb.tierAria": "difficulté {n} sur 5",
+  "qb.tc.tierTable": "Points de chaque problème ({n} leçons)",
+  "qb.tc.tierNote": "★ = difficulté (1–5), selon l’ordre du cours et les batailles passées (temps jusqu’à la bonne réponse, taux de réussite). Écrire tout vaut 80 à ★1. Changer les points d’un type dans « Suivi et réglages » change toute sa ligne.",
+  "qs.tierNote": "Les batailles comptent désormais selon la difficulté (★) de chaque problème : ces multiplicateurs ne sont plus utilisés (le tableau sert à consulter le suivi)."
 };
