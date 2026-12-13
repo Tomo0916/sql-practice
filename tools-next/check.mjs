@@ -1636,6 +1636,32 @@ console.log('21. Ordering pieces in groups (並べ替えの語群)');
   console.log(`   ${n} pieces checked`);
 }
 
+console.log('25. ADR: the code of every adopted decision is still there (docs/adr)');
+{
+  const dir = new URL('../docs/adr/', import.meta.url), fsx = await import('node:fs');
+  const files = fsx.readdirSync(dir).filter(f => /^\d{4}.*\.md$/.test(f) && !f.startsWith('0000'));
+  let n = 0;
+  const nums = new Set();
+  for (const f of files) {
+    const md = fsx.readFileSync(new URL(f, dir), 'utf8'), no = f.slice(0, 4);
+    if (nums.has(no)) err(`ADR: number ${no} twice`); nums.add(no);
+    const st = (md.match(/^- 状態: (.+)$/m) || [])[1] || '';
+    if (!/^(提案|採用|置き換え|廃止)/.test(st)) err(`ADR ${f}: no 状態 line`);
+    if (!/^## 決定/m.test(md)) err(`ADR ${f}: no 決定`);
+    if (!st.startsWith('採用')) continue;
+    const checks = [...md.matchAll(/^- 確認: `([^`]+)` に `([^`]+)`/gm)];
+    if (!checks.length) err(`ADR ${f}: an adopted decision without a 確認 line`);
+    for (const [, file, text] of checks) {
+      let src = ''; try { src = fsx.readFileSync(new URL('../' + file, import.meta.url), 'utf8'); } catch (e) { err(`ADR ${f}: ${file} is gone (${text})`); continue; }
+      if (!src.includes(text)) err(`ADR ${f}: ${file} no longer has "${text}" — the decision's code was removed. Change the ADR (廃止 with the teacher's OK) or put the code back.`);
+      n++;
+    }
+  }
+  const readme = fsx.readFileSync(new URL('README.md', dir), 'utf8');
+  files.forEach(f => { if (!readme.includes(`(${f})`)) err(`ADR: ${f} is not in docs/adr/README.md`); });
+  console.log(`   ${files.length} ADRs, ${n} checks`);
+}
+
 console.log('24. battle points by difficulty (難しさ別の点数)');
 {
   const QB = await import('../js/battle.js'), { LESSONS } = await import('../js/lessons.js');
