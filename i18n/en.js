@@ -3761,5 +3761,12 @@ export default {
   "tt.scope.paper": "A test the teacher chose (the same questions as on paper)",
   "tt.about.paper": "The questions of a paper test, taken on screen in order (put the SQL in order) or by writing.",
   "tt.res.paper": "{s}/{m} pts",
-  "tt.tries.once1": "Once"
+  "tt.tries.once1": "Once",
+  "tc.tabTests": "Tests",
+  "tt.tc.sub": "Every test in one flow: choose the kind, send it to the class, see the results. Students see the same four lines (scope, formats, time, tries).",
+  "tt.tc.s1": "Make: choose the kind of test",
+  "tt.tc.s2": "Send it to the class",
+  "tt.tc.s3": "Results",
+  "tt.tc.quickGo": "The quick test is started by you in class, for everyone at once. Make it on its own page.",
+  "tt.tc.quickRes": "The quick test's results"
 };

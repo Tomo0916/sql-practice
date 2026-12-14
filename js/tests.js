@@ -71,3 +71,32 @@ export function testSummary(k, progress) {
   if (k === 'level') return p.level && Number.isInteger(p.level.lv) ? { key: 'tt.res.level', p: { n: p.level.lv } } : null;
   return null;
 }
+
+/** one kind's four lines (範囲・形式・時間・回数), the same on the student's and the teacher's page; H = the page's (key, vars) → HTML */
+export function factsHTML(t, H) {
+  const tm = timeText(t);
+  return `<dl class="tt-facts">
+    <div><dt>${H('tt.f.scope')}</dt><dd>${H(t.scope)}</dd></div>
+    <div><dt>${H('tt.f.fmt')}</dt><dd>${t.fmt.map(f => `<span class="tt-fmt">${H(fmtKey(f))}</span>`).join('')}</dd></div>
+    <div><dt>${H('tt.f.time')}</dt><dd>${H(tm.key, tm.p)}</dd></div>
+    <div><dt>${H('tt.f.tries')}</dt><dd>${H('tt.tries.' + t.tries)}</dd></div></dl>`;
+}
+/** the teacher can send these kinds; the class's item types of each (the first one is the usual) — the quick test has its own page */
+export const TC_SEND = { skill: ['skill'], paper: ['paper'], rank: ['rank', 'rankup'], check: ['check'], level: ['level'], quick: [] };
+
+/**
+ * The top of every test's result screen, in one shape (ADR 0018): the kind and what was taken, the big figures,
+ * whether it passed (when the test has a pass line), the lines that say what comes next, the buttons.
+ *   o = { k, sub (HTML), figs: [{ label, v (HTML), of, main }], verdict: { ok, html } | null, body (HTML), lines: [HTML], actions (HTML), cls }
+ */
+export function resultHeadHTML(o, H) {
+  const t = TEST_BY[o.k];
+  return `<section class="card tt-res ${o.cls || ''}">
+    <small class="muted tt-res-kind">${t.ic} ${H(t.name)}${o.sub ? ` · ${o.sub}` : ''}</small>
+    ${o.verdict ? `<p class="tt-verdict ${o.verdict.ok ? 'ok' : 'ng'}">${o.verdict.ok ? '✓' : '△'} ${o.verdict.html}</p>` : ''}
+    <div class="tt-res-figs">${o.figs.map(f => `<span class="fig${f.main ? ' main' : ''}"><small>${H(f.label)}</small><span class="v"><b>${f.v}</b>${f.of !== undefined ? `<i>/ ${f.of}</i>` : ''}</span></span>`).join('')}</div>
+    ${o.body || ''}
+    ${(o.lines || []).filter(Boolean).map(l => `<p class="tt-res-line">${l}</p>`).join('')}
+    ${o.actions ? `<div class="row-btns">${o.actions}</div>` : ''}
+  </section>`;
+}

@@ -9,6 +9,7 @@ import { htmlLang, t, th, esc } from './i18n.js';
 import { I, highlightSQL, lessonTitleHTML, problemHTML } from './ui.js';
 import { LESSON_BY_KEY, randomCode } from './engine.js';
 import * as backend from './backend.js';
+import { resultHeadHTML } from './tests.js';
 
 /** from student.js: { S, render, save, chName, workspaceHTML, asgHit, ruCleared } */
 let C = null;
@@ -175,19 +176,17 @@ function rankDoneHTML(ses) {
   const chs = Object.keys(byCh), good = c => byCh[c].ok === byCh[c].n && !byCh[c].miss, weak = c => byCh[c].pass || byCh[c].miss >= byCh[c].n;
   const weakLessons = [...new Set(ses.items.filter(p => ses.pass[p.id] || (ses.miss[p.id] || 0) >= 2).map(p => p.lesson))];
   return `<main class="wrap rk-page">
-    <section class="card rk-result">
-      <small class="muted">${rkName(ses)}</small>
-      <div class="rk-main"><span class="rk-badge big r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass big">${H('rk.withPass')}</span>` : ''}<div><small>${H('rk.score')}</small><b class="rk-score">${r.score}</b>${r.newBest ? `<span class="tag ok">${H('rk.newBest')}</span>` : ''}</div></div>
-      ${r.passed ? `<p class="rk-passnote">${H('rk.passNote', { r: r.rank })}</p>` : ''}
-      ${ses.self && (ses.self.opened || (!ses.self.was && ses.self.next && !tierOpen(ses.ch, ses.self.next)) || (ses.self.clear && !ses.self.was && !ses.self.next)) ? `<p class="ru-msg ${ses.self.clear ? 'ok' : ''}">${ses.self.opened ? `${H('rk.self.unlock', { t: tierName(ses.self.next) })} <a href="#/rank/${ses.ch}/${ses.self.next}">${H('rk.tier.' + ses.self.next)} →</a>` : ses.self.clear ? H('as.ru.allClear') : H('rk.self.need', { t: tierName(ses.self.next), r: SELF_PASS })}</p>` : ''}
-      ${ses.ru ? `<p class="ru-msg ${ses.ru.clear ? 'ok' : ''}">${ses.ru.clear ? (ses.ru.next ? H('as.ru.clearNext', { t: T('rk.tier.' + ses.ru.next).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }) : H('as.ru.allClear')) : H('as.ru.notClear', { r: ses.ru.pass })}</p>` : ''}
-      <p class="muted">${next === null ? H('rk.top') : H('rk.toNext', { n: next, r: RK_RANKS[RK_RANKS.indexOf(r.rank) + 1] })}</p>
-      <div class="rk-figs"><span><small>${H('rk.solved')}</small><b>${r.solved}</b></span><span><small>${H('rk.acc')}</small><b>${r.acc}%</b></span><span><small>${H('rk.used')}</small><b>${fmtMs(r.ms)}</b></span><span><small>${H('rk.passed')}</small><b>${r.passed}</b></span><span><small>${H('rk.misses')}</small><b>${r.misses}</b></span></div>
-      ${r.bonus ? `<p class="rk-bonus">⚡ ${H('rk.bonusGot', { n: r.bonus, t: fmtMs(ses.left) })}</p>` : r.solved >= r.n ? '' : `<p class="muted small">${H('rk.bonusHint')}</p>`}
-      <p class="muted small">${H('rk.formula2', { p: RK_PTS[ses.tier] || 10 })}</p>
-      ${ses.asg ? `<div class="row-btns"><a class="btn btn-primary" href="#/live">📬 ${H('as.back')}</a></div>` : `<div class="row-btns"><button class="btn btn-primary" data-act="rkAgain">${I.repeat}${H('rk.again')}</button><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a></div>`}
-      ${C.S.klass ? `<p class="muted small">${H('rk.sent')}</p>` : ''}
-    </section>
+    ${resultHeadHTML({ k: 'rank', sub: rkName(ses),
+      figs: [{ label: 'rk.rank', v: `<span class="rk-badge big r-${r.rank}">${r.rank}</span>${r.passed ? `<span class="rk-withpass">${H('rk.withPass')}</span>` : ''}`, main: true },
+        { label: 'rk.score', v: `${r.score}${r.newBest ? ` <span class="tag ok">${H('rk.newBest')}</span>` : ''}`, main: true },
+        { label: 'rk.solved', v: r.solved }, { label: 'rk.acc', v: `${r.acc}%` }, { label: 'rk.used', v: fmtMs(r.ms) }, { label: 'rk.passed', v: r.passed }, { label: 'rk.misses', v: r.misses }],
+      lines: [r.passed ? `<span class="rk-passnote">${H('rk.passNote', { r: r.rank })}</span>` : '',
+        ses.self && (ses.self.opened || (!ses.self.was && ses.self.next && !tierOpen(ses.ch, ses.self.next)) || (ses.self.clear && !ses.self.was && !ses.self.next)) ? `<span class="ru-msg ${ses.self.clear ? 'ok' : ''}">${ses.self.opened ? `${H('rk.self.unlock', { t: tierName(ses.self.next) })} <a href="#/rank/${ses.ch}/${ses.self.next}">${H('rk.tier.' + ses.self.next)} →</a>` : ses.self.clear ? H('as.ru.allClear') : H('rk.self.need', { t: tierName(ses.self.next), r: SELF_PASS })}</span>` : '',
+        ses.ru ? `<span class="ru-msg ${ses.ru.clear ? 'ok' : ''}">${ses.ru.clear ? (ses.ru.next ? H('as.ru.clearNext', { t: T('rk.tier.' + ses.ru.next).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }) : H('as.ru.allClear')) : H('as.ru.notClear', { r: ses.ru.pass })}</span>` : '',
+        `<span class="muted">${next === null ? H('rk.top') : H('rk.toNext', { n: next, r: RK_RANKS[RK_RANKS.indexOf(r.rank) + 1] })}</span>`,
+        r.bonus ? `<span class="rk-bonus">⚡ ${H('rk.bonusGot', { n: r.bonus, t: fmtMs(ses.left) })}</span>` : r.solved >= r.n ? '' : `<span class="muted small">${H('rk.bonusHint')}</span>`,
+        `<span class="muted small">${H('rk.formula2', { p: RK_PTS[ses.tier] || 10 })}</span>`, C.S.klass ? `<span class="muted small">${H('rk.sent')}</span>` : ''],
+      actions: ses.asg ? `<a class="btn btn-primary" href="#/tests">${H('nav.tests')}</a>` : `<button class="btn btn-primary" data-act="rkAgain">${I.repeat}${H('rk.again')}</button><a class="btn btn-ghost" href="#/rank">${H('rk.back')}</a>` }, H)}
     <div class="rk-side">
       ${boardHTML(ses.test)}
       <section class="card"><h3>${H('rk.byLesson')}</h3><table class="wtable"><thead><tr><th>${H('rk.lesson')}</th><th class="n">${H('rk.solved')}</th><th class="n">${H('rk.passed')}</th><th class="n">${H('rk.misses')}</th><th class="n">${H('rk.perQ')}</th><th></th></tr></thead><tbody>

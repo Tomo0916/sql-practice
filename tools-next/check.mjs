@@ -1756,6 +1756,12 @@ console.log('29. テストを1つに: every test in one shape (tests.js, the pag
   const names = new Set(TT.TEST_KINDS.map(t => dict.ja[t.name]));
   langs.forEach(l => { const seen = new Map(); nav.forEach(x => { const v = dict[l][x.key]; if (seen.has(v) && seen.get(v) !== x.k) err(`menu (${l}): ${x.k} and ${seen.get(x.k)} show the same name "${v}"`); seen.set(v, x.k); }); });
   nav.forEach(x => { if (x.k !== 'tests' && names.has(dict.ja[x.key])) err(`menu: ${x.k} shows the name of a test "${dict.ja[x.key]}"`); });
+  // every test's result screen starts with the same card (resultHeadHTML), and the teacher has the テスト tab (作る → 配る → 結果)
+  const src = f => fs.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+  [['rank-ui.js', 'rank'], ['exempt-ui.js', 'xt'], ['skill-ui.js', 'skill'], ['paper-ui.js', 'paper'], ['student.js', 'check'], ['student.js', 'level']].forEach(([f, k]) => { if (!new RegExp(`resultHeadHTML\\(\\{ k: '${k}'`).test(src(f))) err(`tests: the ${k} result does not start with the shared card (resultHeadHTML in ${f})`); });
+  const tcs = src('teacher.js');
+  if (!/\['tests', I\.medal, 'tc\.tabTests'\]/.test(tcs)) err('tests: the teacher has no テスト tab');
+  Object.entries(TT.TC_SEND).forEach(([k, ts]) => { if (!TT.TEST_BY[k]) err(`tests: the teacher can send an unknown kind ${k}`); ts.forEach(ty => { if (TT.ASG_KIND[ty] !== k) err(`tests: the item type ${ty} is not of the kind ${k}`); }); });
   console.log(`   ${TT.TEST_KINDS.length} kinds × 4 lines (範囲・形式・時間・回数) in ${langs.length} languages, ${h.length} results in one list, ${nav.length} menu items`);
 }
 

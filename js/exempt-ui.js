@@ -10,6 +10,7 @@ import { t, th, esc, htmlLang } from './i18n.js';
 import { I, highlightSQL, lessonTitleHTML, problemHTML } from './ui.js';
 import { LESSON_BY_KEY, randomCode } from './engine.js';
 import { LESSONS } from './lessons.js';
+import { resultHeadHTML } from './tests.js';
 import * as backend from './backend.js';
 
 /** from student.js: { S, render, save, workspaceHTML, problemsOf, stateOf, toast } */
@@ -105,16 +106,11 @@ function doneHTML(ses, lesson) {
       <p class="prob-text">${problemHTML(p, L())}</p>${C.S.settings.second && C.S.settings.second !== L() ? `<p class="prob-text bi" lang="${htmlLang(C.S.settings.second)}">${problemHTML(p, C.S.settings.second)}</p>` : ''}
       <div class="muted small">${H('cq.good')}</div><pre class="sql">${highlightSQL(p.sql)}</pre></details>`; }).join('');
   return `<main class="wrap narrow ex-page">
-    <section class="card rk-result ex-result ${r.pass ? 'pass' : 'fail'}">
-      <small class="muted">🎯 ${H('xt.title')} · ${lessonTitleHTML(lesson, L())}</small>
-      <div class="ex-big">${r.pass ? '🎉' : '📘'}</div>
-      <h2>${H(r.pass ? 'ex.pass' : 'ex.fail')}</h2>
-      <p class="muted">${H(r.pass ? 'ex.passSub' : 'ex.failSub')}</p>
-      <div class="rk-figs"><span><small>${H('rk.solved')}</small><b>${r.ok} / ${r.n}</b></span><span><small>${H('rk.misses')}</small><b>${r.miss}</b></span></div>
-      <div class="row-btns">${r.pass ? `${next ? `<a class="btn btn-primary" href="#/l/${next.key}/0">${H('btn.nextLesson')}${I.next}</a>` : ''}<a class="btn btn-ghost" href="#/learn">${H('ex.toLearn')}</a>`
-        : `<a class="btn btn-primary" href="#/l/${key}/${stumbleIdx(ses, lesson)}">${H('ex.fromStumble')}</a><button class="btn btn-ghost" data-act="exAgain">${I.repeat}${H('ex.again')}</button>`}</div>
-      ${C.S.klass ? `<p class="muted small">${H('ex.sent')}</p>` : ''}
-    </section>
+    ${resultHeadHTML({ k: 'xt', cls: `ex-result ${r.pass ? 'pass' : 'fail'}`, sub: lessonTitleHTML(lesson, L()), verdict: { ok: r.pass, html: H(r.pass ? 'ex.pass' : 'ex.fail') },
+      figs: [{ label: 'rk.solved', v: r.ok, of: r.n, main: true }, { label: 'rk.misses', v: r.miss }],
+      lines: [`<span class="muted">${H(r.pass ? 'ex.passSub' : 'ex.failSub')}</span>`, C.S.klass ? `<span class="muted small">${H('ex.sent')}</span>` : ''],
+      actions: r.pass ? `${next ? `<a class="btn btn-primary" href="#/l/${next.key}/0">${H('btn.nextLesson')}${I.next}</a>` : ''}<a class="btn btn-ghost" href="#/learn">${H('ex.toLearn')}</a>`
+        : `<a class="btn btn-primary" href="#/l/${key}/${stumbleIdx(ses, lesson)}">${H('ex.fromStumble')}</a><button class="btn btn-ghost" data-act="exAgain">${I.repeat}${H('ex.again')}</button>` }, H)}
     <h2 class="bs-h2">${H('rk.review')}</h2>${review}
   </main>`;
 }
