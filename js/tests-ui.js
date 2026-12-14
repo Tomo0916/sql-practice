@@ -6,7 +6,7 @@
  * ========================================================= */
 import { t, th, esc, htmlLang } from './i18n.js';
 import { lessonTitleHTML } from './ui.js';
-import { TEST_KINDS, TEST_BY, ASG_KIND, fmtKey, timeText, testHistory, testSummary } from './tests.js';
+import { TEST_KINDS, TEST_BY, ASG_KIND, factsHTML, testHistory, testSummary } from './tests.js';
 import { asgList } from './assign.js';
 import { quickOn, quickPhase } from './quick.js';
 import { LESSONS } from './lessons.js';
@@ -32,15 +32,7 @@ export function xtNext(progress) {
 }
 const hrefOf = t => (t.k === 'xt' ? ((k => (k ? `#/ex/${k}` : '#/learn'))(xtNext(C.S.progress))) : t.href);
 
-/** one kind's four lines (範囲・形式・時間・回数) — the same on every card */
-export function testFactsHTML(t) {
-  const tm = timeText(t);
-  return `<dl class="tt-facts">
-    <div><dt>${H('tt.f.scope')}</dt><dd>${H(t.scope)}</dd></div>
-    <div><dt>${H('tt.f.fmt')}</dt><dd>${t.fmt.map(f => `<span class="tt-fmt">${H(fmtKey(f))}</span>`).join('')}</dd></div>
-    <div><dt>${H('tt.f.time')}</dt><dd>${H(tm.key, tm.p)}</dd></div>
-    <div><dt>${H('tt.f.tries')}</dt><dd>${H('tt.tries.' + t.tries)}</dd></div></dl>`;
-}
+export const testFactsHTML = t => factsHTML(t, H);
 
 function teacherHTML() {
   const S = C.S; if (!S.klass) return '';

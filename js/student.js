@@ -27,7 +27,7 @@ import { dialectsHTML } from './dialects.js';
 import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installTests, testsHTML, testsMore } from './tests-ui.js';
-import { ASG_KIND } from './tests.js';
+import { ASG_KIND, resultHeadHTML } from './tests.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
 import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
 import { qbAchFromRows } from './battle.js';
@@ -730,11 +730,9 @@ function levelHTML() {
 function levelTestDoneHTML(ses) {
   if (!ses.saved) { ses.saved = true; levelSet(ses.T ? adaptiveResult(ses.T, Date.now()) : afterTest(ses.items, ses.done, Date.now())); asgHit('level', `Lv.${lvState().lv}`, { lv: lvState().lv }); }
   const st = lvState(), ch = targetChapter(st), asked = ses.items.filter(p => ses.done[p.id] !== undefined);
-  return `<main class="wrap narrow lv-hub"><section class="card empty lv-hero"><div class="empty-icon">🎯</div><h1>${H('lv.result')}</h1>
-      <p class="lv-big">Lv.${st.lv}<small> / ${LV_MAX}</small></p>
-      <p class="muted">${ch ? H('lv.resultNext', { c: T('ch.' + ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }) : H('lv.allDone')}</p>
-      ${levelStepsHTML(st)}${ses.T ? `<p class="muted small">${H('lv.how', { n: asked.length })}</p>` : ''}
-      <div class="row-btns"><a class="btn btn-primary btn-lg" href="#/level/go">${I.repeat}${H('lv.practice')}</a><a class="btn btn-ghost" href="#/level">${H('lv.title')}</a></div></section>
+  return `<main class="wrap narrow lv-hub">${resultHeadHTML({ k: 'level', cls: 'lv-hero', figs: [{ label: 'lv.title', v: `Lv.${st.lv}`, of: LV_MAX, main: true }],
+      lines: [`<span class="muted">${ch ? H('lv.resultNext', { c: T('ch.' + ch).replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }) : H('lv.allDone')}</span>`, ses.T ? `<span class="muted small">${H('lv.how', { n: asked.length })}</span>` : ''],
+      body: levelStepsHTML(st), actions: `<a class="btn btn-primary btn-lg" href="#/level/go">${I.repeat}${H('lv.practice')}</a><a class="btn btn-ghost" href="#/level">${H('lv.title')}</a>` }, H)}
     ${ses.T ? `<h2 class="bs-h2">${H('lv.review')}</h2>${asked.map((p, i) => { const ok = !!ses.done[p.id], l = LESSON_BY_KEY[p.lesson], a = (S.runs[p.id] || {}).sql;
       return `<details class="card lv-rv ${ok ? 'ok' : 'ng'}"><summary><b>${ok ? '○' : '×'} Q${i + 1}</b><span style="--cc:var(--c-${l.ch})">${chName(l.ch)}</span><span class="muted small">${p.lvStep ? H('lv.part.' + p.lvStep.part) : ''}</span></summary>
         <p class="prob-text">${problemHTML(p, L())}</p>${a ? `<div class="muted small">${H('lv.yours')}</div><pre class="sql">${highlightSQL(a)}</pre>` : ''}<div class="muted small">${H('cq.good')}</div><pre class="sql">${highlightSQL(p.sql)}</pre></details>`; }).join('')}` : ''}</main>`;
@@ -1360,14 +1358,9 @@ function checkResultHTML(ses) {
   const wrong = ses.items.filter(p => ses.done[p.id] !== true).length;
   const mark = v => (v === true ? '<b class="ck-m ok">○</b>' : v === false ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>');
   return `<main class="wrap narrow ck-result">
-    <section class="card ck-score">
-      <h1>📝 ${H('ck.result')}</h1>
-      <p class="big-score">${ok} / ${n}</p>
-      <div class="ck-meter"><i style="width:${n ? Math.round(ok / n * 100) : 0}%"></i></div>
-      <p class="muted">${H('ck.time', { t: time })}</p>
-      ${ses.asg ? `<div class="row-btns"><a class="btn btn-primary" href="#/live">📬 ${H('as.back')}</a></div>` : `<div class="row-btns">${wrong ? `<button class="btn btn-primary" data-act="checkRetry">${I.repeat}${H('ck.retryWrong', { n: wrong })}</button>` : ''}
-        <button class="btn btn-ghost" data-act="checkAgain">${I.shuffle}${H(ses.cfg.seed ? 'ck.retrySame' : 'ck.again')}</button><a class="btn btn-ghost" href="#/check">${H('ck.change')}</a></div>`}
-    </section>
+    ${resultHeadHTML({ k: 'check', cls: 'ck-score', sub: H('tt.lessonsN', { n: ses.cfg.lessons.length }), figs: [{ label: 'pp.right', v: ok, of: n, main: true }, { label: 'tt.f.time', v: esc(time) }],
+      actions: ses.asg ? `<a class="btn btn-primary" href="#/live">📬 ${H('as.back')}</a>` : `${wrong ? `<button class="btn btn-primary" data-act="checkRetry">${I.repeat}${H('ck.retryWrong', { n: wrong })}</button>` : ''}
+        <button class="btn btn-ghost" data-act="checkAgain">${I.shuffle}${H(ses.cfg.seed ? 'ck.retrySame' : 'ck.again')}</button><a class="btn btn-ghost" href="#/check">${H('ck.change')}</a>` }, H)}
     <section class="card ck-by"><h2>${H('ck.byLesson')}</h2>
       ${by.map(x => `<div class="ck-by-row"><span><span class="lesson-num">${x.l.no}</span>${lessonTitleHTML(x.l, L())}</span><span class="ck-by-bar"><i style="width:${Math.round(x.ok / x.n * 100)}%"></i></span><b>${x.ok} / ${x.n}</b></div>`).join('')}</section>
     <section class="ck-review"><h2>${H('ck.review')}</h2>

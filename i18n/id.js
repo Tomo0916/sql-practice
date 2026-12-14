@@ -3760,5 +3760,12 @@ export default {
   "tt.scope.paper": "Tes pilihan guru (soal sama dengan versi kertas)",
   "tt.about.paper": "Soal tes kertas, dikerjakan di layar dengan menyusun atau menulis SQL.",
   "tt.res.paper": "{s}/{m} poin",
-  "tt.tries.once1": "Sekali"
+  "tt.tries.once1": "Sekali",
+  "tc.tabTests": "Tes",
+  "tt.tc.sub": "Semua tes dalam satu alur: pilih jenis, kirim ke kelas, lihat hasil. Siswa melihat empat baris yang sama (cakupan, format, waktu, percobaan).",
+  "tt.tc.s1": "Buat: pilih jenis tes",
+  "tt.tc.s2": "Kirim ke kelas",
+  "tt.tc.s3": "Hasil",
+  "tt.tc.quickGo": "Tes cepat dimulai guru di kelas untuk semua sekaligus. Buat di halamannya sendiri.",
+  "tt.tc.quickRes": "Hasil tes cepat"
 };

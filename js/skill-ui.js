@@ -12,6 +12,7 @@ import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML } from './ui.js';
 import { randomCode } from './engine.js';
 import { asgById, asgRow } from './assign.js';
+import { resultHeadHTML } from './tests.js';
 import { SYNTAX_OF } from './hero.js';
 import * as backend from './backend.js';
 
@@ -167,16 +168,13 @@ function areasHTML(r, m) {
   return `<div class="sk-areas">${SK_AREAS.map(k => `<span class="sk-area ${a[k].n && a[k].ok === a[k].n ? 'full' : a[k].ok === 0 ? 'none' : ''}"><small>${skAreaName(k, L())}</small><b>${a[k].ok} / ${a[k].n}</b></span>`).join('')}</div>`;
 }
 function headHTML(res, st, it) {
-  return `<section class="card rk-result sk-result">
-      <small class="muted">📊 ${H('sk.title')}${it ? '' : ` · ${H('sk.tryTag')}`}</small>
-      ${st && st.timeUp ? `<p class="sk-timeup">⏱ ${H('sk.timeUp')}</p>` : ''}
-      <div class="sk-figs"><span><small>${H('sk.score')}</small><b class="sk-big">${res.score}</b><small>/ ${SK_MAX}</small></span>
-        <span><small>${H('sk.level')}</small><b class="sk-big">Lv.${res.lv}</b><small>${H('sk.lv.' + res.lv)}</small></span></div>
-      ${res.lv < SK_STAGES.length ? `<p class="muted small">${H('sk.nextGoal', { s: T('sk.st.' + SK_STAGES[res.lv].k) })}</p>` : `<p class="muted small">🎉 ${H('sk.allPass')}</p>`}
-      <div class="row-btns">${it ? `<a class="btn btn-primary" href="#/live">📬 ${H('as.back')}</a>` : `<button class="btn btn-primary" data-act="skAgain">${I.repeat}${H('sk.again')}</button>`}</div>
-      ${it && C.S.klass ? `<p class="muted small">${H('sk.sent')}</p>` : ''}
-    </section>
-    <h2 class="bs-h2">${H('sk.stagesH')}</h2>${stagesHTML(res)}
+  return resultHeadHTML({ k: 'skill', cls: 'sk-result', sub: it ? '' : H('sk.tryTag'),
+      figs: [{ label: 'sk.score', v: res.score, of: SK_MAX, main: true }, { label: 'sk.level', v: `Lv.${res.lv}`, main: true }],
+      lines: [st && st.timeUp ? `<span class="sk-timeup">⏱ ${H('sk.timeUp')}</span>` : '', `<b>${H('sk.lv.' + res.lv)}</b>`,
+        res.lv < SK_STAGES.length ? `<span class="muted small">${H('sk.nextGoal', { s: T('sk.st.' + SK_STAGES[res.lv].k) })}</span>` : `<span class="muted small">🎉 ${H('sk.allPass')}</span>`,
+        it && C.S.klass ? `<span class="muted small">${H('sk.sent')}</span>` : ''],
+      actions: it ? `<a class="btn btn-primary" href="#/tests">${H('nav.tests')}</a>` : `<button class="btn btn-primary" data-act="skAgain">${I.repeat}${H('sk.again')}</button>` }, H)
+    + `<h2 class="bs-h2">${H('sk.stagesH')}</h2>${stagesHTML(res)}
     <h2 class="bs-h2">${H('sk.areasH')}</h2>${areasHTML(res.r, res.m)}`;
 }
 function resultHTML(id, it, st, ses) {

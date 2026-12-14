@@ -11,6 +11,7 @@ import { PAPERS, ppProblems, ppResult, ppFromR, ppData, ppReason, ppSetOf, ppFmt
 import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML } from './ui.js';
 import { asgById, asgRow } from './assign.js';
+import { resultHeadHTML } from './tests.js';
 import * as backend from './backend.js';
 
 /** from student.js: { S, render, save, workspaceHTML, asgRec, asgSet } */
@@ -123,14 +124,10 @@ function stopTick() { clearInterval(tick); tick = null; }
 
 function headHTML(it, res, st) {
   const set = ppSetOf(it);
-  return `<section class="card rk-result sk-result pp-result">
-      <small class="muted">📝 ${H('pp.' + set + '.title')} · ${H('qb.type.' + ppFmtOf(it))}</small>
-      ${st && st.timeUp ? `<p class="sk-timeup">⏱ ${H('sk.timeUp')}</p>` : ''}
-      <div class="sk-figs"><span><small>${H('sk.score')}</small><b class="sk-big">${res.score}</b><small>/ ${res.max}</small></span>
-        <span><small>${H('pp.right')}</small><b class="sk-big">${res.ok}</b><small>/ ${res.n}</small></span></div>
-      <div class="row-btns"><a class="btn btn-primary" href="#/tests">${H('nav.tests')}</a></div>
-      ${C.S.klass ? `<p class="muted small">${H('sk.sent')}</p>` : ''}
-    </section>`;
+  return resultHeadHTML({ k: 'paper', cls: 'sk-result pp-result', sub: `${H('pp.' + set + '.title')} · ${H('qb.type.' + ppFmtOf(it))}`,
+    figs: [{ label: 'sk.score', v: res.score, of: res.max, main: true }, { label: 'pp.right', v: res.ok, of: res.n }],
+    lines: [st && st.timeUp ? `<span class="sk-timeup">⏱ ${H('sk.timeUp')}</span>` : '', C.S.klass ? `<span class="muted small">${H('sk.sent')}</span>` : ''],
+    actions: `<a class="btn btn-primary" href="#/tests">${H('nav.tests')}</a>` }, H);
 }
 function resultHTML(id, it, st, ses) {
   const res = ppFromR(st.set, st.res ? st.res.r : ppResult(st.set, st.done).r);

@@ -3760,5 +3760,12 @@ export default {
   "tt.scope.paper": "Un test choisi par l’enseignant (les mêmes questions que sur papier)",
   "tt.about.paper": "Les questions d’un test papier, à l’écran : remettre le SQL en ordre ou l’écrire.",
   "tt.res.paper": "{s}/{m} pts",
-  "tt.tries.once1": "Une fois"
+  "tt.tries.once1": "Une fois",
+  "tc.tabTests": "Tests",
+  "tt.tc.sub": "Chaque test suit un seul chemin : choisir le type, l’envoyer à la classe, voir les résultats. Les élèves voient les mêmes quatre lignes (portée, formats, durée, essais).",
+  "tt.tc.s1": "Créer : choisir le type de test",
+  "tt.tc.s2": "Envoyer à la classe",
+  "tt.tc.s3": "Résultats",
+  "tt.tc.quickGo": "Le test rapide est lancé par vous en classe, pour tous en même temps. Créez-le sur sa page.",
+  "tt.tc.quickRes": "Résultats du test rapide"
 };

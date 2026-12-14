@@ -29,6 +29,7 @@ import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLes
 import { heroSVG, heroClean, heroGoalRefs, avatarSVG } from './hero.js';
 import { SK_STAGES, SK_AREAS, SK_LIMITS, SK_MAX, skCount, skFromR, skAreas, skLimitOf, skPlan, skArea, skProblems } from './skill.js';
 import { skAreaName } from './skill-ui.js';
+import { TEST_BY, ASG_KIND, TC_SEND, factsHTML } from './tests.js';
 import { PAPERS, PP_SETS, PP_FMTS, PP_LIMITS, ppSetOf, ppFmtOf, ppLimitOf, ppFromR, ppMax } from './paper.js';
 import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
@@ -122,7 +123,7 @@ function render() {
   if (v === 'test' && S.engine) document.title = `${S.test.title || t('test.headingDefault', S.test.tlang)} (${S.test.code})`;
 }
 /* ---------- the frame: a side menu (the pages; the open class and its tabs), a top bar on phones ---------- */
-const CLASS_TABS = [['live', I.bolt, 'tc.tabLive'], ['send', I.inbox, 'tc.tabSend'], ['quick', I.timer, 'tc.tabQuick'], ['board', I.check, 'tc.tabBoard'], ['assign', I.gear, 'tc.tabSettings'], ['explain', I.present, 'ex.tc.tab'], ['battle', I.trophy, 'qb.tab'], ['mistakes', I.eye, 'tc.tabMistakes'], ['members', I.users, 'tc.tabMembers']];
+const CLASS_TABS = [['live', I.bolt, 'tc.tabLive'], ['send', I.inbox, 'tc.tabSend'], ['tests', I.medal, 'tc.tabTests'], ['quick', I.timer, 'tc.tabQuick'], ['board', I.check, 'tc.tabBoard'], ['assign', I.gear, 'tc.tabSettings'], ['explain', I.present, 'ex.tc.tab'], ['battle', I.trophy, 'qb.tab'], ['mistakes', I.eye, 'tc.tabMistakes'], ['members', I.users, 'tc.tabMembers']];
 function headerHTML() {
   const v = S.route.view, c = v === 'class' ? S.klass : null;
   const item = (href, on, ic, label) => `<a href="${href}" class="nav-i ${on ? 'on' : ''}" title="${esc(T(label))}">${ic}<span>${H(label)}</span></a>`;
@@ -205,7 +206,7 @@ function classHTML() {
   const tabs = CLASS_TABS;
   let body = '';
   if (tab === 'assign') body = assignHTML(c);
-  else if (tab === 'send') body = sendHTML(c);
+  else if (tab === 'send' || tab === 'tests') body = sendHTML(c);
   else if (tab === 'explain') body = explainTcHTML();
   else if (tab === 'battle') body = battleTcHTML();
   else if (tab === 'mistakes') body = mistakesHTML(c);
@@ -656,6 +657,7 @@ const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics
 const SEND_ICON = Object.assign({ lessons: '📚', mix: '🧱' }, ASG_ICON);
 const typeName = t => plainT(t === 'lessons' ? 'tc.send.lessons' : t === 'mix' ? 'tc.task.title' : 'as.type.' + t);
 function sendTypeHTML() {
+  if (onlyTests()) { const ts = TC_SEND[ttKind()] || []; return ts.length > 1 ? `<select data-as="type" class="snd-type">${ts.map(t => `<option value="${t}" ${t === asD.type ? 'selected' : ''}>${SEND_ICON[t] || '•'} ${esc(typeName(t))}</option>`).join('')}</select>` : ''; }
   return `<select data-as="type" class="snd-type">${SEND_GROUPS.map(([g, ts]) => `<optgroup label="${esc(plainT('tc.send.' + g))}">${ts.map(t => `<option value="${t}" ${t === asD.type ? 'selected' : ''}>${SEND_ICON[t] || '•'} ${esc(typeName(t))}</option>`).join('')}</optgroup>`).join('')}</select>`;
 }
 function lessonsFormHTML(c) {
@@ -695,8 +697,9 @@ function sendCell(it, m) {
   if (r.started) return [plainT(it.type === 'read' ? 'as.tc.st.opened' : 'as.tc.st.started'), 'mid'];
   return ['—', 'none'];
 }
+const onlyTests = () => S.route.tab === 'tests';   // the テスト tab: the tests only
 function sendMatrixHTML(c) {
-  const items = asgList(c).filter(it => it.open !== false).reverse(), lp = (c.lessons || []).length ? lessonProgress(c) : null, mix = c.tasks && c.tasks.mix;
+  const items = asgList(c).filter(it => it.open !== false && (!onlyTests() || ASG_KIND[it.type])).reverse(), lp = !onlyTests() && (c.lessons || []).length ? lessonProgress(c) : null, mix = !onlyTests() && c.tasks && c.tasks.mix;
   const mixRows = mix ? Object.fromEntries(taskRows(mix).map(r => [r.m.user_id, r])) : {};
   const cols = [...(lp && lp.n ? [{ k: 'lessons', ic: SEND_ICON.lessons, name: plainT('tc.send.lessons') }] : []), ...(mix ? [{ k: 'mix', ic: SEND_ICON.mix, name: plainT('tc.task.title') }] : []),
     ...items.map(it => ({ k: it.id, ic: SEND_ICON[it.type], name: asgLabelHTML(it, L()).replace(/<small[\s\S]*$/, '').replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, ''), it }))];
@@ -728,13 +731,34 @@ function sendFixedHTML(c) {
   return out.join('');
 }
 function sendListHTML(c) {
-  const items = asgList(c), open = items.filter(it => it.open !== false), closed = items.filter(it => it.open === false), fixed = sendFixedHTML(c);
+  const items = asgList(c).filter(it => !onlyTests() || ASG_KIND[it.type]), open = items.filter(it => it.open !== false), closed = items.filter(it => it.open === false), fixed = onlyTests() ? '' : sendFixedHTML(c);
   return `<section class="card snd-list"><h2>🗂 ${H('tc.send.list')}</h2><p class="muted small">${H('tc.send.listNote')}</p>
     ${open.length || fixed ? `<ul class="as-list">${fixed}${open.map(asgItemTcHTML).join('')}</ul>` : `<p class="muted small">${H('as.tc.none')}</p>`}
     ${closed.length ? `<details class="snd-closed"><summary>${H('tc.send.closed', { n: closed.length })}</summary><ul class="as-list">${closed.map(asgItemTcHTML).join('')}</ul></details>` : ''}</section>`;
 }
 function sendHTML(c) {
+  if (S.route.tab === 'tests') return testsTcHTML(c);
   return `<div class="as-tc snd">${sendMakeHTML(c)}${sendMatrixHTML(c)}${sendListHTML(c)}</div>`;
+}
+/* ---------- テスト (ADR 0018): 作る → 配る → 結果 in one tab — the kind (with the same four lines as the students see),
+ * the form to send it (the 配信 form, only that kind), and the results of the tests sent (the 配信 table and list, tests only) ---------- */
+const TC_KINDS = ['skill', 'paper', 'rank', 'check', 'level', 'quick'];
+const ttKind = () => (S.ttKind && TC_SEND[S.ttKind] ? S.ttKind : TC_SEND[ASG_KIND[asD.type]] ? ASG_KIND[asD.type] : 'skill');
+function testsTcHTML(c) {
+  const k = ttKind();
+  if (k !== 'quick' && !TC_SEND[k].includes(asD.type)) { asD.type = TC_SEND[k][0]; asD.ref = ''; asD.mon = ''; }
+  const head = (n, key) => `<h2 class="tt-step-h"><i>${n}</i>${H(key)}</h2>`;
+  const cards = TC_KINDS.map(x => { const t = TEST_BY[x];
+    return `<button type="button" class="card tt-card tt-pick ${x === k ? 'on' : ''}" data-act="ttPick" data-k="${x}" aria-pressed="${x === k}"><h3><span class="tt-ic">${t.ic}</span>${H(t.name)}</h3><p class="muted small">${H(t.about)}</p>${factsHTML(t, H)}</button>`; }).join('');
+  const give = k === 'quick'
+    ? `<section class="card snd-make"><p>${H('tt.tc.quickGo')}</p><a class="btn btn-primary" href="#/c/${esc(c.id)}/quick">${I.timer} ${H('tc.tabQuick')}</a></section>`
+    : sendMakeHTML(c);
+  return `<div class="as-tc snd tt-tc">
+    <p class="muted">${H('tt.tc.sub')}</p>
+    ${head(1, 'tt.tc.s1')}<div class="tt-grid">${cards}</div>
+    ${head(2, 'tt.tc.s2')}${give}
+    ${head(3, 'tt.tc.s3')}${sendMatrixHTML(c)}${sendListHTML(c)}
+    ${c.quick && c.quick.id ? `<p class="small"><a href="#/c/${esc(c.id)}/quick">${I.timer} ${H('tt.tc.quickRes')}</a></p>` : ''}</div>`;
 }
 /** after new results: the table and the list (the "make" card keeps what the teacher is typing) */
 function sendRefresh() {
@@ -1623,7 +1647,7 @@ function connHTML() {
   return `<span id="conn" class="conn ${k}" title="${esc(T('tc.conn.' + k))}"><i></i>${H('tc.conn.' + k)}${k === 'lost' ? ` <button class="btn btn-ghost btn-xs" data-act="reconnect">${H('tc.conn.retry')}</button>` : ''}</span>`;
 }
 const soonRefresh = (() => { let pending = null; return () => { clearTimeout(pending); pending = setTimeout(() => { if (S.route.view !== 'class') return; battleEnsure(); if (['live', 'quick', 'board', 'mistakes', 'members', 'battle'].includes(S.route.tab)) refreshTab();
-    else if (S.route.tab === 'send') { const el = document.querySelector('.task-card'); if (el && S.klass && !el.contains(document.activeElement)) el.outerHTML = taskHTML(S.klass); sendRefresh(); } }, 300); }; })();
+    else if (S.route.tab === 'send' || S.route.tab === 'tests') { const el = document.querySelector('.task-card'); if (el && S.klass && !el.contains(document.activeElement)) el.outerHTML = taskHTML(S.klass); sendRefresh(); } }, 300); }; })();
 async function startWatch() {
   stopWatch();
   clearTimeout(retryTimer);
@@ -1712,6 +1736,7 @@ const actions = {
   },
   taskShape(el) { const d = taskDraft(); d.shapes = shapeToggle(d.shapes, el.dataset.v); Store.set(TDRAFT, d); redrawTask(); },
   taskSet(el) { const d = taskDraft(); d[el.dataset.k] = el.dataset.k === 'n' ? +el.dataset.v : el.dataset.v; Store.set(TDRAFT, d); redrawTask(); },
+  ttPick(el) { const k = el.dataset.k; if (!TC_SEND[k]) return; S.ttKind = k; if (k !== 'quick' && !TC_SEND[k].includes(asD.type)) { asD.type = TC_SEND[k][0]; asD.ref = ''; asD.mon = ''; } redrawAs(); },
   asSend() {
     const it = { id: asD.id || newAsgId(), type: asD.type, ref: asD.ref, at: Date.now(), open: true };
     if ([1, 2, 3].includes(+asD.mon) && !MON_SET.has(asD.type)) it.mon = +asD.mon;

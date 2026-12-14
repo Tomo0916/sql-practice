@@ -2954,3 +2954,27 @@ body.map-full .map-card { bottom: 12px; }
 .tt-hist td b.ok { color: var(--ok, #1a8f4c); }
 .tt-hist td b.bad { color: var(--bad, #c62828); }
 .tt-card, .tt-hist, .tt-teacher { padding: 16px 18px; }
+.tt-tc .tt-step-h { display: flex; align-items: center; gap: 10px; font-size: 1.15rem; margin: 22px 0 10px; }
+.tt-tc .tt-step-h i { font-style: normal; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: .95rem; }
+.tt-pick { text-align: left; cursor: pointer; font: inherit; color: inherit; padding: 14px 16px; }
+.tt-pick:hover { border-color: var(--line-2); }
+.tt-pick.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+/* every test's result: one shape (tests.js resultHeadHTML) */
+.card.tt-res { display: block; padding: 18px 20px; text-align: left; }
+.tt-res .tt-res-kind { display: block; margin-bottom: 6px; }
+.tt-res .tt-verdict { font-weight: 800; font-size: 1.15rem; margin: 4px 0 10px; }
+.tt-res .tt-verdict.ok { color: var(--ok); } .tt-res .tt-verdict.ng { color: var(--warn); }
+.tt-res-figs { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: flex-end; margin: 6px 0 10px; }
+.tt-res-figs .fig { display: flex; flex-direction: column; gap: 2px; min-width: 56px; }
+.tt-res-figs small { color: var(--ink-3); font-size: .78rem; font-weight: 700; }
+.tt-res-figs .v { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.tt-res-figs b { font-size: 1.3rem; line-height: 1.2; display: inline-flex; align-items: center; gap: 6px; }
+.tt-res-figs i { font-style: normal; color: var(--ink-3); font-size: .9rem; }
+.tt-res-figs .fig.main b { font-size: 2.1rem; }
+.tt-res .tt-res-line { margin: 4px 0; }
+.tt-res .row-btns { justify-content: flex-start; margin-top: 12px; }
+/* the rank test's result on a phone: nothing wider than the screen (the lesson table scrolls) */
+.rk-page { grid-template-columns: minmax(0, 1fr); }
+.rk-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 860px) { .rk-side { grid-template-columns: minmax(0, 1fr); } }
+.rk-side > .card { overflow-x: auto; }

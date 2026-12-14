@@ -3760,5 +3760,12 @@ export default {
   "tt.scope.paper": "Bài giáo viên chọn (cùng câu hỏi như bài giấy)",
   "tt.about.paper": "Câu hỏi của bài thi giấy, làm trên màn hình bằng sắp xếp hoặc viết.",
   "tt.res.paper": "{s}/{m} điểm",
-  "tt.tries.once1": "1 lần"
+  "tt.tries.once1": "1 lần",
+  "tc.tabTests": "Bài kiểm tra",
+  "tt.tc.sub": "Mọi bài kiểm tra theo một luồng: chọn loại, giao cho lớp, xem kết quả. Học sinh cũng thấy 4 dòng giống vậy (phạm vi, dạng bài, thời gian, số lần).",
+  "tt.tc.s1": "Tạo: chọn loại bài kiểm tra",
+  "tt.tc.s2": "Giao cho lớp",
+  "tt.tc.s3": "Kết quả",
+  "tt.tc.quickGo": "Bài kiểm tra nhanh do giáo viên bắt đầu trên lớp cho cả lớp cùng lúc. Tạo ở trang riêng.",
+  "tt.tc.quickRes": "Kết quả bài kiểm tra nhanh"
 };
