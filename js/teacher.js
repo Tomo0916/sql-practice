@@ -29,6 +29,7 @@ import { LV_CHAPTERS, LV_MAX, LV_PER, isLevelRow, levelsFromLog, passed, testLes
 import { heroSVG, heroClean, heroGoalRefs, avatarSVG } from './hero.js';
 import { SK_STAGES, SK_AREAS, SK_LIMITS, SK_MAX, skCount, skFromR, skAreas, skLimitOf, skPlan, skArea, skProblems } from './skill.js';
 import { skAreaName } from './skill-ui.js';
+import { PAPERS, PP_SETS, PP_FMTS, PP_LIMITS, ppSetOf, ppFmtOf, ppLimitOf, ppFromR, ppMax } from './paper.js';
 import { FEATURES } from './features.js';
 import { RK_TIERS, RK_CHAPTERS, RK_RANKS, rankKey, rankParse, isRankRow, rankFromRow, classRanking, totalBoardHTML, classTotals } from './rank.js';
 import { QUICK_COUNTS, QUICK_LIMITS, QUICK_PRESETS, KINDS, kindsOf, quickOn, newQuick, quickProblems, quickProgress, quickPhase, passOf, simpleSlots, detailSlots, applySwaps, nextFree, slotProblems, levelSlots, tableLessons, spanText, limitSecOf, QUICK_MAX_SEC, QUICK_COUNTDOWN, logPut, logDrop, quickStats, quickCSV, slotsShape, shapeSlots, SHAPE_KINDS, SHAPE_COUNTS, DIF_RATIOS, KIND_RATIOS, QK, splitBy, spreadGrid, gridSlots, shapeCountSlots, shapeCountsOf } from './quick.js';
@@ -650,7 +651,7 @@ function assignHTML(c) {
 /* ---------- 配信: everything sent to the class in one place: the live lessons, the shape mix, tests, practice,
  * documents and certification practice; who has done what in one table ---------- */
 const PRACTICE_TYPES = new Set(['basics', 'clauses', 'drill', 'practice', 'table']);   // the practice corner (features.js)
-const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['skill', 'rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
+const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['skill', 'paper', 'rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
   .map(([g, ts]) => [g, (FEATURES.practice ? ts : ts.filter(t => !PRACTICE_TYPES.has(t))).filter(t => t !== 'hero' || FEATURES.hero)]).filter(([, ts]) => ts.length);   // hidden from the students: not offered (items sent before still open)
 const SEND_ICON = Object.assign({ lessons: '📚', mix: '🧱' }, ASG_ICON);
 const typeName = t => plainT(t === 'lessons' ? 'tc.send.lessons' : t === 'mix' ? 'tc.task.title' : 'as.type.' + t);
@@ -761,6 +762,7 @@ const lessonOpt = k => `${LESSON_BY_KEY[k].no}. ${plainT(`L.${k}.title`)}`;
 function asgChoices(type) {
   switch (type) {
     case 'rankup': return RK_CHAPTERS.map(ch => [ch, plainT('ch.' + ch)]);
+    case 'paper': return PP_SETS.map(k => [k, plainT('pp.' + k + '.title')]);
     case 'rank': return RK_CHAPTERS.flatMap(ch => RK_TIERS.map(t => [rankKey(ch, t), `${plainT('ch.' + ch)} · ${plainT('rk.tier.' + t)}`]));
     case 'basics': return BASIC_STEPS.map(b => [b.key, b.core ? plainT('bs.s.' + b.key) : lessonOpt(b.lesson)]);
     case 'clauses': return CQ_SETS.map(k => [k, k === 'all' ? plainT('cq.all') : KW[k] || k]);
@@ -784,6 +786,10 @@ function asgFormHTML() {
   if (asD.type === 'check') what = ck ? `<p class="small">${H('as.tc.checkNow', { l: ck.lessons, n: ck.n })} <a href="#/check">${H('as.tc.checkEdit')}</a></p>
       <label class="as-lim"><span>${H('as.tc.limitMin')}</span><input type="number" min="0" max="180" value="${asD.limit || 0}" data-as="limit"></label>` : `<p class="small muted">${H('as.tc.checkNone')} <a href="#/check">${H('ck.title')}</a></p>`;
   else if (asD.type === 'level') what = `<p class="small muted">${H('as.noLimit')}</p>`;
+  else if (asD.type === 'paper') what = `<select data-as="ref">${PP_SETS.map(k => `<option value="${k}" ${k === asD.ref ? 'selected' : ''}>${esc(plainT('pp.' + k + '.title'))}</option>`).join('')}</select>
+      <label class="as-lim"><span>${H('pp.tc.fmt')}</span><select data-as="fmt">${PP_FMTS.map(f => `<option value="${f}" ${f === ppFmtOf(asD) ? 'selected' : ''}>${esc(plainT('qb.type.' + f))}</option>`).join('')}</select></label>
+      <label class="as-lim"><span>${H('sk.tc.limit')}</span><select data-as="limit">${PP_LIMITS.map(m => `<option value="${m}" ${m === ppLimitOf(asD) ? 'selected' : ''}>${esc(String(T('as.limit', { m })))}</option>`).join('')}</select></label>
+      <p class="small muted sk-tcnote">${H('pp.tc.note', { n: PAPERS[ppSetOf(asD)].qs.length, p: ppMax(ppSetOf(asD)) })}</p>`;
   else if (asD.type === 'skill') what = `<label class="as-lim"><span>${H('sk.tc.limit')}</span><select data-as="limit">${SK_LIMITS.map(m => `<option value="${m}" ${m === skLimitOf(asD) ? 'selected' : ''}>${esc(String(T('sk.minQ', { m, n: skCount(m) })))}</option>`).join('')}</select></label>
       <p class="small muted sk-tcnote">${H('sk.tc.note', { n: skCount(skLimitOf(asD)), p: SK_MAX })} <a href="../#/skill/try" target="_blank" rel="noopener">${H('sk.tc.try')} ↗</a></p>`;
   else what = `<select data-as="ref">${(() => { const opt = ([v, lab]) => `<option value="${esc(v)}" ${v === asD.ref ? 'selected' : ''}>${esc(lab)}</option>`;
@@ -799,7 +805,7 @@ function asgFormHTML() {
   what += monPickHTML({ id: asD.id, type: asD.type, ref: asD.ref, mon: +asD.mon || undefined });
   what += `<label class="as-lim as-wide"><span>${H('as.tc.note')}</span><input type="text" maxlength="120" value="${esc(asD.note)}" data-as="note" placeholder="${esc(plainT('as.tc.notePh'))}"></label>`;
   const lim = asD.type === 'rank' ? asgLimit({ type: 'rank', ref: asD.ref }) : 0;
-  const ok = asD.type === 'check' ? !!ck : asD.type === 'level' || asD.type === 'skill' || !!asD.ref;
+  const ok = asD.type === 'check' ? !!ck : asD.type === 'level' || asD.type === 'skill' || !!asD.ref;   // 紙テストの問題: ref = the paper (the first one is chosen)
   return `<div class="as-form">
       ${sendTypeHTML()}
       <div class="as-what">${what}</div>
@@ -825,6 +831,7 @@ function hrProgress(it) {
 function asgItemTcHTML(it) {
   if (it.type === 'rankup') return ruItemTcHTML(it);
   if (it.type === 'skill') return skItemTcHTML(it);
+  if (it.type === 'paper') return ppItemTcHTML(it);
   const rs = asgResults(S.asAtt || [], S.members || [], it), done = rs.filter(r => r.done).length, mid = rs.filter(r => r.started && !r.done).length, test = ASG_TEST.has(it.type);
   const prog = it.type === 'hr' || it.type === 'pz' || it.type === 'hero' ? hrProgress(it) : {};
   const res = r => { if (!r.done) return prog[r.m.user_id] ? `<span class="tag">${esc(prog[r.m.user_id])}</span>` : r.started ? `<span class="tag">${H(it.type === 'read' ? 'as.tc.st.opened' : 'as.tc.st.started')}</span>` : `<span class="muted">${H('as.tc.st.none')}</span>`;
@@ -837,6 +844,31 @@ function asgItemTcHTML(it) {
     <table class="wtable as-tbl"><tbody>${order.map(r => `<tr class="${r.done ? 'done' : ''}"><th>${esc(r.m.nickname)}</th><td>${res(r)}</td><td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('') || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody></table></details></li>`;
 }
 /** SQL実力テスト: each student's score, level, stages and areas; the class's rates at the bottom */
+/** 紙テストの問題 (paper.js): each student's points, ○ × − for every question, the class's rate per question;
+ *  a name opens that student's wrong answers with the question and the model answer */
+function ppItemTcHTML(it) {
+  const set = ppSetOf(it), P = PAPERS[set], rs = asgResults(S.asAtt || [], S.members || [], it), mid = rs.filter(r => r.started && !r.done).length;
+  const done = rs.filter(r => r.done).map(r => Object.assign(r, { res: ppFromR(set, (r.d || {}).r) })).sort((a, b) => b.res.score - a.res.score);
+  const avg = done.length ? Math.round(done.reduce((a, r) => a + r.res.score, 0) / done.length) : null;
+  const mk = c => (c === '1' ? '<b class="ck-m ok">○</b>' : c === '0' ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>');
+  const sel = r => S.skWho === it.id + '|' + r.m.user_id;
+  const rows = done.map(r => `<tr class="done ${sel(r) ? 'sel' : ''}"><th><button type="button" class="linkbtn" data-act="skWho" data-id="${esc(it.id)}" data-u="${esc(r.m.user_id)}">${esc(r.m.nickname)}</button></th><td><b>${r.res.score}</b></td>${P.qs.map((q, i) => `<td>${mk(r.res.r[i])}</td>`).join('')}<td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('')
+    + rs.filter(r => !r.done).map(r => `<tr><th>${esc(r.m.nickname)}</th><td colspan="${2 + P.qs.length}" class="muted">${r.started ? H('as.tc.st.started') : H('as.tc.st.none')}</td></tr>`).join('');
+  const rate = i => Math.round(done.filter(r => r.res.r[i] === '1').length / done.length * 100);
+  const foot = done.length ? `<tfoot><tr><th>${H('sk.tc.rate')}</th><td>${avg}</td>${P.qs.map((q, i) => { const v = rate(i); return `<td class="${v < 50 ? 'low' : ''}">${v}%</td>`; }).join('')}<td></td></tr></tfoot>` : '';
+  const who = done.find(sel);
+  const whoHTML = !who ? '' : (() => { const w = (who.d || {}).w || {}, miss = P.qs.filter((q, i) => who.res.r[i] !== '1');
+    return `<section class="card sk-who"><div class="sk-who-h"><b>${esc(who.m.nickname)}</b> · ${who.res.score} / ${who.res.max}<button type="button" class="btn btn-ghost btn-xs" data-act="skWho" data-id="${esc(it.id)}" data-u="">✕ ${H('sk.tc.close')}</button></div>
+      ${miss.length ? miss.map(q => `<div class="sk-who-q"><b>${esc(q.id)}</b> <span class="muted small">${H('pp.pts', { n: q.pts })}</span><p class="small">${th('pp.' + set + '.' + q.id, L())}${q.wrong ? ` <code>${esc(q.wrong)}</code>` : ''}</p>
+        <div class="ck-ans"><span class="muted small">${H('sk.tc.theirs')}</span>${w[q.id] ? `<pre class="sql">${highlightSQL(w[q.id])}</pre>` : `<p class="muted small">${H(who.res.r[P.qs.indexOf(q)] === '0' ? 'sk.tc.noAns' : 'ck.noAnswer')}</p>`}</div>
+        <div class="ck-ans"><span class="muted small">${H('hint.answer')}</span><pre class="sql">${highlightSQL(q.sql)}</pre></div></div>`).join('') : `<p>🎉 ${H('sk.tc.allRight')}</p>`}</section>`; })();
+  return `<li class="as-item sk-tc ${it.open === false ? 'closed' : ''}"><details ${S.skOpen === it.id ? 'open' : ''} data-sk-item="${esc(it.id)}"><summary>${tcMonHTML(it)}
+      <span class="as-what"><small class="muted">${H('as.type.paper')} · ${esc(fmtTime(it.at))} · ${H('qb.type.' + ppFmtOf(it))} · ${H('as.limit', { m: ppLimitOf(it) })} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
+      <span class="as-count">${H('as.tc.count', { d: done.length, n: rs.length })}${mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}${avg !== null ? ` · ${H('sk.tc.avg', { n: avg })}` : ''}</span>${asActsHTML(it)}</summary>
+    <div class="sk-tblwrap"><table class="wtable as-tbl sk-grid pp-grid"><thead><tr><th></th><th>${H('sk.score')}</th>${P.qs.map(q => `<th title="${esc(plainT('pp.' + set + '.' + q.id))}"><span class="sk-q">${esc(q.id)}</span><small>${q.pts}</small></th>`).join('')}<th></th></tr></thead>
+      <tbody>${rows || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody>${foot}</table></div>
+    <p class="muted small">${H('pp.tc.legend')}</p>${whoHTML}</details></li>`;
+}
 function skItemTcHTML(it) {
   const rs = asgResults(S.asAtt || [], S.members || [], it), mid = rs.filter(r => r.started && !r.done).length;
   const done = rs.filter(r => r.done).map(r => Object.assign(r, { res: skFromR((r.d || {}).r, (r.d || {}).m || skLimitOf(it)), area: skAreas((r.d || {}).r, (r.d || {}).m || skLimitOf(it)) })).sort((a, b) => b.res.score - a.res.score);
@@ -1686,6 +1718,7 @@ const actions = {
     if (asD.type === 'check') { const ck = currentCheck(); if (!ck) { toast(T('ck.pickLesson')); return; } Object.assign(it, { ref: ck.code, n: ck.n, limit: Math.max(0, Math.min(180, Math.round(asD.limit) || 0)) }); }
     if (asD.type === 'level') it.ref = '';
     if (asD.type === 'skill') Object.assign(it, { ref: 'b1', limit: skLimitOf(asD) });
+    if (asD.type === 'paper') Object.assign(it, { ref: ppSetOf(asD), fmt: ppFmtOf(asD), limit: ppLimitOf(asD) });
     if (asD.type === 'rankup') it.pass = RK_RANKS.includes(asD.pass) ? asD.pass : 'B';
     if (asD.type === 'table') { const x = tableSets(S.engine).find(t => t.key === asD.ref); if (x) it.tables = x.tables; }
     if (asD.type === 'read' && asD.ref === 'url') {

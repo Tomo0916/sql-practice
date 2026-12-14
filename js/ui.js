@@ -203,6 +203,7 @@ export function listHTML(parts, lang) {
 }
 /** Problem statement as HTML (code chips for names/values, translated order and function words). */
 export function problemHTML(prob, lang) {
+  if (prob.qKey) return th(prob.qKey, lang) + (prob.ppWrong ? `<code class="pp-wrong">${esc(prob.ppWrong)}</code>` : '');   // a question with its own text (a paper test, paper.js)
   const lesson = LESSON_BY_KEY[prob.lesson];
   const p = prob.p;
   const view = Object.assign({}, p, lesson.kind === 'join' ? joinView(p) : {}, lesson.view ? lesson.view(p) : {});

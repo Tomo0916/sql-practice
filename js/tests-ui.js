@@ -68,6 +68,7 @@ function whatHTML(h) {
   if (w.ch) return `${C.chName(w.ch)} · ${H('rk.tier.' + w.tier)}`;
   if (w.lesson) return LESSON_BY_KEY[w.lesson] ? lessonTitleHTML(LESSON_BY_KEY[w.lesson], L()) : esc(w.lesson);
   if (w.lessons) return H('tt.lessonsN', { n: w.lessons });
+  if (w.paper) return `${H('pp.' + w.paper + '.title')} · ${H('qb.type.' + w.fmt)}`;
   return '';
 }
 function historyHTML() {
@@ -86,7 +87,7 @@ function historyHTML() {
 export function testsHTML() {
   document.title = `${T('nav.tests')} · SQL Practice`;
   C.checkHistory();   // the 確認テスト results of this browser move into the record (once)
-  const kinds = TEST_KINDS.filter(t => t.k !== 'quick' && (t.k !== 'xt' || exClassOk(C.S.klass)));
+  const kinds = TEST_KINDS.filter(t => !['quick', 'paper'].includes(t.k) && (t.k !== 'xt' || exClassOk(C.S.klass)));   // the ones a student can open alone
   return `<main class="wrap tt-page">
     <header class="page-head"><div><h1>${H('nav.tests')}</h1><p class="muted">${H('tt.sub')}</p></div></header>
     ${teacherHTML()}

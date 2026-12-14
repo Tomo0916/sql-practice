@@ -60,6 +60,7 @@ import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './tables-ui.js';
 import { lecTrEnsure } from './lec-tr.js';
 import { installExempt, exemptHTML, exStart, exAnswer, exAgain, exLinkHTML, exWhyNot } from './exempt-ui.js';
+import { installPaper, paperHTML, ppAnswer, paperActions, ppCanResume, ppTables } from './paper-ui.js';
 import { installSkill, skillHTML, skAnswer, skPick, skillActions, skCanResume } from './skill-ui.js';
 import { installSync, syncClass, syncSoon, syncFresh, syncOwner } from './sync.js';
 import { exDone, exMark, isExRow } from './exempt.js';
@@ -165,7 +166,8 @@ function parseRoute() {
   if (h[0] === 'level') return { view: 'session', kind: 'level', sub: h[1] === 'test' || h[1] === 'go' ? h[1] : null };
   if (h[0] === 'rank') { const t = rankParse(`${h[1]}-${h[2]}`); return { view: 'session', kind: 'rank', test: t ? rankKey(t.ch, t.tier) : null }; }
   if (h[0] === 'ex' && LESSON_BY_KEY[h[1]]) return { view: 'session', kind: 'exempt', key: h[1] };   // a lesson's 理解テスト (免除)
-  if (h[0] === 'skill') return { view: 'session', kind: 'skill', id: h[1] || 'try' };   // SQL実力テスト (skill-ui.js)
+  if (h[0] === 'skill') return { view: 'session', kind: 'skill', id: h[1] || 'try' };
+  if (h[0] === 'paper') return { view: 'session', kind: 'paper', id: h[1] || '' };   // 紙テストの問題 (paper-ui.js)   // SQL実力テスト (skill-ui.js)
   if (h[0] === 'basics' && h[1] === 'mix') return { view: 'session', kind: 'bsmix', go: h[2] === 'go' || h[2] === 'task', task: h[2] === 'task' };
   if (h[0] === 'basics') return { view: 'session', kind: 'basics', step: BASIC_BY_KEY[h[1]] ? h[1] : null };
   if (h[0] === 'table') return { view: 'session', kind: 'table', ds: h[1] || null };
@@ -193,7 +195,7 @@ function parseRoute() {
   return { view: 'home' };
 }
 /* ---------- a sent test can be taken once: leaving its pages ends it, so ask first ---------- */
-const inOnceTest = () => !!(S.asgRun && ASG_TEST.has(S.asgRun.type) && S.asgRun.type !== 'skill' && !(asgRec(S.asgRun.id) || {}).d);   // the SQL実力テスト goes on where it was: no warning
+const inOnceTest = () => !!(S.asgRun && ASG_TEST.has(S.asgRun.type) && !['skill', 'paper'].includes(S.asgRun.type) && !(asgRec(S.asgRun.id) || {}).d);   // the SQL実力テスト goes on where it was: no warning
 const leavesTest = hash => inOnceTest() && !String(hash || '').startsWith(S.asgRun.prefix);
 let shownHash = location.hash, leaveOk = false;
 document.addEventListener('click', e => {   // links inside the app: ask before the page changes
@@ -240,6 +242,7 @@ function current() {
   if (r.view === 'session' && r.kind === 'battle') return battleCurrent();   // the quiz battle: the problem on screen, if any
   if (r.view === 'session' && S.session && S.session.kind === 'rank' && S.session.phase !== 'run') return null;
   if (r.view === 'session' && r.kind === 'exempt' && !(S.session && S.session.kind === 'exempt' && S.session.phase === 'run')) return null;
+  if (r.view === 'session' && r.kind === 'paper' && !(S.session && S.session.kind === 'paper' && S.session.key === r.id && S.session.phase === 'run')) return null;   // 紙テストの問題: the result
   if (r.view === 'session' && r.kind === 'skill' && !(S.session && S.session.kind === 'skill' && S.session.key === r.id && S.session.phase === 'run')) return null;   // SQL実力テスト: the start and the result   // 理解テスト: the start and the result   // a rank test: the start, countdown and result screens
   if (r.view === 'session' && S.session && S.session.i < S.session.items.length && (r.kind !== 'check' || (S.session.kind === 'check' && S.session.code === r.code))) {   // not on the finish screen
     const prob = S.session.items[S.session.i];
@@ -268,6 +271,7 @@ function render() {
   const head = headerHTML();
   if (!S.engine) { app.innerHTML = head + `<div class="loading"><div><div class="spinner"></div>${H('misc.loading')}</div></div>`; return; }
   const r = S.route;
+  if (!(r.view === 'session' && r.kind === 'paper')) ppTables(null);   // a paper test's own tables only on its page
   let body;
   if (r.view === 'lesson') body = lessonHTML();
   else if (r.view === 'session') body = sessionHTML();
@@ -310,7 +314,7 @@ function render() {
 
 /* ---------- the frame: a side menu (computers), a top bar and a tab bar (phones) ---------- */
 /** which menu item a page belongs to */
-const TEST_VIEWS = ['rank', 'exempt', 'skill', 'check', 'level'];
+const TEST_VIEWS = ['rank', 'exempt', 'skill', 'paper', 'check', 'level'];
 function navOf(r) {
   if (r.view === 'home') return 'home';
   if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind))) return 'tests';   // every test is under テスト
@@ -629,6 +633,7 @@ function sessionHTML() {
   if (kind === 'rank') return rankHTML();
   if (kind === 'exempt') return exemptHTML();
   if (kind === 'skill') return skillHTML();
+  if (kind === 'paper') return paperHTML();
   if (kind === 'battle') return battleHTML();
   if (kind === 'basics') return basicsHTML();
   if (kind === 'bsmix') return bsMixHTML();
@@ -1767,8 +1772,8 @@ function asgItemHTML(it) {
   if (it.type === 'read' || it.type === 'hr' || it.type === 'pz' || it.type === 'hero') return asgReadItemHTML(it);
   const rec = asgRec(it.id) || {}, test = ASG_TEST.has(it.type), closed = it.open === false, lim = asgLimit(it);
   let right;
-  if (rec.d) right = `<span class="as-done">✓ ${H('as.done')}</span>${asgResultHTML(it, rec)}${it.type === 'skill' ? `<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('sk.result')}</button>` : test || closed ? '' : `<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('as.again')}</button>`}`;
-  else if (test && rec.s && it.type === 'skill' && skCanResume(it)) right = `<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('sk.resume')}</button>`;
+  if (rec.d) right = `<span class="as-done">✓ ${H('as.done')}</span>${asgResultHTML(it, rec)}${it.type === 'skill' || it.type === 'paper' ? `<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('sk.result')}</button>` : test || closed ? '' : `<button class="btn btn-ghost btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('as.again')}</button>`}`;
+  else if (test && rec.s && ((it.type === 'skill' && skCanResume(it)) || (it.type === 'paper' && ppCanResume(it)))) right = `<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H('sk.resume')}</button>`;
   else if (test && rec.s) right = `<span class="tag">${H('as.quit')}</span>`;
   else if (closed) right = `<span class="tag">${H('as.closedTag')}</span>`;
   else right = `<button class="btn btn-primary btn-sm" data-act="asgGo" data-id="${esc(it.id)}">${H(test ? 'as.start' : 'as.open')}</button>`;
@@ -1878,7 +1883,7 @@ document.addEventListener('keydown', e => {
 
 /* ---------- 説明モード (explain.js): the teacher's slides on this screen (同期), leaving and coming back ---------- */
 const EX = { follow: true, sig: null, on: false, pres: null, presOn: false, last: null };
-const exBusy = () => (S.session && ['rank', 'check', 'level', 'skill'].includes(S.session.kind) && !S.session.end && S.session.phase !== 'done');
+const exBusy = () => (S.session && ['rank', 'check', 'level', 'skill', 'paper'].includes(S.session.kind) && !S.session.end && S.session.phase !== 'done');
 /** following the teacher or not (leaving = going to another page; coming back = opening #/explain) */
 function exFollow(on) { if (!EX.on || EX.follow === on) return; EX.follow = on; exTrack(); }
 function exTrack() {
@@ -2455,7 +2460,8 @@ function record(prob, ok, run, sql) {
     if (ses && (ses.kind === 'check' || (ses.kind === 'level' && ses.sub === 'test')) && ses.done[prob.id] === undefined && !typo) { ses.done[prob.id] = ok; ses.ans[prob.id] = String(sql).slice(0, 2000); }
     if (prob.qb) qbAnswer(prob, ok, run, sql);   // the quiz battle: points for a right answer
     if (prob.ex && ses && ses.kind === 'exempt') exAnswer(prob, ok, run);
-    if (prob.sk !== undefined && ses && ses.kind === 'skill') skAnswer(prob, ok, run, sql);   // SQL実力テスト: the first answer counts
+    if (prob.sk !== undefined && ses && ses.kind === 'skill') skAnswer(prob, ok, run, sql);
+    if (prob.pp && ses && ses.kind === 'paper') ppAnswer(prob, ok, run, sql);   // 紙テストの問題: the first answer counts   // SQL実力テスト: the first answer counts
     if (ses && ses.kind === 'rank' && prob.rank && ses.phase === 'run' && !ses.done[prob.id]) {   // a rank test: a wrong check is a miss; a right one moves on
       if (ok) { ses.done[prob.id] = true; setTimeout(rkNext, 450); }
       else { if (!(prob.typed && run.error)) ses.miss[prob.id] = (ses.miss[prob.id] || 0) + 1; setTimeout(() => { if (S.session === ses) render(); }, 0); }   // a typed SQL that does not run (a typo) is not a miss
@@ -2563,6 +2569,7 @@ const actions = {
   rkGo() { rkStart(S.route.test); },
   exGo() { exStart(); },
   ...skillActions,
+  ...paperActions,
   exAgain() { exAgain(); },
   rkScope(el) { rkScope(el.dataset.v); },
   rkPass() { const ses = S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return; const p = ses.items[ses.i]; if (!ses.done[p.id]) ses.pass[p.id] = true; saveDraft(); rkNext(); },
@@ -2875,8 +2882,8 @@ actions.asgGo = el => {
   if (it.open === false) { toast(T('as.closed')); return; }
   const rec = asgRec(it.id) || {}, lim = asgLimit(it);
   if (ASG_TEST.has(it.type)) {
-    if (rec.s && it.type === 'skill' && !rec.d && skCanResume(it)) { const h = asgHash(it); S.asgRun = { id: it.id, type: it.type, prefix: h, t0: Date.now(), limit: 0 }; location.hash = h; return; }   // 実力テスト: go on where it was
-    if (rec.s && it.type === 'skill' && rec.d) { location.hash = asgHash(it); return; }   // its result
+    if (rec.s && ((it.type === 'skill' && skCanResume(it)) || (it.type === 'paper' && ppCanResume(it))) && !rec.d) { const h = asgHash(it); S.asgRun = { id: it.id, type: it.type, prefix: h, t0: Date.now(), limit: 0 }; location.hash = h; return; }   // 実力テスト: go on where it was
+    if (rec.s && (it.type === 'skill' || it.type === 'paper') && rec.d) { location.hash = asgHash(it); return; }   // its result
     if (rec.s) { toast(T('as.once')); return; }
     if (!confirm(T(lim ? 'as.confirmT' : 'as.confirm', { m: Math.round(lim / 60) }))) return;
     asgSet(it.id, { s: Date.now() });
@@ -3158,7 +3165,7 @@ function applyClassRow(c, live) {
   if (changed) { saveDraft(); S.runs = {}; render(); if (live) toast(T('class.updated')); }
   else if (asgChanged) {   // something sent or closed: show it now (a test in progress is not redrawn)
     const fresh = asgOpen(S.klass).some(it => !before.has(it.id));
-    const busy = (S.session && ['rank', 'check', 'level', 'skill'].includes(S.session.kind) && !S.session.end && S.session.phase !== 'done') || (S.route.view === 'lesson' && S.editor);
+    const busy = (S.session && ['rank', 'check', 'level', 'skill', 'paper'].includes(S.session.kind) && !S.session.end && S.session.phase !== 'done') || (S.route.view === 'lesson' && S.editor);
     if (!busy) render();
     if (fresh) toast(T('as.new', { a: T('nav.assign').replace(/\{([^|}]+)\|[^}]+\}/g, '$1') }));
   }
@@ -3227,6 +3234,7 @@ function updateBanner() {
   installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();
   installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });
+  installPaper({ S, render, save, workspaceHTML, asgRec, asgSet });
   installSkill({ S, render, save, workspaceHTML, toast, asgRec, asgSet, refresh });
   installSync({ S, render, saveLocal: () => saveProgress(S.progress), replaceLocal: () => Store.set(KEYS.progress, S.progress), owner: () => (S.klass ? `${S.klass.id}|${String(S.klass.nickname || '').trim().toLowerCase()}` : null) });
   installTests({ S, asgItemHTML, asgRec, chName, checkHistory });

@@ -90,15 +90,17 @@ export function mergeProgress(stored, mine) {
   out.wrongAt = union(stored.wrongAt, mine.wrongAt, (x, y) => Math.max(x, y));
   out.exTry = union(stored.exTry, mine.exTry, (x, y) => ((y.at || 0) >= (x.at || 0) ? y : x));
   out.qbSeen = uniq(stored.qbSeen, mine.qbSeen, 5);
-  out.sk = union(stored.sk, mine.sk, (x, y) => {   // SQL実力テスト: the finished one; else the one further on
+  const testState = (x, y) => {   // a sent test going on (SQL実力テスト, 紙テストの問題): the finished one; else the one further on
     if (!!x.end !== !!y.end) return x.end ? x : y; if (x.seed !== y.seed) return (x.t0 || 0) <= (y.t0 || 0) ? x : y;
-    const n = v => Object.keys(v.done || {}).length + Object.keys(v.skip || {}).length; return n(y) >= n(x) ? Object.assign({}, x, y, { done: Object.assign({}, x.done, y.done), ans: Object.assign({}, x.ans, y.ans) }) : x; });
+    const n = v => Object.keys(v.done || {}).length + Object.keys(v.skip || {}).length; return n(y) >= n(x) ? Object.assign({}, x, y, { done: Object.assign({}, x.done, y.done), ans: Object.assign({}, x.ans, y.ans) }) : x; };
+  out.sk = union(stored.sk, mine.sk, testState);
+  out.pp = union(stored.pp, mine.pp, testState);
   { const ck = mergeCkHist(stored.ckHist, mine.ckHist); if (ck.length) out.ckHist = ck; else delete out.ckHist; }   // 確認テストの結果 (ADR 0018)
   if (out.hero && stored.hero && mine.hero) {   // the avatar collection: kept from both sides (newest 5)
     const box = [...(stored.hero.box || []), ...(mine.hero.box || [])].filter(v => v && v.a).filter((v, i, all) => all.findIndex(z => z.at === v.at) === i).sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 5);
     if (box.length) out.hero = Object.assign({}, out.hero, { box });
   }
-  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
+  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk', 'pp'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
   if (!stored.qbSeen && !mine.qbSeen) delete out.qbSeen;
   out.drafts = mine.drafts || {};   // drafts belong to the tab (a removed draft must not come back)
   return out;

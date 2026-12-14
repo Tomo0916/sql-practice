@@ -1693,6 +1693,39 @@ console.log('25. ADR: the code of every adopted decision is still there (docs/ad
   console.log(`   ${files.length} ADRs, ${n} checks`);
 }
 
+console.log('30. 紙テストの問題を配信 (paper.js, ADR 0019)');
+{
+  const PP = await import('../js/paper.js'), { ALL_TABLES } = await import('../js/datasets.js'), { mergeProgress } = await import('../js/store.js');
+  const langs = ['en', 'ja', 'easy', 'vi', 'zh', 'fr', 'id', 'ne', 'bn', 'si', 'my'], dict = {};
+  for (const l of langs) dict[l] = (await import(`../i18n/${l}.js`)).default;
+  const own = JSON.stringify(ALL_TABLES.products.columns), ownN = eng.values('SELECT COUNT(*) FROM products')[0][0];
+  let pieces = 0, traps = 0;
+  for (const set of PP.PP_SETS) {
+    const P = PP.PAPERS[set];
+    if (PP.ppMax(set) !== 100) err(`paper ${set}: ${PP.ppMax(set)} points, not 100`);
+    if (!PP.ppLessonOk(set)) err(`paper ${set}: a question without a lesson`);
+    ['pp.' + set + '.title', ...P.qs.map(q => `pp.${set}.${q.id}`)].forEach(k => langs.forEach(l => { if (!dict[l][k]) err(`paper ${set}: no ${l} text for ${k}`); }));
+    eng.useTables(P.tables);
+    Object.entries(P.tables).forEach(([n, t]) => { const c = eng.values(`SELECT COUNT(*) FROM ${n}`)[0][0]; if (c !== t.rows.length) err(`paper ${set}: the table ${n} has ${c} rows, not the paper's ${t.rows.length}`); });
+    P.qs.forEach(q => { let r = null; try { r = eng.runUser(q.sql); } catch (e) { err(`paper ${set} ${q.id}: the answer does not run (${e.message})`); } if (r && !r.dml && !r.values.length) err(`paper ${set} ${q.id}: the answer gives no rows`);
+      if (q.wrong) { let bad = false; try { eng.runUser(q.wrong); } catch (e) { bad = true; } if (!bad) err(`paper ${set} ${q.id}: the "wrong" SQL runs`); } });
+    const ord = PP.ppProblems(eng, set, 'order'), wr = PP.ppProblems(eng, set, 'write');
+    ord.forEach(p => { const t = p._order; if (!t || t.answer.length < 2) { err(`paper ${set} ${p.pp.q}: no ordering pieces`); return; }
+      if (t.answer.length > PP.PP_PIECES) err(`paper ${set} ${p.pp.q}: ${t.answer.length} pieces`); pieces += t.answer.length; if (t.chunks.some(c => c.distractor)) traps++;
+      const by = Object.fromEntries(t.chunks.map(c => [c.id, c.text])), sql = t.answer.map(id => by[id]).join(' ');
+      if (!grade(eng.runUser(sql), eng.runUser(p.sql), p.ordered).ok) err(`paper ${set} ${p.pp.q}: the pieces in order are not the answer`); });
+    if (wr.some(p => !p.typed)) err(`paper ${set}: a write problem is not typed`);
+    const all = Object.fromEntries(ord.map(p => [p.id, true])); if (PP.ppResult(set, all).score !== 100) err(`paper ${set}: all right is not 100`);
+    const d = PP.ppData(set, 'order', PP.ppResult(set, Object.fromEntries(ord.map(p => [p.id, false]))), Object.fromEntries(ord.map(p => [p.id, p.sql + ' -- ' + 'x'.repeat(300)])));
+    if (JSON.stringify(d).length > 1900) err(`paper ${set}: the row is ${JSON.stringify(d).length} characters`);
+  }
+  eng.useTables(null);
+  if (JSON.stringify(ALL_TABLES.products.columns) !== own || eng.values('SELECT COUNT(*) FROM products')[0][0] !== ownN) err('paper: the app\'s own products table did not come back');
+  const m = mergeProgress({ pp: { a: { set: 'w23', t0: 1, done: { x: true } } } }, { pp: { a: { set: 'w23', t0: 1, done: { x: true, y: false }, end: 5 } } });
+  if (!m.pp || !m.pp.a.end) err('paper: merging two devices lost the finished test');
+  console.log(`   ${PP.PP_SETS.length} paper test(s), ${pieces} ordering pieces, ${traps} with a wrong piece; the app's table back after`);
+}
+
 console.log('29. テストを1つに: every test in one shape (tests.js, the page テスト, ADR 0018)');
 {
   const TT = await import('../js/tests.js'), AS = await import('../js/assign.js'), { mergeProgress } = await import('../js/store.js');
@@ -1706,9 +1739,9 @@ console.log('29. テストを1つに: every test in one shape (tests.js, the pag
     if (!['self', 'teacher', 'both'].includes(t.who)) err(`tests: ${t.k} has no "who"`);
   });
   [...AS.ASG_TEST, 'rankup'].forEach(ty => { if (!TT.ASG_KIND[ty] || !TT.TEST_BY[TT.ASG_KIND[ty]]) err(`tests: the sent test ${ty} is not one of the kinds (it would not be on the page テスト)`); });
-  const rec = { rank: { 'filter-beginner': { best: 60, hist: [{ at: 5, r: 'B', s: 60 }] } }, lessons: { where: { done: 9, ex: 1 }, select: { done: 4 } }, ckHist: [{ at: 7, code: 'c', n: 5, ok: 4, l: 2 }], level: { lv: 3, at: 3 }, sk: { a1: { end: 8, res: { s: 70, lv: 3 } }, a2: { t0: 1 } } };
+  const rec = { rank: { 'filter-beginner': { best: 60, hist: [{ at: 5, r: 'B', s: 60 }] } }, lessons: { where: { done: 9, ex: 1 }, select: { done: 4 } }, ckHist: [{ at: 7, code: 'c', n: 5, ok: 4, l: 2 }], level: { lv: 3, at: 3 }, sk: { a1: { end: 8, res: { s: 70, lv: 3 } }, a2: { t0: 1 } }, pp: { p1: { set: 'w23', fmt: 'order', end: 6, res: { s: 45, r: '1' } } } };
   const h = TT.testHistory(rec), kinds = [...new Set(h.map(x => x.k))].sort().join();
-  if (kinds !== 'check,level,rank,skill,xt' || h.length !== 5) err(`tests: the results list has ${h.map(x => x.k).join()} (want rank, xt, check, level, skill once each)`);
+  if (kinds !== 'check,level,paper,rank,skill,xt' || h.length !== 6) err(`tests: the results list has ${h.map(x => x.k).join()} (want rank, xt, check, level, skill, paper once each)`);
   if (h.some((x, i) => i && x.at > h[i - 1].at)) err('tests: the results are not newest first');
   h.forEach(x => need(x.res.key));
   const ck = (a, b) => (mergeProgress(a, b).ckHist || []).length;
