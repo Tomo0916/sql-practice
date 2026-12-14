@@ -50,8 +50,8 @@ export function lectureStepHTML(lesson, step, engine, lang) {
   const L = lectureOf(lesson.key), s = L.slides[step.slide], hl = L.py ? highlightPy : highlightSQL;
   const code = x => (x.code || x.sql);   // Python lectures show `code`, SQL ones `sql`
   if (s.type === 'syntax') {
-    return `<div class="lec-slide lec-syntax"><h2>${th('lec.syntax', lang)}</h2>
-      <pre class="sql lec-big ${L.py ? 'py' : ''}">${s.code ? hl(s.code) : highlightSQL(syntaxHint(lesson, lang))}</pre>
+    return `<div class="lec-slide lec-syntax"><h2>${s.title ? tx(s.title, lang) : th('lec.syntax', lang)}</h2>
+      ${s.code || lesson.syntax ? `<pre class="sql lec-big ${L.py ? 'py' : ''}">${s.code ? hl(s.code) : highlightSQL(syntaxHint(lesson, lang))}</pre>` : ''}
       <ul class="lec-notes">${s.notes.map(n => `<li>${tx(n, lang)}</li>`).join('')}</ul>
       ${s.forms ? `<h3 class="lec-forms-h">${th('lec.forms', lang)}</h3><div class="lec-forms">${s.forms.map(f => `<div class="lec-form"><span>${tx(f.label, lang)}</span>${f.sql ? `<code>${hl(f.sql)}</code>` : ''}</div>`).join('')}</div>` : ''}</div>`;
   }

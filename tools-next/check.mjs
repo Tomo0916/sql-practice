@@ -318,7 +318,8 @@ console.log('8. Lectures');
     if (L.form === 3) {
       v3++;
       const types = L.slides.map(sl => (sl.cases ? 'cases' : sl.type));
-      const order = ['recap', 'scene', 'quiz', 'anim', ...(lesson.syntax ? ['syntax'] : []), 'cases', ...(lesson.syntax ? ['mistake'] : []), 'practice'];
+      // a lesson without SQL syntax (Lesson 0) may still list the ways to read on a syntax slide (with a title of its own)
+      const order = ['recap', 'scene', 'quiz', 'anim', ...(lesson.syntax || types.includes('syntax') ? ['syntax'] : []), 'cases', ...(lesson.syntax ? ['mistake'] : []), 'practice'];
       if (types.join() !== order.join()) err(`lecture ${key}: the slides are ${types.join(' → ')}; the new form is ${order.join(' → ')}`);
       const screens = L.slides.reduce((n, sl) => n + (sl.frames ? sl.frames.length : 1), 0);   // a quiz and its answer are one screen
       if (screens > 11) err(`lecture ${key}: ${screens} screens — the new form has 11 at most (one idea; the rest goes to the example and the textbook)`);
