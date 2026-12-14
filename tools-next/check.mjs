@@ -1693,6 +1693,39 @@ console.log('25. ADR: the code of every adopted decision is still there (docs/ad
   console.log(`   ${files.length} ADRs, ${n} checks`);
 }
 
+console.log('29. テストを1つに: every test in one shape (tests.js, the page テスト, ADR 0018)');
+{
+  const TT = await import('../js/tests.js'), AS = await import('../js/assign.js'), { mergeProgress } = await import('../js/store.js');
+  const langs = ['en', 'ja', 'easy', 'vi', 'zh', 'fr', 'id', 'ne', 'bn', 'si', 'my'], dict = {};
+  for (const l of langs) dict[l] = (await import(`../i18n/${l}.js`)).default;
+  const need = k => langs.forEach(l => { if (typeof dict[l][k] !== 'string' || !dict[l][k]) err(`tests: no ${l} text for ${k}`); });
+  TT.TEST_KINDS.forEach(t => {
+    [t.name, t.scope, t.about, 'tt.tries.' + t.tries, TT.timeText(t).key].forEach(need);
+    if (!t.fmt.length || t.fmt.some(f => !TT.TEST_FMTS.includes(f))) err(`tests: ${t.k} has a format outside 選択・ならべかえ・穴うめ・全部入力・直す`);
+    t.fmt.forEach(f => need(TT.fmtKey(f)));
+    if (!['self', 'teacher', 'both'].includes(t.who)) err(`tests: ${t.k} has no "who"`);
+  });
+  [...AS.ASG_TEST, 'rankup'].forEach(ty => { if (!TT.ASG_KIND[ty] || !TT.TEST_BY[TT.ASG_KIND[ty]]) err(`tests: the sent test ${ty} is not one of the kinds (it would not be on the page テスト)`); });
+  const rec = { rank: { 'filter-beginner': { best: 60, hist: [{ at: 5, r: 'B', s: 60 }] } }, lessons: { where: { done: 9, ex: 1 }, select: { done: 4 } }, ckHist: [{ at: 7, code: 'c', n: 5, ok: 4, l: 2 }], level: { lv: 3, at: 3 }, sk: { a1: { end: 8, res: { s: 70, lv: 3 } }, a2: { t0: 1 } } };
+  const h = TT.testHistory(rec), kinds = [...new Set(h.map(x => x.k))].sort().join();
+  if (kinds !== 'check,level,rank,skill,xt' || h.length !== 5) err(`tests: the results list has ${h.map(x => x.k).join()} (want rank, xt, check, level, skill once each)`);
+  if (h.some((x, i) => i && x.at > h[i - 1].at)) err('tests: the results are not newest first');
+  h.forEach(x => need(x.res.key));
+  const ck = (a, b) => (mergeProgress(a, b).ckHist || []).length;
+  if (ck({ ckHist: [{ at: 1, code: 'a' }] }, { ckHist: [{ at: 2, code: 'b' }] }) !== 2 || ck({ ckHist: [{ at: 2, code: 'b' }] }, { ckHist: [{ at: 1, code: 'a' }] }) !== 2) err('tests: merging two devices lost a 確認テスト result');
+  const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8');
+  if (/Store\.set\(CHECK_HISTORY/.test(st)) err('tests: 確認テスト results are kept in this browser only (not in the record)');
+  // the menu: one place for the tests, and no other menu item shows the name of a test (#111 had renamed 先生の説明 to 理解テスト)
+  const items = [...st.matchAll(/\['([a-z]+)', [^\]]*?'((?:nav|hm|rk|ex|xt|ck|lv|sk|qk)\.[A-Za-z]+)'(?:, [^\]]*)?\]/g)].map(m => ({ k: m[1], key: m[2] }));
+  const nav = items.filter(x => ['home', 'hero', 'learn', 'tests', 'py', 'live', 'explain', 'review', 'ref', 'exam'].includes(x.k));
+  if (!nav.some(x => x.k === 'tests' && x.key === 'nav.tests')) err('tests: the menu has no テスト');
+  if (nav.some(x => x.k === 'rank')) err('tests: ランクテスト is a menu item of its own again (it is inside テスト)');
+  const names = new Set(TT.TEST_KINDS.map(t => dict.ja[t.name]));
+  langs.forEach(l => { const seen = new Map(); nav.forEach(x => { const v = dict[l][x.key]; if (seen.has(v) && seen.get(v) !== x.k) err(`menu (${l}): ${x.k} and ${seen.get(x.k)} show the same name "${v}"`); seen.set(v, x.k); }); });
+  nav.forEach(x => { if (x.k !== 'tests' && names.has(dict.ja[x.key])) err(`menu: ${x.k} shows the name of a test "${dict.ja[x.key]}"`); });
+  console.log(`   ${TT.TEST_KINDS.length} kinds × 4 lines (範囲・形式・時間・回数) in ${langs.length} languages, ${h.length} results in one list, ${nav.length} menu items`);
+}
+
 console.log('28. 記録を1つに: two devices lose nothing (store.js mergeProgress, sync.js)');
 {
   const { mergeProgress, progressForServer } = await import('../js/store.js'), { stable } = await import('../js/sync.js');
