@@ -136,7 +136,7 @@ export const PY_LECTURES = {
 
   /* ---------- 4. a text condition ---------- */
   pd_text: {
-    goal: T3('Keep only the rows with (or without) a text value.', '文字の値が同じ（または違う）行だけを残す。', '{文字|もじ}の {値|あたい}が おなじ（または ちがう）{行|ぎょう}だけを のこす。'),
+    goal: T3('Keep only the rows with (or without) a text value.', '文字の値が同じ（またはちがう）行だけを残す。', '{文字|もじ}の {値|あたい}が おなじ（または ちがう）{行|ぎょう}だけを のこす。'),
     slides: [
       { type: 'scene', who: T3('Bookshop staff', '書店のスタッフ', '{本屋|ほんや}の スタッフ'),
         ask: T3('“Show me only the comics.”', '「コミックだけ見せて」', '「コミックだけ {見|み}せて」'), table: R(ALL, { hl: ['genre'], cls: v => gc(v[2]) }) },
@@ -436,12 +436,12 @@ export const PY_LECTURES = {
           table: e => state(e, 'SELECT c.id, c.name, c.city, o.customer_id, o.item, o.amount FROM customers c JOIN orders o ON c.id = o.customer_id ORDER BY c.id;', { hl: ['id', 'customer_id'], cls: () => 'pass' }) }
       ] },
       { type: 'anim', cases: true, frames: [
-        { label: T3('left_on / right_on', 'left_on / right_on', 'left_on / right_on'), cap: T3('The columns have different names: say both.', '列の名前が違うときは、両方を書く。', '{列|れつ}の {名前|なまえ}が ちがう ときは りょうほう {書|か}く。'), code: 'pd.merge(customers, orders, left_on="id", right_on="customer_id")', mark: 'left_on="id", right_on="customer_id"', res: true,
+        { label: T3('left_on / right_on', 'left_on / right_on', 'left_on / right_on'), cap: T3('The columns have different names: say both.', '列の名前がちがうときは、両方を書く。', '{列|れつ}の {名前|なまえ}が ちがう ときは りょうほう {書|か}く。'), code: 'pd.merge(customers, orders, left_on="id", right_on="customer_id")', mark: 'left_on="id", right_on="customer_id"', res: true,
           table: e => state(e, 'SELECT c.id, c.name, c.city, o.customer_id, o.item, o.amount FROM customers c JOIN orders o ON c.id = o.customer_id ORDER BY c.id;', { hl: ['id', 'customer_id'] }) },
         { label: T3('Then pick columns', '続けて列を選ぶ', 'つづけて {列|れつ}を {選|えら}ぶ'), cap: T3('Add [[ ]] after merge to keep only what you need.', 'merge のあとに [[ ]] を付ければ、必要な列だけにできる。', 'merge の あとに [[ ]] を つければ、いる {列|れつ}だけに できる。'), code: 'pd.merge(customers, orders, left_on="id", right_on="customer_id")[["name", "item"]]', mark: '[["name", "item"]]', res: true,
           table: e => state(e, 'SELECT c.id, c.name, o.item FROM customers c JOIN orders o ON c.id = o.customer_id ORDER BY c.id;', { hide: ['id'] }) }
       ] },
-      { type: 'mistake', title: T3('on= with different names', '名前が違うのに on=', '{名前|なまえ}が ちがうのに on='), wrong: 'pd.merge(customers, orders, on="id")', right: 'pd.merge(customers, orders, left_on="id", right_on="customer_id")',
+      { type: 'mistake', title: T3('on= with different names', '名前がちがうのに on=', '{名前|なまえ}が ちがうのに on='), wrong: 'pd.merge(customers, orders, on="id")', right: 'pd.merge(customers, orders, left_on="id", right_on="customer_id")',
         why: T3('on= needs the same column name in both tables. orders has no id column: KeyError.', 'on= は両方の表に同じ名前の列があるときだけ使える。orders には id がないので KeyError。', 'on= は りょうほうに おなじ {名前|なまえ}の {列|れつ}が ある ときだけ。') },
       { type: 'quiz', q: T3('How many rows does the result have?', '結果は何行？', '{結果|けっか}は {何行|なんぎょう}？'), code: 'pd.merge(customers, orders, left_on="id", right_on="customer_id")', mark: 'pd.merge',
         choices: ['3', '5', '10'], answer: e => one(e, 'SELECT COUNT(*) FROM customers c JOIN orders o ON c.id = o.customer_id;'),

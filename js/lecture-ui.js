@@ -52,7 +52,13 @@ export function lectureStepHTML(lesson, step, engine, lang) {
   if (s.type === 'syntax') {
     return `<div class="lec-slide lec-syntax"><h2>${th('lec.syntax', lang)}</h2>
       <pre class="sql lec-big ${L.py ? 'py' : ''}">${s.code ? hl(s.code) : highlightSQL(syntaxHint(lesson, lang))}</pre>
-      <ul class="lec-notes">${s.notes.map(n => `<li>${tx(n, lang)}</li>`).join('')}</ul></div>`;
+      <ul class="lec-notes">${s.notes.map(n => `<li>${tx(n, lang)}</li>`).join('')}</ul>
+      ${s.forms ? `<h3 class="lec-forms-h">${th('lec.forms', lang)}</h3><div class="lec-forms">${s.forms.map(f => `<div class="lec-form"><span>${tx(f.label, lang)}</span>${f.sql ? `<code>${hl(f.sql)}</code>` : ''}</div>`).join('')}</div>` : ''}</div>`;
+  }
+  if (s.type === 'recap') {   // the new form (ADR 0020): what came before, and the one idea of today
+    return `<div class="lec-slide lec-recap"><h2>${th('lec.recap', lang)}</h2>
+      ${s.before ? `<p class="lec-before"><b>${th('lec.before', lang)}</b>${tx(s.before, lang)}</p>` : ''}
+      <p class="lec-today"><b>${th('lec.today', lang)}</b>${tx(s.today, lang)}</p></div>`;
   }
   if (s.type === 'scene') {
     return `<div class="lec-slide lec-scene"><h2>${th('lec.scene', lang)}</h2>
@@ -71,7 +77,7 @@ export function lectureStepHTML(lesson, step, engine, lang) {
   }
   if (s.type === 'anim') {
     const f = s.frames[step.frame];
-    return `<div class="lec-slide lec-anim"><h2>${s.cases ? th('lec.cases', lang) : tx(s.title, lang)}<small class="muted">${step.frame + 1} / ${s.frames.length}</small></h2>
+    return `<div class="lec-slide lec-anim"><h2>${s.cases ? (L.form === 3 ? th('lec.diff', lang) : th('lec.cases', lang)) : tx(s.title, lang)}<small class="muted">${step.frame + 1} / ${s.frames.length}</small></h2>
       ${s.cases ? `<div class="lec-chips">${s.frames.map((x, i) => `<span class="${i === step.frame ? 'on' : i < step.frame ? 'done' : ''}">${x.label ? tx(x.label, lang) : i + 1}</span>`).join('')}</div>` : ''}
       <div class="lec-grid"><div class="lec-left">${code(f) ? sqlHTML(code(f), f.mark, hl) : ''}<p class="lec-cap">${tx(f.cap, lang)}</p></div>
       ${f.chart ? `<div class="lec-table lec-chart">${f.table ? tableHTML(f.table(engine)) : ''}${f.chart(engine)}</div>`   // a chart (Python Lesson 21): the data and the picture
@@ -84,7 +90,8 @@ export function lectureStepHTML(lesson, step, engine, lang) {
       <p class="lec-why">${tx(s.why, lang)}</p>
       <div class="lec-mx"><span class="o">○</span><pre class="sql">${hl(s.right)}</pre></div></div>`;
   }
-  if (s.type === 'practice') return `<div class="lec-slide lec-end"><div class="empty-icon">✓</div><h2>${th('lec.practiceTitle', lang)}</h2><p class="muted">${tx(L.goal, lang)}</p>
+  if (s.type === 'practice') return `<div class="lec-slide lec-end"><div class="empty-icon">✓</div><h2>${th('lec.practiceTitle', lang)}</h2>
+    ${s.items ? `<ol class="lec-points lec-sum">${s.items.map(n => `<li>${tx(n, lang)}</li>`).join('')}</ol>` : `<p class="muted">${tx(L.goal, lang)}</p>`}
     <a class="btn btn-primary" href="${L.py ? `#/py/${lesson.key}/0` : `#/l/${lesson.key}/0`}">${th('lec.toPractice', lang)}</a></div>`;
   return '';
 }

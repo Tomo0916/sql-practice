@@ -202,7 +202,7 @@ export const PY_LECTURES_2 = {
         why: T3('A title has no average. values must be a number column (TypeError).', 'タイトルに平均はない。values は数の列にする（TypeError）。', 'values は {数|かず}の {列|れつ}に する。') },
       { type: 'quiz', q: T3('In the Science row, what is True?', 'Science の行の True はいくつ？', 'Science の True は いくつ？'), code: 'pd.crosstab(books["genre"], books["price"] >= 2000)', mark: '>= 2000',
         choices: ['0', '1', '3'], answer: e => String(one(e, "SELECT COUNT(*) FROM books WHERE genre = 'Science' AND price >= 2000;")),
-        why: T3('All 3 science books cost 2000 or more.', '理科の本 3 冊はすべて 2000 以上。', '3さつ ぜんぶ 2000 いじょう。'), before: R("SELECT id, title, genre, price FROM books WHERE genre = 'Science';", { hl: ['price'] }) },
+        why: T3('All 3 science books cost 2000 or more.', '科学の本 3 冊はすべて 2000 以上。', '3さつ ぜんぶ 2000 いじょう。'), before: R("SELECT id, title, genre, price FROM books WHERE genre = 'Science';", { hl: ['price'] }) },
       { type: 'points', items: [
         T3('pd.pivot_table(table, index=…, values=…, aggfunc=…)', 'pd.pivot_table(表, index=…, values=…, aggfunc=…)', 'pd.pivot_table({表|ひょう}, index=…, values=…, aggfunc=…)'),
         T3('pd.crosstab(col1, col2): counts for every pair.', 'pd.crosstab(列1, 列2)：組み合わせごとの件数。', 'pd.crosstab：くみあわせの {数|かず}。'),
@@ -215,7 +215,7 @@ export const PY_LECTURES_2 = {
   pd_concat: {
     goal: T3('Stack tables on top of each other with pd.concat.', 'pd.concat で表を縦につなぐ。', 'pd.concat で {表|ひょう}を たてに つなぐ。'),
     slides: [
-      { type: 'scene', who: SCENE, ask: T3('“One list: the books of 2000 or more, and the science books.”', '「2000 円以上の本と、理科の本を 1 つの一覧にして」', '「2000{円|えん} いじょうと りかの {本|ほん}を 1つに して」'), table: R('SELECT id, title, genre, price FROM books;', { hl: ['genre', 'price'] }) },
+      { type: 'scene', who: SCENE, ask: T3('“One list: the books of 2000 or more, and the science books.”', '「2000 円以上の本と、科学の本を 1 つの一覧にして」', '「2000{円|えん} いじょうと りかの {本|ほん}を 1つに して」'), table: R('SELECT id, title, genre, price FROM books;', { hl: ['genre', 'price'] }) },
       { type: 'syntax', code: 'pd.concat([books.head(2), books.tail(2)])', notes: [
         T3('Put the tables in a list [ ] and pass it to pd.concat.', '表をリスト [ ] に入れて pd.concat に渡す。', '{表|ひょう}を [ ] に いれて わたす。'),
         T3('The rows of table2 come under the rows of table1.', 'table1 の行の下に table2 の行が続く。', 'table1 の したに table2 が つづく。'),
