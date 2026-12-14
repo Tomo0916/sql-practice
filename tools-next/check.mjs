@@ -1693,6 +1693,20 @@ console.log('25. ADR: the code of every adopted decision is still there (docs/ad
   console.log(`   ${files.length} ADRs, ${n} checks`);
 }
 
+console.log('27. 「1分のばす」 takes no points back (the last minute that was keeps its ×2)');
+{
+  const QB = await import('../js/battle.js'), t0 = 1000000;
+  const b = { id: 'xb1', mode: 'raid', sec: 300, start: t0, end: t0 + 300000, lastFrom: t0 + 240000, state: 'run', tier: 1, lessons: ['where'], bonus: { last: true, streak: false, speed: false } };
+  const rows = []; let k = 0;
+  for (let t = t0 + 5000; t < t0 + 295000; t += 9000) rows.push({ user_id: 'u' + (1 + (k % 3)), problem_id: `qb:xb1:${k++}`, ok: true, reason: 'write:where:8000', created_at: new Date(t).toISOString() });
+  const sum = bb => QB.qbAnswers(bb, rows).reduce((a, x) => a + (x.ok ? x.pts : 0), 0);
+  const more = Object.assign({}, b, { end: b.end + 60000, lastFrom: b.end, lastWas: [b.lastFrom] });
+  if (sum(more) !== sum(b)) err(`battle: 「1分のばす」 changed the points ${sum(b)} → ${sum(more)} (a boss would heal)`);
+  const tc = fs.readFileSync(new URL('../js/battle-tc.js', import.meta.url), 'utf8');
+  if (!/what === 'more'[\s\S]{0,400}lastWas/.test(tc)) err('battle: 「1分のばす」 does not keep the last minute that was (lastWas)');
+  console.log(`   ${sum(b)} points before and after one more minute`);
+}
+
 console.log('24. battle points by difficulty (難しさ別の点数)');
 {
   const QB = await import('../js/battle.js'), { LESSONS } = await import('../js/lessons.js');

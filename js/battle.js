@@ -263,7 +263,7 @@ export function qbPoints(b, x) {
   const mul = bo.ch && ch && !(b && b.tier) ? bo.chMul[ch] || 1 : 1, p = base * mul;
   const speed = bo.speed && Number.isFinite(x.ms) ? Math.round(p * QB_SPEED_MAX * Math.max(0, 1 - x.ms / bo.ref[x.type])) : 0;
   const streak = bo.streak ? ((QB_STREAK_BONUS.find(([n]) => (x.streak || 0) >= n) || [0, 0])[1]) : 0;
-  const last = !!(bo.last && b.end && x.at >= lastFrom(b) && x.at <= b.end + 3000);
+  const last = !!(bo.last && b.end && ((x.at >= lastFrom(b) && x.at <= b.end + 3000) || lastWas(b).some(t => x.at >= t && x.at < t + QB_LAST_MS)));   // a last minute before 「1分のばす」 keeps its ×2
   return { pts: (Math.round(p) + speed + streak) * (last ? 2 : 1), base, mul, speed, streak, last };
 }
 /** the bonuses in words (H: the screen's words, chName: a chapter's name) */
@@ -277,6 +277,9 @@ export function qbBonusRulesHTML(b, H, chName) {
 export const qbLastMinute = (b, now) => !!(qbBonusOf(b).last && b.end && now >= lastFrom(b) && now < b.end);
 /** when the last minute starts: from the planned end (battle.lastFrom; stopping early does not move it) */
 const lastFrom = b => (Number.isFinite(b.lastFrom) ? b.lastFrom : b.end - QB_LAST_MS);
+/** the last minutes there were before 「1分のばす」 (battle.lastWas): the answers in them were worth ×2 and stay so — the points
+ * (and a boss's damage) never go down when the teacher gives more time (2026-12-14: the boss seemed to heal) */
+const lastWas = b => (Array.isArray(b.lastWas) ? b.lastWas.filter(t => Number.isFinite(t)).slice(-10) : []);
 /**
  * Every answer of a battle in time order, once (the first right and the first wrong answer of a problem; skips), with the
  * run of right answers and the points: [{ user, n, type, lesson, ok, skip, ms, at, streak, pts }]. The teacher's answers too (先生も解く).

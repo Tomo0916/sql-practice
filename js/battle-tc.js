@@ -724,7 +724,10 @@ function act(what, el) {
   }
   if (what === 'shuffle') put(Object.assign({}, b, { assign: qbAssign(joinedNicks(b), b.teams, qbNewId(), {}, skillsOf(b)) }));
   else if (what === 'start') { const start = nowMs() + 4000; sent = { sig: '', at: 0 }; put(Object.assign({}, b, { state: 'run', start, end: start + b.sec * 1000, lastFrom: start + b.sec * 1000 - QB_LAST_MS }, b.mode === 'raid' ? Object.assign({ n: joinedNicks(b).length, acts: [] }, b.balance === 'fixed' ? {} : { auto: raidAbil(b, qbDpm(C.S.qbAtt || [], histOf(c)), C.S.members || []) }) : {})).then(() => ensureTick()); }
-  else if (what === 'more') { const end = Math.max(b.end, nowMs()) + 60000; put(Object.assign({}, b, { end, lastFrom: end - QB_LAST_MS })); }
+  else if (what === 'more') {   // one more minute: the new last minute is ×2, and the one that was keeps its ×2 (lastWas: no points are taken back)
+    const end = Math.max(b.end, nowMs()) + 60000, was = (Array.isArray(b.lastWas) ? b.lastWas : []).concat(Number.isFinite(b.lastFrom) && nowMs() > b.lastFrom ? [b.lastFrom] : []).slice(-10);
+    put(Object.assign({}, b, { end, lastFrom: end - QB_LAST_MS, lastWas: was }));
+  }
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
   else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1 },
