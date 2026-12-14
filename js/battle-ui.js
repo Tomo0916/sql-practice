@@ -5,7 +5,7 @@
  * ========================================================= */
 import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, highlightPy, problemHTML, themeHTML, pyDescHTML } from './ui.js';
-import { nowMs } from './timer.js';
+import { nowMs, fmtLeft } from './timer.js';
 import { today } from './store.js';
 import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
@@ -358,7 +358,7 @@ function ensureTick() {
     if (x2 && lastShown !== b.id && joinedHere(b)) { lastShown = b.id; fxHit('lead', H('qb.fx.last'), 2200); }
   }, 250);
 }
-const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const clock = fmtLeft;
 
 export function battleHTML() {
   const k = C.S.klass, b = qbOf(k);

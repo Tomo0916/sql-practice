@@ -82,6 +82,11 @@ export const I = {
   eyeOff: svg('<path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2"/><path d="M6.6 6.6C3.7 8.5 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>'),
   qr: svg('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M21 14v7h-4M14 21v-3"/>'),
   bolt: svg('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
+  shield: svg('<path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5z"/>'),
+  heart: svg('<path d="M12 21s-7-4.4-9.3-9A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9.3 6c-2.3 4.6-9.3 9-9.3 9z"/>'),
+  boom: svg('<path d="m12 2 2 6 6-3-3 6 5 2-6 2 2 7-6-4-6 4 2-7-6-2 5-2-3-6 6 3z"/>'),
+  cap: svg('<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>'),
+  scissors: svg('<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>'),
   drag: svg('<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>')
 };
 
@@ -298,8 +303,9 @@ export function countPickHTML(o) {
 
 /* ---------- emoji → line icons: every emoji that reaches the page (texts, toasts, partial redraws) is drawn as a simple icon ---------- */
 const EMOJI_ICON = { '🎉': 'sparkle', '🧱': 'blocks', '🧩': 'puzzle', '📽': 'present', '📝': 'clip', '🎯': 'target', '🎚': 'sliders', '🗂': 'table', '📬': 'inbox', '📌': 'pin', '⏱': 'timer', '🌐': 'globe', '🔒': 'lock', '🏅': 'medal', '🐍': 'code', '🪜': 'stairs', '💾': 'save', '📂': 'folder', '⛶': 'expand', '📖': 'words', '📊': 'chart', '🔥': 'fire', '👀': 'eye', '⚡': 'bolt', '📈': 'chart', '✏️': 'clip', '✏': 'clip', '📋': 'clip', '🏠': 'home', '📚': 'layers', '🔁': 'repeat', '🔀': 'shuffle', '🖨': 'print', '👥': 'users', '⚙': 'gear', '⚙️': 'gear',
-  '🟩': 'target', '💬': 'chat', '▶': 'play', '✍': 'pen', '💼': 'brief', '⏭': 'next', '🔢': 'lock', '⏸': 'pause', '🙈': 'eyeOff', '⚠': 'alert', '⬇': 'download', '⬆': 'up', '🗑': 'trash', '🏆': 'trophy', '⚔': 'sword' };
-const EMOJI_RE = /(?:\p{Extended_Pictographic}|⛶)\uFE0F?/gu;
+  '🟩': 'target', '💬': 'chat', '▶': 'play', '✍': 'pen', '💼': 'brief', '⏭': 'next', '🔢': 'lock', '⏸': 'pause', '🙈': 'eyeOff', '⚠': 'alert', '⬇': 'download', '⬆': 'up', '🗑': 'trash', '🏆': 'trophy', '⚔': 'sword',
+  '💥': 'boom', '🛡': 'shield', '💚': 'heart', '🎓': 'cap', '🧑‍🏫': 'users', '📘': 'book', '✂': 'scissors' };   // every emoji the app writes is here (check.mjs 26)
+const EMOJI_RE = /(?:\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*|⛶)/gu;   // a joined emoji (🧑‍🏫) is one
 const SKIP = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CODE', 'PRE', 'INPUT']);
 function iconizeText(node) {
   const p = node.parentNode; if (!p || SKIP.has(p.nodeName) || (p.closest && p.closest('.cm-editor, .no-icons'))) return;

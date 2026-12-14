@@ -6,6 +6,7 @@
  * until the time is up. The end: the score, the level, each stage, each area, and every problem with the model answer.
  * student.js gives this module its state and helpers with installSkill().
  * ========================================================= */
+import { fmtLeft } from './timer.js';
 import { SK_STAGES, SK_MAX, SK_AREAS, SK_LIMITS, skPlan, skCount, skMin, skProblems, skResult, skFromR, skAreas, skArea, skReason, skData, skLimitOf } from './skill.js';
 import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, problemHTML } from './ui.js';
@@ -26,7 +27,7 @@ const store = (id, st) => { try { localStorage.setItem(SKEY(id), JSON.stringify(
 const probCache = new Map();
 const itemsOf = (seed, m) => { const k = `${seed}|${skMin(m)}`; if (!probCache.has(k)) { if (probCache.size > 6) probCache.clear(); probCache.set(k, skProblems(C.S.engine, seed, m)); } return probCache.get(k); };
 let tryMin = 45;   // the try-out's time (the teacher looking at 30 · 45 · 60)
-const fmt = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmt = fmtLeft;
 export const skAreaName = (a, lang) => (a === 'sub' || a === 'fix' ? th('sk.area.' + a, lang) : esc(SYNTAX_OF[a] || a));
 export const skLvName = (lv, lang) => th('sk.lv.' + lv, lang);
 

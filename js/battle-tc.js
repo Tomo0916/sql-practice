@@ -14,7 +14,7 @@ import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { qbPyOk, qbPyLessons, qbLangOf } from './battle-py.js';
 import { grade } from './engine.js';
 import { LESSONS } from './lessons.js';
-import { nowMs } from './timer.js';
+import { nowMs, fmtLeft } from './timer.js';
 import * as backend from './backend.js';
 import { qbAnswers, qbProblem2, qbProblemAgain, qbTierPts, qbTierOf, qbPtsRange, qbAllLessons, QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles } from './battle.js';
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN, qbSkills , qbDpm } from './qbstats.js';
@@ -70,7 +70,7 @@ function qbPhase(b) {
 }
 const teamName = tm => T('qb.team.' + tm);
 const teamTag = tm => `<span class="qb-team" style="--tc:${QB_TEAM_COLORS[tm]}"><i></i>${both('qb.team.' + tm)}</span>`;
-const clock = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const clock = fmtLeft;
 
 /* ---------- the settings of the next battle (this browser) ---------- */
 const KEY = id => 'sqln.tcBattle.' + id;

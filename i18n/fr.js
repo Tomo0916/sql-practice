@@ -1043,7 +1043,7 @@ export default {
   "tc.quick.kind": "Type de problèmes",
   "tc.quick.k.write": "Écrire",
   "tc.quick.k.mix": "Mélange",
-  "tc.quick.k.order": "Ordre",
+  "tc.quick.k.order": "Remettre en ordre",
   "tc.quick.total": "{n} problèmes, les mêmes pour tous",
   "tc.quick.fewer": "(les leçons choisies ont moins de problèmes)",
   "tc.quick.start": "Lancer le test rapide",
@@ -2789,7 +2789,7 @@ export default {
   "qb.team.4": "Équipe violette",
   "qb.team.5": "Équipe orange",
   "qb.type.choice": "Choix",
-  "qb.type.order": "Remise en ordre",
+  "qb.type.order": "Remettre en ordre",
   "qb.type.fill": "Texte à trous",
   "qb.type.write": "Tout écrire",
   "qb.typeD.choice": "Choisir le bon SQL parmi quatre (un seul essai)",
@@ -2831,7 +2831,6 @@ export default {
   "qb.see": "Voir les résultats",
   "qb.new": "Une bataille de quiz va commencer !",
   "qb.noProblem": "Impossible de créer ce type de problème. Choisissez-en un autre.",
-  "qb.tc.lead": "Dans le temps imparti, les élèves choisissent un type de problème encore et encore et marquent des points ; plus c’est dur, plus ça rapporte. En équipes, le classement se fait sur la moyenne des participants.",
   "qb.tc.mode": "Format",
   "qb.tc.team": "Équipes",
   "qb.tc.solo": "Chacun pour soi",
@@ -3262,7 +3261,7 @@ export default {
   "ex.fromStumble": "M’exercer là où j’ai bloqué",
   "ex.again": "Repasser le test",
   "ex.sent": "Le résultat est aussi gardé dans le suivi de la classe.",
-  "ex.kind.order": "Remise en ordre",
+  "ex.kind.order": "Remettre en ordre",
   "ex.kind.write": "Tout écrire",
   "ex.doneBanner": "Validée (dispensée par le test)",
   "ex.tag": "Dispensée",
@@ -3668,5 +3667,7 @@ export default {
   "qb.tierAria": "difficulté {n} sur 5",
   "qb.tc.tierTable": "Points de chaque problème ({n} leçons)",
   "qb.tc.tierNote": "★ = difficulté (1–5), selon l’ordre du cours et les batailles passées (temps jusqu’à la bonne réponse, taux de réussite). Écrire tout vaut 80 à ★1. Changer les points d’un type dans « Suivi et réglages » change toute sa ligne.",
-  "qs.tierNote": "Les batailles comptent désormais selon la difficulté (★) de chaque problème : ces multiplicateurs ne sont plus utilisés (le tableau sert à consulter le suivi)."
+  "qs.tierNote": "Les batailles comptent désormais selon la difficulté (★) de chaque problème : ces multiplicateurs ne sont plus utilisés (le tableau sert à consulter le suivi).",
+  "test.typoRule": "Un SQL qui ne s’exécute pas ne compte pas : corrigez-le et relancez.",
+  "qb.tc.lead": "Dans le temps imparti, les élèves choisissent des problèmes sur des cartes (type + points) encore et encore et marquent des points ; plus le problème est dur (★1–5), plus il rapporte. En équipes, le classement se fait sur la moyenne des participants."
 };
