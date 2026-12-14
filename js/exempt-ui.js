@@ -38,10 +38,10 @@ const sesOk = key => C.S.session && C.S.session.kind === 'exempt' && C.S.session
 export function exemptHTML() {
   const key = C.S.route.key, lesson = LESSON_BY_KEY[key];
   if (!lesson) { location.hash = '#/learn'; return ''; }
-  document.title = `${T('ex.title')} · ${plain(T('L.' + key + '.title'))} · SQL Practice`;
+  document.title = `${T('xt.title')} · ${plain(T('L.' + key + '.title'))} · SQL Practice`;
   if (!sesOk(key) || (C.S.session.phase === 'ready' && C.S.session.why !== exWhyNot(key))) C.S.session = { kind: 'exempt', key, phase: 'ready', why: exWhyNot(key), items: [], i: 0, done: {}, miss: {} };
   const ses = C.S.session, name = lessonTitleHTML(lesson, L());
-  const head = `<div class="session-head rk-bar ex-bar"><h1>🎯 ${H('ex.title')} <small class="muted">${name}</small></h1>${ses.phase === 'run' ? `<span class="rk-qn-top">Q${ses.i + 1}<small> / ${ses.items.length}</small></span>
+  const head = `<div class="session-head rk-bar ex-bar"><h1>🎯 ${H('xt.title')} <small class="muted">${name}</small></h1>${ses.phase === 'run' ? `<span class="rk-qn-top">Q${ses.i + 1}<small> / ${ses.items.length}</small></span>
       <span class="ex-miss ${missN(ses) ? 'on' : ''}">× ${H('ex.missN', { n: missN(ses), m: EX_MISS })}</span>` : ''}</div>`;
   if (ses.phase === 'ready') {
     const why = ses.why;
@@ -106,7 +106,7 @@ function doneHTML(ses, lesson) {
       <div class="muted small">${H('cq.good')}</div><pre class="sql">${highlightSQL(p.sql)}</pre></details>`; }).join('');
   return `<main class="wrap narrow ex-page">
     <section class="card rk-result ex-result ${r.pass ? 'pass' : 'fail'}">
-      <small class="muted">🎯 ${H('ex.title')} · ${lessonTitleHTML(lesson, L())}</small>
+      <small class="muted">🎯 ${H('xt.title')} · ${lessonTitleHTML(lesson, L())}</small>
       <div class="ex-big">${r.pass ? '🎉' : '📘'}</div>
       <h2>${H(r.pass ? 'ex.pass' : 'ex.fail')}</h2>
       <p class="muted">${H(r.pass ? 'ex.passSub' : 'ex.failSub')}</p>

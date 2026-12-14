@@ -13,7 +13,7 @@ import { SqlEngine, LESSON_BY_KEY, STAGES, stagesOf, formatKey, grade, checkAnsw
 import { LESSONS, CHAPTERS, BOOK_CHAPTERS, levelsOf, levelInfo } from './lessons.js';
 import { ALL_TABLES, JOIN_DATASETS } from './datasets.js';
 import { diagnose, findFix } from './diagnose.js';
-import { Store, KEYS, loadSettings, saveSettings, loadProgress, saveProgress, mergeProgress, lessonState, markLessonDone, bumpStreak, today } from './store.js';
+import { Store, KEYS, loadSettings, saveSettings, loadProgress, saveProgress, mergeProgress, mergeCkHist, lessonState, markLessonDone, bumpStreak, today } from './store.js';
 import * as backend from './backend.js';
 import { RK_TIERS, RK_CHAPTERS, RK_SEC, rankKey, rankParse, isRankRow, mergeRankRows } from './rank.js';
 import { FEATURES } from './features.js';
@@ -26,6 +26,8 @@ const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
 import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
+import { installTests, testsHTML, testsMore } from './tests-ui.js';
+import { ASG_KIND } from './tests.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
 import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
 import { qbAchFromRows } from './battle.js';
@@ -172,6 +174,7 @@ function parseRoute() {
   if (h[0] === 'hr') return hrRoute(h);
   if (h[0] === 'pz') return pzRoute(h);
   if (h[0] === 'learn') return { view: 'learn', ch: h[1] || null };
+  if (h[0] === 'tests') return { view: 'tests' };   // テスト: every test in one place (tests-ui.js, ADR 0018)
   if (h[0] === 'words') return { view: 'words' };
   if (h[0] === 'solved') return { view: 'solved' };
   if (h[0] === 'mastery') return { view: 'mastery' };
@@ -268,6 +271,7 @@ function render() {
   let body;
   if (r.view === 'lesson') body = lessonHTML();
   else if (r.view === 'session') body = sessionHTML();
+  else if (r.view === 'tests') body = testsHTML();
   else if (r.view === 'words') body = wordsHTML();
   else if (r.view === 'live') body = liveViewHTML();
   else if (r.view === 'quick') body = quickViewHTML();
@@ -306,9 +310,11 @@ function render() {
 
 /* ---------- the frame: a side menu (computers), a top bar and a tab bar (phones) ---------- */
 /** which menu item a page belongs to */
+const TEST_VIEWS = ['rank', 'exempt', 'skill', 'check', 'level'];
 function navOf(r) {
   if (r.view === 'home') return 'home';
-  if (r.view === 'session') return r.kind === 'rank' ? 'rank' : r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
+  if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind))) return 'tests';   // every test is under テスト
+  if (r.view === 'session') return r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
   if (r.view === 'mastery' || r.view === 'problems') return 'review';
   if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved'].includes(r.view)) return 'learn';
   return groupOf(r.view) || r.view;
@@ -328,10 +334,12 @@ function subTabsHTML(view) {
   return `<nav class="subtabs" aria-label="${esc(T('nav.' + g))}">${NAV_GROUPS[g].map(([k, label, name]) => { const href = pageHref(k), ext = /^https?:/.test(href), on = k === view;
     return `<a href="${href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}${ext ? ' target="_blank" rel="noopener"' : ''}>${label ? H(label) : esc(name)}${ext ? ' <span class="ext" aria-hidden="true">↗</span>' : ''}</a>`; }).join('')}</nav>`;
 }
+/** the tests the teacher sent that are still to take (the badge of テスト) */
+const testsTodo = () => (S.klass ? asgList(S.klass).filter(it => ASG_KIND[it.type] && it.open !== false && !(asgRec(it.id) || {}).d).length + (quickOn(S.klass) && qPhaseNow() === 'run' && !qFinished() ? 1 : 0) : 0);
 function navItems() {
   const due = S.engine ? reviewCount() : 0, cls = S.klass && ((S.klass.lessons || []).length || asgList(S.klass).length), todo = asgTodo().length;
   return [
-    ['home', '#/', I.home, 'nav.dash'], heroOn() ? ['hero', '#/hero', I.sword, 'nav.hero'] : null, ['learn', '#/learn', I.layers, 'hm.learn'], ['rank', '#/rank', I.medal, 'rk.title'], ['py', '#/py', I.code, 'nav.python'],
+    ['home', '#/', I.home, 'nav.dash'], heroOn() ? ['hero', '#/hero', I.sword, 'nav.hero'] : null, ['learn', '#/learn', I.layers, 'hm.learn'], ['tests', '#/tests', I.medal, 'nav.tests', testsTodo()], ['py', '#/py', I.code, 'nav.python'],
     cls ? ['live', '#/live', liveOn(S.klass) ? '<i class="live-dot"></i>' : I.inbox, 'nav.assign', todo] : null,
     EX.on ? ['explain', '#/explain', '<i class="live-dot"></i>', 'ex.title'] : null,
     '-', ['review', '#/mastery', I.repeat, 'nav.review', due], ['ref', groupHref('ref'), I.words, 'nav.ref'], ['exam', groupHref('exam'), I.target, 'nav.exam'],
@@ -355,7 +363,7 @@ function headerHTML() {
 }
 /** phones: the five main places at the bottom; "more" opens the side menu as a drawer */
 function tabbarHTML() {
-  const on = navOf(S.route), main = ['home', 'learn', 'rank', 'py'];
+  const on = navOf(S.route), main = ['home', 'learn', 'tests', 'py'];
   const tabs = navItems().filter(x => x !== '-' && main.includes(x[0]));
   const extra = navItems().filter(x => x !== '-' && !main.includes(x[0])).some(x => x[0] === on || x[4]);
   return `<nav class="tabbar">${tabs.map(([k, href, ic, label]) => `<a href="${href}" class="${on === k ? 'on' : ''}">${ic}<span>${H(label)}</span></a>`).join('')}
@@ -501,8 +509,8 @@ function homeHTML() {
       <a class="btn btn-ghost" href="#/hero">${H('hero.open')}</a>
     </section>` : ''}
     <section class="card mixcard drillcard rkcard">
-      <div><span class="drill-ic">🏅</span><div><b>${H('rk.title')}${(n => (n ? ` <span class="tag">${H('rk.taken', { n, m: RK_CHAPTERS.length * RK_TIERS.length })}</span>` : ''))(Object.entries(S.progress.rank || {}).filter(([k, r]) => rankParse(k) && r.hist && r.hist.length).length)}</b><p class="muted">${H('rk.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/rank">${H('rk.open')}</a>
+      <div><span class="drill-ic">🏅</span><div><b>${H('nav.tests')}${(n => (n ? ` <span class="tag">${H('tt.todo', { n })}</span>` : ''))(testsTodo())}</b><p class="muted">${H('tt.homeSub')}</p></div></div>
+      <a class="btn btn-ghost" href="#/tests">${H('tt.open')}</a>
     </section>
     <section class="card mixcard drillcard hrcard">
       <div><span class="drill-ic">HR</span><div><b>${H('hr.title')}${(n => (n ? ` <span class="tag">${n}</span>` : ''))(((S.progress.hr || {}).ok || []).length)}</b><p class="muted">${H('hr.homeSub')}</p></div></div>
@@ -511,10 +519,6 @@ function homeHTML() {
     <section class="card mixcard drillcard pzcard">
       <div><span class="drill-ic">pz</span><div><b>${H('pz.title')}${(n => (n ? ` <span class="tag">Lv.${n}</span>` : ''))(pzReachedOf())}</b><p class="muted">${H('pz.homeSub')}</p></div></div>
       <a class="btn btn-ghost" href="#/pz">${H('hr.open')}</a>
-    </section>
-    <section class="card mixcard drillcard">
-      <div><span class="drill-ic">📝</span><div><b>${H('ck.title')}</b><p class="muted">${H('ck.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/check">${H('ck.open2')}</a>
     </section>
     </div></section>
     <section class="home-group"><h2 class="home-h">${H('hm.python')}</h2><div class="home-grid">
@@ -1293,7 +1297,12 @@ function startCheck(code, cfg, seed, items) {
   seed = seed || cfg.seed || randomCode(4);
   S.session = { kind: 'check', code, cfg, seed, items: items || buildCheck(S.engine, cfg, seed), i: 0, done: {}, ans: {}, start: Date.now(), end: 0 };
 }
-function checkHistory() { const h = Store.get(CHECK_HISTORY, []); return Array.isArray(h) ? h : []; }
+/* the results are part of the record (progress.ckHist, on the server with it — ADR 0018); the old list of this browser moves in once */
+function checkHistory() {
+  const old = Store.get(CHECK_HISTORY, null);
+  if (Array.isArray(old)) { const p = S.progress; p.ckHist = mergeCkHist(old, p.ckHist); Store.del(CHECK_HISTORY); save(); }
+  return Array.isArray(S.progress.ckHist) ? S.progress.ckHist : [];
+}
 function checkHTML() {
   document.title = `${T('ck.title')} · SQL Practice`;
   const code = S.route.code;
@@ -1336,9 +1345,9 @@ function checkResultHTML(ses) {
   if (!ses.end) {
     ses.end = Date.now();
     { const ok = Object.values(ses.done).filter(Boolean).length; asgHit('check', `${ok}/${ses.items.length}`, { ok, n: ses.items.length }); }
-    const h = checkHistory();
+    const h = checkHistory().slice();
     h.push({ at: ses.end, code: ses.code, n: ses.items.length, ok: Object.values(ses.done).filter(Boolean).length, l: ses.cfg.lessons.length });
-    Store.set(CHECK_HISTORY, h.slice(-30));
+    S.progress.ckHist = h.slice(-30); save();
   }
   const n = ses.items.length, ok = ses.items.filter(p => ses.done[p.id] === true).length;
   const time = fmtDur(ses.end - ses.start);
@@ -2557,6 +2566,7 @@ const actions = {
   exAgain() { exAgain(); },
   rkScope(el) { rkScope(el.dataset.v); },
   rkPass() { const ses = S.session; if (!ses || ses.kind !== 'rank' || ses.phase !== 'run') return; const p = ses.items[ses.i]; if (!ses.done[p.id]) ses.pass[p.id] = true; saveDraft(); rkNext(); },
+  testsMore() { testsMore(); render(); },
   rkAgain() { const t = S.session && S.session.test; rkStopTick(); S.session = null; if (t && S.route.test === t) rkStart(t); else render(); window.scrollTo(0, 0); },   // again: straight to the countdown
   rkPick(el) {   // a rank test's 選択: one try (a wrong one is a miss), then the next problem
     if (S.session && S.session.kind === 'skill') { skPick(el); return; }
@@ -3219,6 +3229,7 @@ function updateBanner() {
   installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });
   installSkill({ S, render, save, workspaceHTML, toast, asgRec, asgSet, refresh });
   installSync({ S, render, saveLocal: () => saveProgress(S.progress), replaceLocal: () => Store.set(KEYS.progress, S.progress), owner: () => (S.klass ? `${S.klass.id}|${String(S.klass.nickname || '').trim().toLowerCase()}` : null) });
+  installTests({ S, asgItemHTML, asgRec, chName, checkHistory });
   installRank({ S, render, save, avatar: nick => { const x = classHeroMap().get(nick); return x ? heroSVG(x, 28, esc(nick)) : ''; }, chName, workspaceHTML, asgHit, ruCleared: (ch, tier) => !!S.klass && asgList(S.klass).some(it => it.type === 'rankup' && it.ref === ch && ((((asgRec(it.id) || {}).t) || {})[tier] || {}).clear) });
   installPy({ S, L, save, render, asgHit,
     // a Python problem of a quick test: recorded like the SQL ones (false = it did not count: the time is over)

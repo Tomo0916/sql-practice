@@ -33,6 +33,8 @@ export function loadProgress() {
  * so neither overwrites the other. Solved problems and right answers are kept from both (the earliest wins);
  * counts take the larger number; drafts and the current place are this tab's.
  */
+/** 確認テストの結果 (progress.ckHist): both lists, one entry per test taken, the last 30 */
+export const mergeCkHist = (a, b) => [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].filter(v => v && v.at).filter((v, i, all) => all.findIndex(z => z.at === v.at && z.code === v.code) === i).sort((p, q) => p.at - q.at).slice(-30);
 export function mergeProgress(stored, mine) {
   stored = stored || {}; mine = mine || {};
   // 「最初からやり直す」: a newer fresh start wins whole (the older side's work is not brought back)
@@ -91,6 +93,7 @@ export function mergeProgress(stored, mine) {
   out.sk = union(stored.sk, mine.sk, (x, y) => {   // SQL実力テスト: the finished one; else the one further on
     if (!!x.end !== !!y.end) return x.end ? x : y; if (x.seed !== y.seed) return (x.t0 || 0) <= (y.t0 || 0) ? x : y;
     const n = v => Object.keys(v.done || {}).length + Object.keys(v.skip || {}).length; return n(y) >= n(x) ? Object.assign({}, x, y, { done: Object.assign({}, x.done, y.done), ans: Object.assign({}, x.ans, y.ans) }) : x; });
+  { const ck = mergeCkHist(stored.ckHist, mine.ckHist); if (ck.length) out.ckHist = ck; else delete out.ckHist; }   // 確認テストの結果 (ADR 0018)
   if (out.hero && stored.hero && mine.hero) {   // the avatar collection: kept from both sides (newest 5)
     const box = [...(stored.hero.box || []), ...(mine.hero.box || [])].filter(v => v && v.a).filter((v, i, all) => all.findIndex(z => z.at === v.at) === i).sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 5);
     if (box.length) out.hero = Object.assign({}, out.hero, { box });
