@@ -35,7 +35,7 @@ import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js'
 let createEditor = null;
 const loadEditor = () => import('./editor.js').then(m => { createEditor = m.createEditor; });
 import { textbookPage } from './book.js';
-import { syncClock, secondsLeft, fmtClock, timerState, liveOn, liveMinutesLeft, nowMs } from './timer.js';
+import { syncClock, secondsLeft, fmtClock, timerState, liveOn, liveMinutesLeft, nowMs, fmtDur, fmtLeft } from './timer.js';
 import { isAnalysis, statCardHTML, resultChartHTML, downloadCSV, toolsHTML } from './analysis-ui.js';
 import { hasLecture, lectureOf, ltext } from './lectures.js';
 import { lectureSteps, lectureStepHTML, paintStep, quizPick } from './lecture-ui.js';
@@ -161,8 +161,8 @@ function parseRoute() {
   if (h[0] === 'drill') return { view: 'session', kind: 'drill', key: LESSON_BY_KEY[h[1]] ? h[1] : null };
   if (h[0] === 'level') return { view: 'session', kind: 'level', sub: h[1] === 'test' || h[1] === 'go' ? h[1] : null };
   if (h[0] === 'rank') { const t = rankParse(`${h[1]}-${h[2]}`); return { view: 'session', kind: 'rank', test: t ? rankKey(t.ch, t.tier) : null }; }
-  if (h[0] === 'ex' && LESSON_BY_KEY[h[1]]) return { view: 'session', kind: 'exempt', key: h[1] };
-  if (h[0] === 'skill') return { view: 'session', kind: 'skill', id: h[1] || 'try' };   // SQL実力テスト (skill-ui.js)   // a lesson's 理解テスト (免除)
+  if (h[0] === 'ex' && LESSON_BY_KEY[h[1]]) return { view: 'session', kind: 'exempt', key: h[1] };   // a lesson's 理解テスト (免除)
+  if (h[0] === 'skill') return { view: 'session', kind: 'skill', id: h[1] || 'try' };   // SQL実力テスト (skill-ui.js)
   if (h[0] === 'basics' && h[1] === 'mix') return { view: 'session', kind: 'bsmix', go: h[2] === 'go' || h[2] === 'task', task: h[2] === 'task' };
   if (h[0] === 'basics') return { view: 'session', kind: 'basics', step: BASIC_BY_KEY[h[1]] ? h[1] : null };
   if (h[0] === 'table') return { view: 'session', kind: 'table', ds: h[1] || null };
@@ -189,7 +189,7 @@ function parseRoute() {
   return { view: 'home' };
 }
 /* ---------- a sent test can be taken once: leaving its pages ends it, so ask first ---------- */
-const inOnceTest = () => !!(S.asgRun && ASG_TEST.has(S.asgRun.type) && !(asgRec(S.asgRun.id) || {}).d);
+const inOnceTest = () => !!(S.asgRun && ASG_TEST.has(S.asgRun.type) && S.asgRun.type !== 'skill' && !(asgRec(S.asgRun.id) || {}).d);   // the SQL実力テスト goes on where it was: no warning
 const leavesTest = hash => inOnceTest() && !String(hash || '').startsWith(S.asgRun.prefix);
 let shownHash = location.hash, leaveOk = false;
 document.addEventListener('click', e => {   // links inside the app: ask before the page changes
@@ -1325,7 +1325,7 @@ function checkHTML() {
     </div>
     <div class="session-layout">
       <aside class="card side-card" style="--cc:var(--c-${lesson.ch})"><div class="chap">${H('lesson.of', { a: lesson.no })}</div><h2>${lessonTitleHTML(lesson, L())}</h2>
-        <p class="muted small">${H('ck.rule')}</p>
+        <p class="muted small">${H('ck.rule')} ${H('test.typoRule')}</p>
         <div class="ck-dots">${ses.items.map((p, j) => `<i class="${ses.done[p.id] === true ? 'ok' : ses.done[p.id] === false ? 'bad' : ''}${j === ses.i ? ' cur' : ''}" title="Q${j + 1}"></i>`).join('')}</div></aside>
       <div class="main" id="ws">${workspaceHTML(prob)}</div>
     </div>
@@ -1340,7 +1340,7 @@ function checkResultHTML(ses) {
     Store.set(CHECK_HISTORY, h.slice(-30));
   }
   const n = ses.items.length, ok = ses.items.filter(p => ses.done[p.id] === true).length;
-  const secs = Math.round((ses.end - ses.start) / 1000), time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const time = fmtDur(ses.end - ses.start);
   const by = ses.cfg.lessons.map(k => { const ps = ses.items.filter(p => p.lesson === k); return { l: LESSON_BY_KEY[k], n: ps.length, ok: ps.filter(p => ses.done[p.id] === true).length }; }).filter(x => x.n);
   const wrong = ses.items.filter(p => ses.done[p.id] !== true).length;
   const mark = v => (v === true ? '<b class="ck-m ok">○</b>' : v === false ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>');
@@ -1465,7 +1465,7 @@ function qNext(prob) {
   const open = qOnce() ? p => !qTried(p) : p => !qDone(p);
   return items.slice(i + 1).find(open) || items.slice(0, Math.max(0, i)).find(open) || null;
 }
-const mmss = ms => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+const mmss = fmtDur;
 function qClockHTML() {
   const q = S.klass.quick, ph = qPhaseNow();
   if (ph === 'wait') return `${Math.max(1, Math.ceil((new Date(q.at).getTime() - nowMs()) / 1000))}`;
@@ -1642,7 +1642,7 @@ function asgHit(type, reason = '', d = null) {
 }
 /** the time left of a sent test with a limit (the check test; the rank test has its own clock) */
 const asgLeft = () => (S.asgRun && S.asgRun.limit ? S.asgRun.t0 + S.asgRun.limit * 1000 - Date.now() : null);
-const fmtLeft = ms => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
 function asgClockHTML(type) { const left = S.asgRun && S.asgRun.type === type ? asgLeft() : null; return left === null ? '' : `<span class="rk-time as-time">⏱ ${H('rk.left')} <b id="as-time">${fmtLeft(left)}</b></span>`; }
 function asgClock() {
   clearInterval(asgTick);
@@ -2429,10 +2429,12 @@ function evaluate(prob, sql, extra) {
 /** progress, streak, review and class log after a check */
 function record(prob, ok, run, sql) {
   const empty = run.error && run.error.code === 'empty';
+  const typo = !!((prob.typed || prob.stage === 'write') && run.error && !empty);   // the same rule in every test: an SQL that does not run is not an answer (fix it and run again)
   if (ok && !empty) dataSolved(prob);
   if (!empty && prob.quick) {   // the quick test: retry until right; the class log tells the teacher who has finished
     if (qPhaseNow() !== 'run') { render(); return; }   // the time is over (or not started): the answer does not count
     if (qOnce() && qTried(prob)) { S.runs[prob.id] = run; render(); return run; }   // a level test: the first answer was recorded
+    if (qOnce() && typo) { S.runs[prob.id] = run; render(); return run; }   // not run: not the first answer yet
     if (!qDone(prob)) qAnswer(prob.qn, sql);
     if (qOnce()) qTry(prob.qn);
     if (ok && !qDone(prob)) { qMark(prob.qn); bumpStreak(S.progress); }
@@ -2440,10 +2442,10 @@ function record(prob, ok, run, sql) {
   } else if (!empty && prob.test) {   // a check test: only the test keeps score; the lessons' progress is not touched
     if (ok) bumpStreak(S.progress);
     const ses = S.session;
-    if (ses && (ses.kind === 'check' || (ses.kind === 'level' && ses.sub === 'test')) && ses.done[prob.id] === undefined) { ses.done[prob.id] = ok; ses.ans[prob.id] = String(sql).slice(0, 2000); }
+    if (ses && (ses.kind === 'check' || (ses.kind === 'level' && ses.sub === 'test')) && ses.done[prob.id] === undefined && !typo) { ses.done[prob.id] = ok; ses.ans[prob.id] = String(sql).slice(0, 2000); }
     if (prob.qb) qbAnswer(prob, ok, run, sql);   // the quiz battle: points for a right answer
     if (prob.ex && ses && ses.kind === 'exempt') exAnswer(prob, ok, run);
-    if (prob.sk !== undefined && ses && ses.kind === 'skill') skAnswer(prob, ok, run, sql);   // SQL実力テスト: the first answer counts   // a lesson's 理解テスト
+    if (prob.sk !== undefined && ses && ses.kind === 'skill') skAnswer(prob, ok, run, sql);   // SQL実力テスト: the first answer counts
     if (ses && ses.kind === 'rank' && prob.rank && ses.phase === 'run' && !ses.done[prob.id]) {   // a rank test: a wrong check is a miss; a right one moves on
       if (ok) { ses.done[prob.id] = true; setTimeout(rkNext, 450); }
       else { if (!(prob.typed && run.error)) ses.miss[prob.id] = (ses.miss[prob.id] || 0) + 1; setTimeout(() => { if (S.session === ses) render(); }, 0); }   // a typed SQL that does not run (a typo) is not a miss

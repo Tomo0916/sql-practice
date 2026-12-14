@@ -1636,6 +1636,37 @@ console.log('21. Ordering pieces in groups (並べ替えの語群)');
   console.log(`   ${n} pieces checked`);
 }
 
+console.log('26. factory rules: one word, one name, one clock, one icon set (docs/glossary.md)');
+{
+  const fsx = await import('node:fs'), md = fsx.readFileSync(new URL('../docs/glossary.md', import.meta.url), 'utf8');
+  const ja = (await import('../i18n/ja.js')).default;
+  // 1. the words: no 「使わない」 word in a Japanese string (but the keys listed as exceptions)
+  const rows = md.split('\n').filter(l => /^\| [^-|]/.test(l) && !/^\| 使う /.test(l) && !/^\| 正/.test(l) && !/^\| `/.test(l)).map(l => l.split('|').slice(1, -1).map(c => c.trim()));
+  let words = 0;
+  rows.forEach(([use, bad, keep]) => { if (!bad) return; const ok = new Set((keep || '').split(',').map(x => x.trim()).filter(Boolean)), bads = bad.split(',').map(x => x.trim()).filter(Boolean); words += bads.length;
+    Object.entries(ja).forEach(([k, v]) => { if (ok.has(k) || typeof v !== 'string') return; bads.forEach(w => { if (v.includes(w)) err(`glossary: ja ${k} has 「${w}」 — write 「${use}」 (docs/glossary.md)`); }); }); });
+  // 2. one name per kind of problem, in every language
+  const same = [...md.matchAll(/^\| `([\w.]+)`[^|]*\| ([^|]+)\|/gm)].map(m => [m[1], [...m[2].matchAll(/`([\w.]+)`/g)].map(x => x[1])]);
+  if (same.length < 3) err('glossary: the table of the names of the kinds was not read');
+  for (const l of LANGS) { const m = (await import(`../i18n/${l}.js`)).default; same.forEach(([a, bs]) => bs.forEach(b => { if (m[a] !== undefined && m[b] !== undefined && m[a] !== m[b]) err(`glossary: ${l} ${b} 「${m[b]}」 ≠ ${a} 「${m[a]}」`); })); }
+  // 3. one clock: no hand-made m:ss outside timer.js
+  const js = fsx.readdirSync(new URL('../js/', import.meta.url)).filter(f => f.endsWith('.js'));
+  js.forEach(f => { if (f === 'timer.js') return; const src = fsx.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8');
+    if (/% 60\)\.padStart\(2, '0'\)/.test(src)) err(`factory: ${f} writes m:ss by hand — use fmtLeft / fmtSpent / fmtDur from timer.js`); });
+  // 4. one icon set: every emoji the app writes has a line icon
+  const ui = fsx.readFileSync(new URL('../js/ui.js', import.meta.url), 'utf8'), map = ui.slice(ui.indexOf('const EMOJI_ICON'), ui.indexOf('const EMOJI_RE'));
+  const known = new Set([...map.matchAll(/'([^']+)':/g)].map(x => x[1].replace('\uFE0F', ''))), RE = /(?:\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)/gu, miss = new Map();
+  const scan = (txt, where) => txt.split('\n').forEach((line, i) => { if (/^\s*(\*|\/\*|\/\/)/.test(line)) return; for (const x of line.replace(/\/\/ .*$/, '').matchAll(RE)) { const e = x[0].replace(/\uFE0F/g, ''); if (/^[\u2190-\u21FF]$/.test(e)) continue; /* arrows are text */ if (!known.has(e) && !known.has(x[0])) miss.set(e, `${where}:${i + 1}`); } });
+  js.filter(f => !/^lec|^lectures|analysis-content/.test(f)).forEach(f => scan(fsx.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8'), 'js/' + f));
+  scan(fsx.readFileSync(new URL('../i18n/ja.js', import.meta.url), 'utf8'), 'i18n/ja.js');
+  miss.forEach((w, e) => err(`factory: the emoji ${e} has no line icon (EMOJI_ICON in js/ui.js) — ${w}`));
+  // 5. every button's action has a handler (data-act="x" → x(el) / x: / 'x' somewhere else)
+  const srcs = js.map(f => [f, fsx.readFileSync(new URL('../js/' + f, import.meta.url), 'utf8')]), allSrc = srcs.map(x => x[1]).join('\n').replace(/data-act="[A-Za-z0-9_]+"/g, '');
+  const acts = new Map(); srcs.forEach(([f, t]) => { for (const m of t.matchAll(/data-act="([A-Za-z0-9_]+)"/g)) if (!acts.has(m[1])) acts.set(m[1], f); });
+  acts.forEach((f, a) => { if (!new RegExp(`(^|[\\s,{.])${a}\\s*(\\(|:|=)|['"]${a}['"]|\\.${a}\\b`, 'm').test(allSrc)) err(`factory: the button data-act="${a}" (${f}) has no handler`); });
+  console.log(`   ${words} words, ${same.length} kind names × ${LANGS.length} languages, clocks, ${known.size} icons, ${acts.size} button actions`);
+}
+
 console.log('25. ADR: the code of every adopted decision is still there (docs/adr)');
 {
   const dir = new URL('../docs/adr/', import.meta.url), fsx = await import('node:fs');

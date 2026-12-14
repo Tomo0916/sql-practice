@@ -20,6 +20,7 @@
  * Retrying is allowed: a problem counts when it is answered right before the end.
  * (No DOM here: tools-next/check.mjs tests it in Node.)
  * ========================================================= */
+import { fmtClock } from './timer.js';
 import { normCheck, decodeCheck, buildCheck } from './check.js';
 import { randomCode, stagesOf, LESSON_BY_KEY, FORMAT_KEYS, FORMAT_MAX, makeRng } from './engine.js';
 import { tableSets, makeProblem } from './mastery.js';
@@ -226,7 +227,7 @@ function relabel(list) {
 }
 export const QUICK_MAX_SEC = 3 * 3600;            // the longest time limit
 /** a length of time for people: whole minutes through `minutes(n)` (the language's own "5 min"), otherwise 1:30 */
-export const spanText = (sec, minutes) => (sec % 60 === 0 ? minutes(sec / 60) : `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`);
+export const spanText = (sec, minutes) => (sec % 60 === 0 ? minutes(sec / 60) : fmtClock(sec));
 /** the time limit of a test in seconds (0 = none) */
 export const limitSecOf = q => (q && q.end ? Math.max(1, Math.round((new Date(q.end).getTime() - new Date(q.at).getTime()) / 1000)) : 0);
 /** a new quick test: { seed, slots, pass, limitSec (or limit in minutes) }; nowMs = the server's time; it starts after the countdown */

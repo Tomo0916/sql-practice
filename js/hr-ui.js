@@ -6,6 +6,7 @@
  *   #/hr/mock       the mock test: 30 minutes, 2 problems, like the real one
  * The problems and the checking are in hr.js. student.js calls installHr(), hrRoute(), hrHTML(), hrMount().
  * ========================================================= */
+import { fmtLeft, fmtSpent } from './timer.js';
 import { th, t, esc, rubyHTML, raw } from './i18n.js';
 import { gridHTML, highlightSQL } from './ui.js';
 import { HR_AREAS, HR_BY_ID, HR_MOCK_SEC, hrDrill, hrMockPick, hrSchema, hrExpected, hrCase, hrSubmit, hrRec } from './hr.js';
@@ -41,7 +42,7 @@ export function questClock(id) {
   clearInterval(qmTick); qmTick = null;
   if (!questExam() || !document.getElementById('qm-clock')) return;
   if (qmKey !== id) { qmKey = id; qmT0 = Date.now(); }
-  const paint = () => { const el = document.getElementById('qm-clock'); if (!el) { clearInterval(qmTick); qmTick = null; return; } const s = Math.floor((Date.now() - qmT0) / 1000); el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const paint = () => { const el = document.getElementById('qm-clock'); if (!el) { clearInterval(qmTick); qmTick = null; return; } el.textContent = fmtSpent(Date.now() - qmT0); };
   paint(); qmTick = setInterval(paint, 1000);
 }
 
@@ -54,7 +55,7 @@ let mock = null;
 try { mock = JSON.parse(sessionStorage.getItem(MKEY) || 'null'); } catch (e) { mock = null; }
 const keepMock = () => { try { sessionStorage.setItem(MKEY, JSON.stringify(mock)); } catch (e) { /* private mode */ } };
 const leftMs = () => (mock ? Math.max(0, mock.t0 + HR_MOCK_SEC * 1000 - Date.now()) : 0);
-const fmt = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmt = fmtLeft;
 const mockPts = m => m.ids.reduce((a, id) => a + (m.best[id] || 0), 0);   // passed test cases, of 4
 function startMock(tr) {
   const ids = hrMockPick(Math.random(), Math.random());

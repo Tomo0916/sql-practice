@@ -3,6 +3,7 @@
  * a test (#/rank/<subject>/<tier>) and its result. The rules and scores are in rank.js.
  * student.js gives this module its state and a few helpers with installRank().
  * ========================================================= */
+import { fmtLeft } from './timer.js';
 import { RK_COUNT, RK_TIME_BONUS, RK_SEC, RK_TIERS, RK_CHAPTERS, RK_RANKS, RK_FROM, rankKey, rankParse, rankOf, rankToNext, rankProblems, rankScore, rankRow, rankBetter, totalBoardHTML, RK_PTS, rankTyped, anonNameHTML } from './rank.js';
 import { htmlLang, t, th, esc } from './i18n.js';
 import { I, highlightSQL, lessonTitleHTML, problemHTML } from './ui.js';
@@ -75,7 +76,7 @@ export function rkStopTick() { clearInterval(rkTick); rkTick = null; }
 const rkMs = ses => Math.min((ses.tEnd || Date.now()) - ses.t0, ses.limit);
 const rkLeft = ses => Math.max(0, ses.limit - ((ses.tEnd || Date.now()) - ses.t0));
 const rkMin = tier => RK_SEC[tier] / 60;
-const fmtMs = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const fmtMs = fmtLeft;
 /** the counts so far: solved · misses · passed */
 const rkCountsHTML = ses => { const ok = ses.items.filter(p => ses.done[p.id]).length, ms = Object.values(ses.miss).reduce((x, n) => x + n, 0), ps = ses.items.filter(p => ses.pass[p.id]).length;
   return `<div class="rk-counts"><span class="ok">○ ${H('rk.solved')} <b>${ok}</b></span><span class="ms">× ${H('rk.misses')} <b>${ms}</b></span><span>– ${H('rk.passed')} <b>${ps}</b></span></div>`; };

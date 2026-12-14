@@ -2065,7 +2065,7 @@ export default {
   "test.types": "Dạng câu hỏi (chọn nhiều)",
   "test.typesTip": "Các dạng đã chọn được trộn trong đề. Câu không hợp dạng nào sẽ thành \"Viết SQL\".",
   "test.typeOrder": "Sắp xếp",
-  "test.typeFill": "Điền vào chỗ trống",
+  "test.typeFill": "Điền chỗ trống",
   "test.pts": "Điểm mỗi câu",
   "test.ptsTip": "0 thì không in điểm.",
   "test.ptsEach": "{n} điểm",
@@ -2831,7 +2831,6 @@ export default {
   "qb.see": "Xem kết quả",
   "qb.new": "Đấu trường sắp bắt đầu!",
   "qb.noProblem": "Không tạo được bài loại này. Hãy chọn loại khác.",
-  "qb.tc.lead": "Trong thời gian giới hạn, học sinh liên tục chọn loại bài và ghi điểm; loại càng khó điểm càng cao. Thi đội: xếp hạng theo điểm trung bình của thành viên tham gia.",
   "qb.tc.mode": "Hình thức",
   "qb.tc.team": "Theo đội",
   "qb.tc.solo": "Cá nhân",
@@ -3668,5 +3667,7 @@ export default {
   "qb.tierAria": "độ khó {n}/5",
   "qb.tc.tierTable": "Điểm của từng bài ({n} bài học)",
   "qb.tc.tierNote": "★ = độ khó (1–5), dựa trên thứ tự khoá học và các trận trước (thời gian đến khi đúng, tỉ lệ đúng). Viết toàn bộ ★1 là 80 điểm. Đổi điểm một dạng trong “Ghi chép và điều chỉnh” sẽ đổi cả hàng.",
-  "qs.tierNote": "Trận đấu hiện tính điểm theo độ khó (★) của từng bài, nên hệ số theo chủ đề này không được dùng (bảng chỉ để xem ghi chép)."
+  "qs.tierNote": "Trận đấu hiện tính điểm theo độ khó (★) của từng bài, nên hệ số theo chủ đề này không được dùng (bảng chỉ để xem ghi chép).",
+  "test.typoRule": "SQL không chạy được thì không tính là câu trả lời: hãy sửa và chạy lại.",
+  "qb.tc.lead": "Trong thời gian giới hạn, học sinh liên tục chọn bài từ các thẻ (dạng + điểm) và ghi điểm; bài càng khó (★1–5) điểm càng cao. Thi đội: xếp hạng theo điểm trung bình của thành viên tham gia."
 };
