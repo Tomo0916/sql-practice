@@ -22,8 +22,15 @@ const L = () => C.S.settings.lang;
 const T = (k, v) => t(k, L(), v);
 const H = (k, v) => `<span class="tx">${th(k, L(), v && Object.fromEntries(Object.entries(v).map(([a, b]) => [a, esc(b)])))}</span>`;
 const SKEY = id => `sqlp.sk.${id}`;
-const load = id => { try { return JSON.parse(localStorage.getItem(SKEY(id)) || 'null'); } catch (e) { return null; } };
-const store = (id, st) => { try { localStorage.setItem(SKEY(id), JSON.stringify(st)); } catch (e) { /* full or private */ } };
+/* a sent test's state is part of the record (progress.sk: on the server with it, so another device goes on — ADR 0017);
+ * the try-out stays on this device */
+const legacy = id => { try { return JSON.parse(localStorage.getItem(SKEY(id)) || 'null'); } catch (e) { return null; } };
+const load = id => (id === 'try' ? legacy(id) : ((C.S.progress.sk || {})[id] || legacy(id)));
+const store = (id, st) => {
+  if (id === 'try') { try { localStorage.setItem(SKEY(id), JSON.stringify(st)); } catch (e) { /* full or private */ } return; }
+  C.S.progress.sk = C.S.progress.sk || {}; C.S.progress.sk[id] = st; C.save();
+  try { localStorage.removeItem(SKEY(id)); } catch (e) { /* */ }
+};
 const probCache = new Map();
 const itemsOf = (seed, m) => { const k = `${seed}|${skMin(m)}`; if (!probCache.has(k)) { if (probCache.size > 6) probCache.clear(); probCache.set(k, skProblems(C.S.engine, seed, m)); } return probCache.get(k); };
 let tryMin = 45;   // the try-out's time (the teacher looking at 30 · 45 · 60)

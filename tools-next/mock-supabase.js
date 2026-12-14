@@ -10,7 +10,7 @@ const ok = data => ({ data, error: null });
 const fail = message => ({ data: null, error: { message } });
 
 function session() { const s = sessionStorage.getItem('mock.sess') || localStorage.getItem('mock.sess.' + location.pathname); return s ? JSON.parse(s) : null; }
-function setSession(s) { if (s) localStorage.setItem('mock.sess.' + location.pathname, JSON.stringify(s)); else localStorage.removeItem('mock.sess.' + location.pathname); }
+function setSession(s) { if (s) localStorage.setItem('mock.sess.' + location.pathname, JSON.stringify(s)); else localStorage.removeItem('mock.sess.' + location.pathname); if (sessionStorage.getItem('mock.sess') !== null) { if (s) sessionStorage.setItem('mock.sess', JSON.stringify(s)); else sessionStorage.removeItem('mock.sess'); } }
 
 class Query {
   constructor(table) { this.table = table; this.filters = []; this.op = 'select'; this.payload = null; this.single = false; this.maybe = false; this.ord = null; this.rng = null; this.ret = false; }
@@ -105,6 +105,7 @@ export function createClient() {
         if (!c) return fail('class_not_found');
         const me = db.members.find(x => x.class_id === c.id && x.user_id === s.user.id);
         if (!c.open && !me) return fail('class_closed');
+        if (me && norm(me.nickname) !== norm(args.p_nickname)) return fail('other_student');   // a shared PC (schema.sql join_class)
         if ('p_pin' in args && !/^[0-9]{4}$/.test(args.p_pin || '')) return fail('bad_pin');
         if (db.members.some(x => x.class_id === c.id && x.user_id !== s.user.id && norm(x.nickname) === norm(args.p_nickname))) return fail('nickname_taken');
         if (me) me.nickname = args.p_nickname; else db.members.push({ class_id: c.id, user_id: s.user.id, nickname: args.p_nickname, joined_at: new Date().toISOString() });
@@ -115,6 +116,7 @@ export function createClient() {
       if (name === 'resume_member') {
         const c = db.classes.find(x => x.code === String(args.p_code).trim().toUpperCase());
         if (!c) return ok({ ok: false, error: 'class_not_found' });
+        if (db.members.some(x => x.class_id === c.id && x.user_id === s.user.id && norm(x.nickname) !== norm(args.p_nickname))) return ok({ ok: false, error: 'other_student' });
         const ms = db.members.filter(x => x.class_id === c.id && x.user_id !== s.user.id && norm(x.nickname) === norm(args.p_nickname));
         if (!ms.length) return ok({ ok: false, error: 'not_found' });
         for (const m of ms) {
@@ -123,6 +125,8 @@ export function createClient() {
           if (p.locked > Date.now()) return ok({ ok: false, error: 'pin_locked', minutes: Math.ceil((p.locked - Date.now()) / 60000) });
           if (p.pin === args.p_pin) {
             db.members = db.members.filter(x => !(x.class_id === c.id && x.user_id === s.user.id));
+            db.progress = (db.progress || []).filter(x => !(x.class_id === c.id && x.user_id === s.user.id));   // like the foreign key: the record goes with the member
+            (db.progress || []).forEach(x => { if (x.class_id === c.id && x.user_id === m.user_id) x.user_id = s.user.id; });
             db.attempts.forEach(a => { if (a.class_id === c.id && a.user_id === m.user_id) a.user_id = s.user.id; });
             m.user_id = s.user.id; delete db.pins[pk]; db.pins[c.id + '|' + s.user.id] = { pin: p.pin, fails: 0, locked: 0 };
             save(db); bc.postMessage({ table: 'members', type: 'UPDATE', row: { class_id: c.id } });
@@ -149,6 +153,15 @@ export function createClient() {
         db.classes.push(c); save(db); return ok(c);
       }
       if (name === 'server_now') return ok(new Date().toISOString());
+      if (name === 'my_progress' || name === 'save_my_progress') {   // 記録を1つに (schema.sql member_progress)
+        if (!db.members.some(m => m.class_id === args.p_class && m.user_id === s.user.id)) return fail('not_member');
+        db.progress = db.progress || [];
+        const r = db.progress.find(x => x.class_id === args.p_class && x.user_id === s.user.id);
+        if (name === 'my_progress') return ok(r ? { rev: r.rev, data: r.data } : { rev: 0, data: {} });
+        if (!r) { if ((args.p_rev || 0) !== 0) return ok({ ok: false, rev: 0, data: {} }); db.progress.push({ class_id: args.p_class, user_id: s.user.id, data: args.p_data, rev: 1 }); save(db); return ok({ ok: true, rev: 1 }); }
+        if (r.rev !== args.p_rev) return ok({ ok: false, rev: r.rev, data: r.data });
+        r.data = args.p_data; r.rev++; save(db); return ok({ ok: true, rev: r.rev });
+      }
       if (name === 'touch_member') {   // the same as supabase/schema.sql (the day in Japan time)
         if (!db.members.some(m => m.class_id === args.p_class && m.user_id === s.user.id)) return ok(false);
         const now = new Date().toISOString(), day = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);

@@ -59,6 +59,7 @@ import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './
 import { lecTrEnsure } from './lec-tr.js';
 import { installExempt, exemptHTML, exStart, exAnswer, exAgain, exLinkHTML, exWhyNot } from './exempt-ui.js';
 import { installSkill, skillHTML, skAnswer, skPick, skillActions, skCanResume } from './skill-ui.js';
+import { installSync, syncClass, syncSoon, syncFresh, syncOwner } from './sync.js';
 import { exDone, exMark, isExRow } from './exempt.js';
 import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
 import { getMode } from './ui.js';
@@ -107,7 +108,7 @@ const setCode = () => (S.klass && S.klass.set_code ? S.klass.set_code : S.set.co
 const answerPolicy = () => (S.klass && S.klass.answer_policy) || 'after2';
 
 /* ---------- progress helpers ---------- */
-const save = () => saveProgress(S.progress);
+const save = () => { saveProgress(S.progress); syncSoon(); };   // 記録を1つに (sync.js): up to the server a few seconds later
 /** solved by this student anywhere (own practice, other days …) */
 const solvedEver = id => !!S.progress.solved[id];
 /*
@@ -2926,8 +2927,10 @@ const backupLoad = el => {
 actions.resetProgress = () => {
   if (!confirm(T('prog.confirm'))) return;
   Store.del(KEYS.progress);   // a fresh start: nothing to merge with
+  const owner = S.progress.owner;
   S.progress = loadProgress(); Object.keys(S.progress).forEach(k => delete S.progress[k]);
-  Object.assign(S.progress, { solved: {}, wrong: {}, drafts: {}, answers: {}, drill: {}, lessons: {}, klass: {}, last: null, streak: { day: 0, n: 0 } });
+  Object.assign(S.progress, { solved: {}, wrong: {}, drafts: {}, answers: {}, drill: {}, lessons: {}, klass: {}, last: null, streak: { day: 0, n: 0 } }, owner ? { owner } : {});
+  syncFresh();   // the newer fresh start wins over the copies on the server and other devices
   S.runs = {}; save(); closeModal(); render();
 };
 function openGloss(kw) {
@@ -2958,14 +2961,23 @@ async function doJoin(f) {
   const btn = f.querySelector('button.btn-primary'); btn.disabled = true; errEl.textContent = '';
   try {
     let c, resumed = false;
-    try { const r = await backend.joinClass(code, nick, pin); c = r.klass; S.pinNeeded = !r.pinSet; }
-    catch (e) {
-      if (e.message !== 'nickname_taken') throw e;
-      c = await backend.resumeMember(code, nick, pin); resumed = true; S.pinNeeded = false;   // the same student on another device
+    const enter = async () => {
+      try { const r = await backend.joinClass(code, nick, pin); c = r.klass; S.pinNeeded = !r.pinSet; }
+      catch (e) {
+        if (e.message !== 'nickname_taken') throw e;
+        c = await backend.resumeMember(code, nick, pin); resumed = true; S.pinNeeded = false;   // the same student on another device
+      }
+    };
+    try { await enter(); }
+    catch (e) {   // a shared PC: this device was another student of the class → a new identity here (that student keeps everything)
+      if (e.message !== 'other_student') throw e;
+      if (unwatch) { unwatch(); unwatch = null; }
+      await backend.freshIdentity(); resumed = false; await enter();
     }
     Store.set('sqln.nick', nick);
     S.klass = { id: c.id, code: c.code, name: c.name, nickname: nick, set_code: c.set_code, lessons: c.lessons || [], answer_policy: c.answer_policy, format: c.format || null, live_until: c.live_until || null, quick: c.quick || null, tasks: c.tasks || null };
     Store.set(KEYS.klass, S.klass);
+    syncOwner();   // a device that becomes another student keeps the other record aside (never mixed)
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
     closeModal(); await restoreFromServer(); watchKlass(); render(); toast(resumed ? T('pin.resumed', { n: c.name }) : T('class.joined', { n: c.name }));
   } catch (e) {
@@ -3081,14 +3093,14 @@ function openClassInfo() {
 async function doRename(f) {
   const nick = String(new FormData(f).get('nick') || '').trim();
   if (!nick) return;
-  try { await backend.renameMe(S.klass.id, nick); S.klass.nickname = nick; Store.set(KEYS.klass, S.klass); Store.set('sqln.nick', nick); closeModal(); render(); toast(T('class.renamed')); }
+  try { await backend.renameMe(S.klass.id, nick); S.klass.nickname = nick; S.progress.owner = `${S.klass.id}|${nick.trim().toLowerCase()}`; saveProgress(S.progress); Store.set(KEYS.klass, S.klass); Store.set('sqln.nick', nick); closeModal(); render(); toast(T('class.renamed')); }
   catch (e) { toast(T(/nickname_taken/.test(e.message) ? 'pin.nameTaken' : 'class.netError')); }
 }
 actions.leave = async () => {
   if (!confirm(T('class.leaveConfirm'))) return;
   try { await backend.leaveClass(S.klass.id); } catch (e) { /* ignore */ }
   if (unwatch) unwatch();
-  S.klass = null; Store.del(KEYS.klass); closeModal(); render();
+  S.klass = null; Store.del(KEYS.klass); syncClass(null); closeModal(); render();
 };
 let unwatch = null;
 async function watchKlass() {
@@ -3099,6 +3111,7 @@ async function watchKlass() {
     if (!c) { S.klass = null; Store.del(KEYS.klass); render(); toast(T('class.removed')); return; }
     applyClassRow(c, false);
     backend.touchMember(S.klass.id, true);   // アクセスの記録 (the teacher sees the days the student used the app)
+    syncClass(S.klass.id);   // 記録を1つに: this member's record from the server, merged with this device's
     restoreFromServer().then(() => { if (S.route.view !== 'lesson' || !S.editor) render(); }).finally(heroRestore);
     backend.myPinSet(S.klass.id).then(v => { const need = v === false; if (need !== S.pinNeeded) { S.pinNeeded = need; if (S.route.view !== 'lesson') render(); } }).catch(() => {});
     if (unwatch) unwatch();
@@ -3205,6 +3218,7 @@ function updateBanner() {
   cleanSolved();
   installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });
   installSkill({ S, render, save, workspaceHTML, toast, asgRec, asgSet, refresh });
+  installSync({ S, render, saveLocal: () => saveProgress(S.progress), replaceLocal: () => Store.set(KEYS.progress, S.progress), owner: () => (S.klass ? `${S.klass.id}|${String(S.klass.nickname || '').trim().toLowerCase()}` : null) });
   installRank({ S, render, save, avatar: nick => { const x = classHeroMap().get(nick); return x ? heroSVG(x, 28, esc(nick)) : ''; }, chName, workspaceHTML, asgHit, ruCleared: (ch, tier) => !!S.klass && asgList(S.klass).some(it => it.type === 'rankup' && it.ref === ch && ((((asgRec(it.id) || {}).t) || {})[tier] || {}).clear) });
   installPy({ S, L, save, render, asgHit,
     // a Python problem of a quick test: recorded like the SQL ones (false = it did not count: the time is over)

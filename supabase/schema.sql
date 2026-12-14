@@ -333,6 +333,11 @@ begin
   select * into c from public.classes where code = upper(btrim(p_code));
   if not found then raise exception 'class_not_found' using errcode = 'P0002'; end if;
   if not c.open and not public.is_member_of(c.id) then raise exception 'class_closed' using errcode = 'P0001'; end if;
+  -- (2026-12-14) this device is already another student of the class (a shared PC): do not hand that student's
+  -- membership, answers and record to the new name. The app starts a new identity on this device and asks again.
+  if exists (select 1 from public.members where class_id = c.id and user_id = auth.uid() and lower(btrim(nickname)) <> lower(btrim(p_nickname))) then
+    raise exception 'other_student' using errcode = 'P0001';
+  end if;
   insert into public.members (class_id, user_id, nickname)
     values (c.id, auth.uid(), left(btrim(p_nickname), 30))
     on conflict (class_id, user_id) do update set nickname = excluded.nickname;
@@ -353,6 +358,11 @@ begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
   select * into c from public.classes where code = upper(btrim(p_code));
   if not found then return jsonb_build_object('ok', false, 'error', 'class_not_found'); end if;
+  -- (2026-12-14) this device is already ANOTHER student of the class (a shared PC): that student's membership, answers
+  -- and record must not be removed or mixed. The app starts a new identity on this device and asks again.
+  if exists (select 1 from public.members where class_id = c.id and user_id = auth.uid() and lower(btrim(nickname)) <> lower(btrim(p_nickname))) then
+    return jsonb_build_object('ok', false, 'error', 'other_student');
+  end if;
   for m in select mb.user_id, mp.pin_hash, mp.fails, mp.locked_until from public.members mb
            left join public.member_pins mp on mp.class_id = mb.class_id and mp.user_id = mb.user_id
            where mb.class_id = c.id and mb.user_id <> auth.uid() and lower(btrim(mb.nickname)) = lower(btrim(p_nickname)) loop
@@ -657,3 +667,60 @@ end $$;
 revoke all on function public.teacher_reset_hero(uuid, uuid) from public, anon;
 grant execute on function public.teacher_reset_hero(uuid, uuid) to authenticated;
 
+
+-- ---------- 記録を1つに (2026-12-14, 全面見直しの段階1, ADR 0017) ----------
+-- member_progress = a student's whole record of the app (the same JSON the app keeps in this browser, without the
+--   editor drafts), one row per class member. The app reads it when it opens and writes it back after changes,
+--   so every device of the student goes on from the same place. rev counts the writes: a write that does not come
+--   from the newest rev is refused with the newest data, and the app merges (nothing solved on either side is lost).
+--   It moves with the member (resume_member: on update cascade) and goes with the member (on delete cascade).
+--   The student reads and writes their own row only through the two functions below; the teacher can read the class's rows.
+create table if not exists public.member_progress (
+  class_id   uuid not null,
+  user_id    uuid not null,
+  data       jsonb not null default '{}'::jsonb check (jsonb_typeof(data) = 'object' and octet_length(data::text) <= 1500000),
+  rev        bigint not null default 0,
+  updated_at timestamptz not null default now(),
+  primary key (class_id, user_id),
+  foreign key (class_id, user_id) references public.members (class_id, user_id) on delete cascade on update cascade
+);
+alter table public.member_progress enable row level security;
+revoke all on public.member_progress from public, anon, authenticated;
+grant select on public.member_progress to authenticated;
+drop policy if exists member_progress_select on public.member_progress;
+create policy member_progress_select on public.member_progress for select to authenticated using (public.is_teacher_of(class_id));
+
+/* the student's own record: { rev, data } (rev 0 and {} when nothing is saved yet) */
+create or replace function public.my_progress(p_class uuid) returns jsonb
+  language plpgsql stable security definer set search_path = public as $$
+declare r public.member_progress;
+begin
+  if auth.uid() is null or not exists (select 1 from public.members where class_id = p_class and user_id = auth.uid()) then raise exception 'not_member' using errcode = '42501'; end if;
+  select * into r from public.member_progress where class_id = p_class and user_id = auth.uid();
+  if not found then return jsonb_build_object('rev', 0, 'data', '{}'::jsonb); end if;
+  return jsonb_build_object('rev', r.rev, 'data', r.data);
+end
+$$;
+
+/* write the student's record if p_rev is still the newest: { ok: true, rev } — or { ok: false, rev, data } to merge and try again */
+create or replace function public.save_my_progress(p_class uuid, p_data jsonb, p_rev bigint) returns jsonb
+  language plpgsql security definer set search_path = public as $$
+declare r public.member_progress;
+begin
+  if auth.uid() is null or not exists (select 1 from public.members where class_id = p_class and user_id = auth.uid()) then raise exception 'not_member' using errcode = '42501'; end if;
+  if p_data is null or jsonb_typeof(p_data) <> 'object' then raise exception 'bad_data'; end if;
+  select * into r from public.member_progress where class_id = p_class and user_id = auth.uid() for update;
+  if not found then
+    if coalesce(p_rev, 0) <> 0 then return jsonb_build_object('ok', false, 'rev', 0, 'data', '{}'::jsonb); end if;
+    insert into public.member_progress (class_id, user_id, data, rev) values (p_class, auth.uid(), p_data, 1);
+    return jsonb_build_object('ok', true, 'rev', 1);
+  end if;
+  if r.rev <> coalesce(p_rev, -1) then return jsonb_build_object('ok', false, 'rev', r.rev, 'data', r.data); end if;
+  update public.member_progress set data = p_data, rev = r.rev + 1, updated_at = now() where class_id = p_class and user_id = auth.uid();
+  return jsonb_build_object('ok', true, 'rev', r.rev + 1);
+end
+$$;
+revoke all on function public.my_progress(uuid) from public, anon;
+revoke all on function public.save_my_progress(uuid, jsonb, bigint) from public, anon;
+grant execute on function public.my_progress(uuid) to authenticated;
+grant execute on function public.save_my_progress(uuid, jsonb, bigint) to authenticated;
