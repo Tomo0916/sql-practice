@@ -3668,5 +3668,18 @@ export default {
   "qb.tierAria": "difficulté {n} sur 5",
   "qb.tc.tierTable": "Points de chaque problème ({n} leçons)",
   "qb.tc.tierNote": "★ = difficulté (1–5), selon l’ordre du cours et les batailles passées (temps jusqu’à la bonne réponse, taux de réussite). Écrire tout vaut 80 à ★1. Changer les points d’un type dans « Suivi et réglages » change toute sa ligne.",
-  "qs.tierNote": "Les batailles comptent désormais selon la difficulté (★) de chaque problème : ces multiplicateurs ne sont plus utilisés (le tableau sert à consulter le suivi)."
+  "qs.tierNote": "Les batailles comptent désormais selon la difficulté (★) de chaque problème : ces multiplicateurs ne sont plus utilisés (le tableau sert à consulter le suivi).",
+  "tc.code": "Code de classe",
+  "tc.codeNew": "Créer un nouveau code",
+  "tc.codeChange": "Changer le code (le même que dans une autre appli)",
+  "tc.codeSame": "Reprendre le code d’une classe d’une autre appli",
+  "tc.codeOwn": "Ou saisissez-en un (4 à 12 lettres et chiffres)",
+  "tc.codeTip": "Les données des élèves restent. L’ancien code, le QR et le lien mènent toujours à cette classe.",
+  "tc.codeSave": "Utiliser ce code",
+  "tc.codeOld": "L’ancien code ({c}) fonctionne toujours.",
+  "tc.codeShared": "Ce code est partagé avec {apps}.",
+  "tc.codeTaken": "Ce code est déjà utilisé par une autre classe.",
+  "tc.codeBad": "Un code de classe compte 4 à 12 lettres et chiffres.",
+  "tc.codeDone": "Le code de classe est maintenant {c}.",
+  "tc.codeCancel": "Annuler"
 };

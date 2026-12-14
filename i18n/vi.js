@@ -3668,5 +3668,18 @@ export default {
   "qb.tierAria": "độ khó {n}/5",
   "qb.tc.tierTable": "Điểm của từng bài ({n} bài học)",
   "qb.tc.tierNote": "★ = độ khó (1–5), dựa trên thứ tự khoá học và các trận trước (thời gian đến khi đúng, tỉ lệ đúng). Viết toàn bộ ★1 là 80 điểm. Đổi điểm một dạng trong “Ghi chép và điều chỉnh” sẽ đổi cả hàng.",
-  "qs.tierNote": "Trận đấu hiện tính điểm theo độ khó (★) của từng bài, nên hệ số theo chủ đề này không được dùng (bảng chỉ để xem ghi chép)."
+  "qs.tierNote": "Trận đấu hiện tính điểm theo độ khó (★) của từng bài, nên hệ số theo chủ đề này không được dùng (bảng chỉ để xem ghi chép).",
+  "tc.code": "Mã lớp",
+  "tc.codeNew": "Tạo mã mới",
+  "tc.codeChange": "Đổi mã (dùng chung với ứng dụng khác)",
+  "tc.codeSame": "Dùng mã của lớp trong ứng dụng khác",
+  "tc.codeOwn": "Hoặc tự nhập (4–12 chữ cái và số)",
+  "tc.codeTip": "Dữ liệu của học sinh vẫn giữ nguyên. Mã, QR và liên kết cũ vẫn vào được lớp này.",
+  "tc.codeSave": "Dùng mã này",
+  "tc.codeOld": "Mã cũ ({c}) vẫn dùng được.",
+  "tc.codeShared": "Mã này dùng chung với {apps}.",
+  "tc.codeTaken": "Mã này đã được lớp khác dùng.",
+  "tc.codeBad": "Mã lớp gồm 4–12 chữ cái và số.",
+  "tc.codeDone": "Mã lớp giờ là {c}.",
+  "tc.codeCancel": "Hủy"
 };

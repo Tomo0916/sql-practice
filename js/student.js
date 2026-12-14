@@ -2938,7 +2938,7 @@ function openJoin(prefill) {
   if (!backend.enabled) { toast(T('class.unavailable')); return; }
   modal(`<div class="modal-head"><h2>${I.users} ${H('class.joinTitle')}</h2><button class="icon-btn" data-act="closeModal" aria-label="${esc(T('btn.close'))}">${I.x}</button></div>
     <form class="modal-body form" data-form="join">
-      <label class="fld"><span>${H('class.code')}</span><input name="code" class="mono big-input" maxlength="8" required value="${esc(prefill || '')}" autocomplete="off" autocapitalize="characters" placeholder="ABC234"></label>
+      <label class="fld"><span>${H('class.code')}</span><input name="code" class="mono big-input" maxlength="12" required value="${esc(prefill || '')}" autocomplete="off" autocapitalize="characters" placeholder="ABC234"></label>
       <label class="fld"><span>${H('class.nickname')}</span><input name="nick" maxlength="30" required autocomplete="nickname" value="${esc(Store.get('sqln.nick', ''))}"><small class="muted">${H('class.nickTip')}</small></label>
       <label class="fld"><span>${H('pin.label')}</span>${pinInputHTML()}<small class="muted">${H('pin.tip')}</small></label>
       <p class="err" id="join-err" role="alert"></p>
