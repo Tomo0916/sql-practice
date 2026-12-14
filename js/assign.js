@@ -4,6 +4,7 @@
  * In the class row: tasks.items = [{ id, type, ref, at, open, limit?, n?, tables? }]
  *   type: rank | check | level           — tests: one try; each student starts when ready
  *         skill                          — SQL実力テスト (skill.js): ref 'b1', limit = minutes (30 · 45 · 60); done row d = { s, lv, r }
+ *         paper                          — 紙テストの問題 (paper.js): ref = the paper, fmt 'order' | 'write', limit = minutes; done row d = { s, r, set, f, w }
  *         rankup                         — a subject's rank tests in turn: 初級 → 中級 → 上級; the next opens at rank `pass` or better
  *                                          without passes; a tier can be taken again until it is cleared
  *                                          (rank: the test's own time limit; check: the teacher's limit, or none)
@@ -32,11 +33,12 @@ import { rankParse, RK_SEC, RK_TIERS, RK_RANKS } from './rank.js';
 import { hrDrill } from './hr.js';
 import { pzLevel } from './pz.js';
 import { heroGoalParse, SYNTAX_OF, WEAPON_OF } from './hero.js';
+import { PAPERS, ppSetOf, ppFmtOf, ppLimitOf } from './paper.js';
 import { skLimitOf, skCount } from './skill.js';
 
-export const ASG_TYPES = ['read', 'hero', 'hr', 'pz', 'skill', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py'];
-export const ASG_TEST = new Set(['rank', 'check', 'level', 'skill']);
-export const ASG_ICON = { read: '📖', hero: '⚔', hr: '🟩', pz: '🪜', skill: '📊', rankup: '🪜', rank: '🏅', check: '📝', level: '🎯', basics: '🧱', clauses: '🧩', drill: '⇅', practice: '🎚', table: '🗂', lecture: '📽', py: '🐍' };
+export const ASG_TYPES = ['read', 'hero', 'hr', 'pz', 'skill', 'paper', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py'];
+export const ASG_TEST = new Set(['rank', 'check', 'level', 'skill', 'paper']);
+export const ASG_ICON = { read: '📖', hero: '⚔', hr: '🟩', pz: '🪜', skill: '📊', paper: '✏', rankup: '🪜', rank: '🏅', check: '📝', level: '🎯', basics: '🧱', clauses: '🧩', drill: '⇅', practice: '🎚', table: '🗂', lecture: '📽', py: '🐍' };
 
 /** the class's items (open and closed), newest first */
 export const asgList = k => (k && k.tasks && Array.isArray(k.tasks.items) ? k.tasks.items.slice().sort((a, b) => (b.at || 0) - (a.at || 0)) : []);
@@ -48,6 +50,7 @@ export function asgLimit(it) {
   if (it.type === 'rank') { const t = rankParse(it.ref); return t ? RK_SEC[t.tier] : 0; }
   if (it.type === 'check') return Math.max(0, Math.min(180, it.limit || 0)) * 60;
   if (it.type === 'skill') return skLimitOf(it) * 60;
+  if (it.type === 'paper') return ppLimitOf(it) * 60;
   return 0;
 }
 
@@ -92,6 +95,7 @@ export function asgHash(it) {
     case 'check': return `#/check/${it.ref}`;
     case 'level': return '#/level/test';
     case 'skill': return `#/skill/${it.id}`;
+    case 'paper': return `#/paper/${it.id}`;
     case 'basics': return `#/basics/${r}`;
     case 'clauses': return `#/clauses/${r}`;
     case 'drill': return `#/drill/${r}`;
@@ -118,6 +122,7 @@ function labelCore(it, lang) {
     case 'check': return `${R('ck.title')}${it.n ? ` <small class="muted">(${R('as.nQ').replace('{n}', it.n)})</small>` : ''}`;
     case 'level': return R('lv.testTitle');
     case 'skill': return `${R('sk.title')} <small class="muted">(${R('as.nQ').replace('{n}', skCount(skLimitOf(it)))})</small>`;
+    case 'paper': return `${R('pp.' + ppSetOf(it) + '.title')} <small class="muted">(${R('qb.type.' + ppFmtOf(it))} · ${R('as.nQ').replace('{n}', PAPERS[ppSetOf(it)].qs.length)})</small>`;
     case 'basics': { const b = BASIC_BY_KEY[it.ref]; return !b ? esc(it.ref) : b.core ? R('bs.s.' + it.ref) : lesson(b.lesson); }
     case 'clauses': return it.ref === 'all' ? R('cq.all') : `<code>${esc(KW[it.ref] || it.ref)}</code>`;
     case 'table': return (it.tables || [it.ref]).map(t => `<b class="mono">${esc(t)}</b>`).join(' + ');

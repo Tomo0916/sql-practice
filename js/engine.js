@@ -280,7 +280,35 @@ export class SqlEngine {
     const concat = (...a) => (a.some(v => v === null) ? null : a.map(String).join(''));
     Object.defineProperty(concat, 'length', { value: -1 });   // -1 = any number of arguments
     this.db.create_function('CONCAT', concat);
-    this.db.run(datasetSQL(Object.values(ALL_TABLES)));
+    this.db.run(datasetSQL(Object.entries(ALL_TABLES).map(([n, t]) => (this._over && n in this._over.saved ? this._over.saved[n] : t)).filter(Boolean)));   // the app's own tables (not a paper test's)
+    if (this._over) this._tempTables();   // a reset while a paper test's own tables are in front: put them back
+  }
+  /**
+   * A test with its own tables (a paper test, paper.js): spec = { name: { columns, rows } } goes in front of the app's tables
+   * of the same name (TEMP tables come first in SQLite) and into ALL_TABLES (the columns, the row count on screen);
+   * null takes them away and puts the app's own back. The problems made meanwhile are not kept (they use those rows).
+   */
+  useTables(spec) {
+    const key = spec ? JSON.stringify(spec) : '';
+    if ((this._over ? this._over.key : '') === key) return;
+    if (this._over) {
+      Object.entries(this._over.saved).forEach(([n, t]) => { if (t) ALL_TABLES[n] = t; else delete ALL_TABLES[n]; });
+      Object.keys(this._over.spec).forEach(n => { try { this.db.exec(`DROP TABLE IF EXISTS temp.${n};`); } catch (e) { /* gone with a reset */ } });
+      this._over = null;
+    }
+    this._cache.clear();
+    if (!spec) return;
+    const saved = {};
+    Object.entries(spec).forEach(([n, t]) => { saved[n] = ALL_TABLES[n] || null; ALL_TABLES[n] = Object.assign({ table: n, roles: {} }, t, { table: n }); });
+    this._over = { key, spec, saved };
+    this._tempTables();
+  }
+  _tempTables() {
+    const q = v => (v === null ? 'NULL' : typeof v === 'number' ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
+    Object.entries(this._over.spec).forEach(([n, t]) => {
+      this.db.exec(`DROP TABLE IF EXISTS temp.${n}; CREATE TEMP TABLE ${n} (${t.columns.map(([c, ty]) => `${c} ${ty}`).join(', ')});`);
+      if (t.rows.length) this.db.exec(`INSERT INTO temp.${n} VALUES ${t.rows.map(r => `(${r.map(q).join(', ')})`).join(', ')};`);
+    });
   }
   /** Run SQL. INSERT / UPDATE / DELETE never change the data: the result is the changed table, then it is put back. */
   exec(sql) {

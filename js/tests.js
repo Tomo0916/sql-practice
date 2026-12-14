@@ -8,6 +8,7 @@
 import { RK_SEC, RK_CHAPTERS, RK_TIERS, rankParse } from './rank.js';
 import { SK_LIMITS } from './skill.js';
 import { QUICK_LIMITS } from './quick.js';
+import { PP_LIMITS, ppFromR } from './paper.js';
 
 /** the formats, with the names of the glossary (qb.type.* = 選択・ならべかえ・穴うめ・全部入力, tt.fmt.fix = 直す) */
 export const TEST_FMTS = ['choice', 'order', 'fill', 'write', 'fix'];
@@ -21,11 +22,12 @@ export const TEST_KINDS = [
   { k: 'check', name: 'ck.title', ic: '📝', who: 'both', scope: 'tt.scope.check', fmt: ['order', 'fill', 'write'], time: [0, 0], timeKey: 'tt.time.check', tries: 'any', about: 'tt.about.check', href: '#/check' },
   { k: 'level', name: 'lv.title', ic: '🪜', who: 'both', scope: 'tt.scope.level', fmt: ['fill', 'order', 'write'], time: [0, 0], tries: 'any', about: 'tt.about.level', href: '#/level' },
   { k: 'skill', name: 'sk.title', ic: '🎓', who: 'teacher', scope: 'tt.scope.skill', fmt: ['choice', 'order', 'fill', 'write', 'fix'], time: [Math.min(...SK_LIMITS), Math.max(...SK_LIMITS)], timeKey: 'tt.time.teacherRange', tries: 'once', about: 'tt.about.skill', href: '#/skill/try' },
+  { k: 'paper', name: 'pp.title', ic: '📝', who: 'teacher', scope: 'tt.scope.paper', fmt: ['order', 'write'], time: [Math.min(...PP_LIMITS), Math.max(...PP_LIMITS)], timeKey: 'tt.time.teacherRange', tries: 'once1', about: 'tt.about.paper', href: null },
   { k: 'quick', name: 'qk.title', ic: '⚡', who: 'teacher', scope: 'tt.scope.quick', fmt: ['order', 'fill', 'write'], time: [0, Math.max(...QUICK_LIMITS)], timeKey: 'tt.time.teacher', tries: 'open', about: 'tt.about.quick', href: '#/quick' }
 ];
 export const TEST_BY = Object.fromEntries(TEST_KINDS.map(t => [t.k, t]));
 /** the kinds of the class's sent items (assign.js) that are tests, and the kind they belong to */
-export const ASG_KIND = { rank: 'rank', rankup: 'rank', check: 'check', level: 'level', skill: 'skill' };
+export const ASG_KIND = { rank: 'rank', rankup: 'rank', check: 'check', level: 'level', skill: 'skill', paper: 'paper' };
 
 /** the time of a kind as { key, p } for the i18n: its own sentence (timeKey, with a b m), or none / up to m / from a to b minutes */
 export function timeText(t) {
@@ -43,6 +45,7 @@ export function timeText(t) {
  *   check — progress.ckHist  (right / problems)
  *   level — progress.level  (the level now)
  *   skill — progress.sk[<sent id>] finished  (points / 100 and the level)
+ *   paper — progress.pp[<sent id>] finished  (points / 100)
  * The quick test is the class's (the teacher keeps its results), so it is not here.
  */
 export function testHistory(progress) {
@@ -55,6 +58,7 @@ export function testHistory(progress) {
   (Array.isArray(p.ckHist) ? p.ckHist : []).forEach(h => { if (h && h.at) out.push({ k: 'check', at: h.at, what: { lessons: h.l }, res: { key: 'tt.res.check', p: { ok: h.ok, n: h.n } }, ok: h.n ? h.ok / h.n >= 0.8 : null, href: h.code ? `#/check/${h.code}` : '#/check' }); });
   if (p.level && Number.isInteger(p.level.lv) && p.level.at) out.push({ k: 'level', at: p.level.at, what: null, res: { key: 'tt.res.level', p: { n: p.level.lv } }, ok: null, href: '#/level' });
   Object.entries(p.sk || {}).forEach(([id, st]) => { if (st && st.end && st.res) out.push({ k: 'skill', at: st.end, what: null, res: { key: 'tt.res.skill', p: { s: st.res.s, n: st.res.lv } }, ok: null, href: `#/skill/${id}` }); });
+  Object.entries(p.pp || {}).forEach(([id, st]) => { if (st && st.end && st.res) { const r = ppFromR(st.set, st.res.r); out.push({ k: 'paper', at: st.end, what: { paper: st.set, fmt: st.fmt }, res: { key: 'tt.res.paper', p: { s: r.score, m: r.max } }, ok: null, href: `#/paper/${id}` }); } });
   return out.sort((a, b) => b.at - a.at);
 }
 
