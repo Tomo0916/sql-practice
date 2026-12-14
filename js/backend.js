@@ -25,7 +25,7 @@ async function ensureSession(sb) {
   return check(await sb.auth.signInAnonymously()).session;
 }
 const missingFn = e => e.code === 'PGRST202' || /could not find the function|schema cache/i.test(e.message || '');
-const KNOWN = ['class_not_found', 'class_closed', 'nickname_taken', 'bad_pin', 'not_member'];
+const KNOWN = ['class_not_found', 'class_closed', 'nickname_taken', 'bad_pin', 'not_member', 'other_student'];
 const known = e => { const k = KNOWN.find(x => (e.message || '').includes(x)); if (k) e.message = k; return e; };
 /**
  * Join with a nickname and a 4-digit number (the number lets the student go on from another device).
@@ -40,6 +40,12 @@ export async function joinClass(code, nickname, pin) {
     if (!missingFn(e)) throw known(e);
     try { return { klass: check(await sb.rpc('join_class', { p_code: code, p_nickname: nickname })), pinSet: false }; } catch (e2) { throw known(e2); }
   }
+}
+/** this device becomes a new student (a shared PC: the student who used it before keeps their membership and record) */
+export async function freshIdentity() {
+  const sb = await client();
+  try { await sb.auth.signOut(); } catch (e) { /* already out */ }
+  return check(await sb.auth.signInAnonymously()).session;
 }
 /** go on as a student who joined on another device. → class row; errors 'pin_wrong' (e.left), 'pin_locked' (e.minutes), 'no_pin', 'not_found', 'class_not_found', 'pin_missing' */
 export async function resumeMember(code, nickname, pin) {
@@ -90,6 +96,19 @@ export async function myAsgRows(classId) {
 }
 /** the student's app has the class open (the teacher sees the access days). Quiet: an old database or no network is fine. */
 let touchedAt = 0, touchOff = false;
+/* ---------- 記録を1つに (ADR 0017): the student's whole record on the server (js/sync.js) ----------
+ * myProgress → { rev, data }, or null when the database does not have member_progress yet (schema.sql not run again).
+ * saveMyProgress → { ok: true, rev } or { ok: false, rev, data } (another device wrote first: merge and try again). */
+export async function myProgress(classId) {
+  const sb = await client();
+  try { const r = check(await sb.rpc('my_progress', { p_class: classId })); return r && typeof r === 'object' ? { rev: +r.rev || 0, data: r.data && typeof r.data === 'object' ? r.data : {} } : { rev: 0, data: {} }; }
+  catch (e) { if (missingFn(e)) return null; throw e; }
+}
+export async function saveMyProgress(classId, data, rev) {
+  const sb = await client();
+  try { return check(await sb.rpc('save_my_progress', { p_class: classId, p_data: data, p_rev: rev })); }
+  catch (e) { if (missingFn(e)) return null; throw e; }
+}
 export async function touchMember(classId, force) {
   if (!enabled || touchOff || !classId || (!force && Date.now() - touchedAt < 10 * 60000)) return;
   touchedAt = Date.now();

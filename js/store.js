@@ -34,6 +34,9 @@ export function loadProgress() {
  * counts take the larger number; drafts and the current place are this tab's.
  */
 export function mergeProgress(stored, mine) {
+  stored = stored || {}; mine = mine || {};
+  // 「最初からやり直す」: a newer fresh start wins whole (the older side's work is not brought back)
+  if ((stored.epoch || 0) !== (mine.epoch || 0)) return Object.assign({}, (stored.epoch || 0) > (mine.epoch || 0) ? stored : mine, { drafts: mine.drafts || {} });
   const out = Object.assign({}, stored, mine);
   const earliest = (a, b) => { const o = Object.assign({}, b, a); Object.keys(b || {}).forEach(k => { if (a && a[k] && b[k] && (a[k].at || a[k]) > (b[k].at || b[k])) o[k] = b[k]; }); return o; };
   out.solved = earliest(stored.solved || {}, mine.solved || {});
@@ -66,9 +69,39 @@ export function mergeProgress(stored, mine) {
   { const a = stored.hr, b = mine.hr;   // HackerRank practice: solved on either side, the mock tests of both
     out.hr = !a || !b ? a || b : { ok: [...new Set([...(a.ok || []), ...(b.ok || [])])], mock: [...(a.mock || []), ...(b.mock || [])].filter((m, i, all) => all.findIndex(x => x.at === m.at) === i).sort((x, y) => x.at - y.at).slice(-30) }; }
   { const a = stored.pz, b = mine.pz; out.pz = !a || !b ? a || b : { ok: [...new Set([...(a.ok || []), ...(b.ok || [])])] }; }   // paiza practice: solved on either side
+  // ---- the rest of the record, so that two DEVICES (js/sync.js) lose nothing either (2026-12-14, ADR 0017) ----
+  const union = (a, b, pick) => { const o = Object.assign({}, a || {}); Object.entries(b || {}).forEach(([k, v]) => { o[k] = k in o && o[k] != null && v != null ? pick(o[k], v) : (v != null ? v : o[k]); }); return o; };
+  const uniq = (a, b, cap) => { const u = [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])]; return cap ? u.slice(-cap) : u; };
+  out.lessons = union(stored.lessons, mine.lessons, (x, y) => {   // a finished lesson stays finished; then the later review plan
+    const a = x || {}, b = y || {}; if (!!a.done !== !!b.done) return a.done ? Object.assign({}, b, a) : Object.assign({}, a, b);
+    const w = (b.due || 0) >= (a.due || 0) ? Object.assign({}, a, b) : Object.assign({}, b, a); if (a.ex || b.ex) w.ex = a.ex || b.ex; return w; });
+  out.rank = union(stored.rank, mine.rank, (x, y) => {   // rank tests: the better best, every try (newest first, 10)
+    const better = (y.best || 0) > (x.best || 0) ? y : x, hist = [...(x.hist || []), ...(y.hist || [])].filter((h, i, all) => all.findIndex(z => z.at === h.at) === i).sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 10);
+    return Object.assign({}, x, y, { best: better.best || 0, bestP: better.bestP || 0, hist }); });
+  out.asg = union(stored.asg, mine.asg, (x, y) => { const d = x.d && y.d ? (x.d <= y.d ? x : y) : x.d ? x : y.d ? y : null;   // 課題: started the earliest, done on either side
+    return Object.assign({}, x, y, d ? { d: d.d, r: d.r, x: d.x } : {}, { s: Math.min(x.s || Infinity, y.s || Infinity) === Infinity ? undefined : Math.min(x.s || Infinity, y.s || Infinity) }); });
+  out.qb = union(stored.qb, mine.qb, (x, y) => { const lx = (x.log || []).length, ly = (y.log || []).length, w = ly >= lx ? Object.assign({}, x, y) : Object.assign({}, y, x);   // battles: the side that did more
+    if (x.joined || y.joined) w.joined = true; return w; });
+  { const a = stored.qbAch || {}, b = mine.qbAch || {}; if (stored.qbAch || mine.qbAch) { out.qbAch = Object.assign({}, a, b); ['joined', 'top', 'mvp', 'done'].forEach(k => { out.qbAch[k] = uniq(a[k], b[k], 200); }); } }
+  out.dex = union(stored.dex, mine.dex, (x, y) => Math.min(x, y));   // the monster book: met the earliest
+  out.dexBoss = union(stored.dexBoss, mine.dexBoss, (x, y) => Math.min(x, y));
+  out.wrongAt = union(stored.wrongAt, mine.wrongAt, (x, y) => Math.max(x, y));
+  out.exTry = union(stored.exTry, mine.exTry, (x, y) => ((y.at || 0) >= (x.at || 0) ? y : x));
+  out.qbSeen = uniq(stored.qbSeen, mine.qbSeen, 5);
+  out.sk = union(stored.sk, mine.sk, (x, y) => {   // SQL実力テスト: the finished one; else the one further on
+    if (!!x.end !== !!y.end) return x.end ? x : y; if (x.seed !== y.seed) return (x.t0 || 0) <= (y.t0 || 0) ? x : y;
+    const n = v => Object.keys(v.done || {}).length + Object.keys(v.skip || {}).length; return n(y) >= n(x) ? Object.assign({}, x, y, { done: Object.assign({}, x.done, y.done), ans: Object.assign({}, x.ans, y.ans) }) : x; });
+  if (out.hero && stored.hero && mine.hero) {   // the avatar collection: kept from both sides (newest 5)
+    const box = [...(stored.hero.box || []), ...(mine.hero.box || [])].filter(v => v && v.a).filter((v, i, all) => all.findIndex(z => z.at === v.at) === i).sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 5);
+    if (box.length) out.hero = Object.assign({}, out.hero, { box });
+  }
+  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
+  if (!stored.qbSeen && !mine.qbSeen) delete out.qbSeen;
   out.drafts = mine.drafts || {};   // drafts belong to the tab (a removed draft must not come back)
   return out;
 }
+/** what goes to the server (js/sync.js): the record without the editor drafts (they belong to this device) */
+export function progressForServer(p) { const o = Object.assign({}, p); delete o.drafts; return o; }
 export function saveProgress(p) {
   const stored = Store.get(KEYS.progress, null);
   const merged = stored ? mergeProgress(Object.assign({ solved: {}, wrong: {}, drafts: {}, answers: {}, lessons: {}, drill: {} }, stored), p) : p;

@@ -1693,6 +1693,23 @@ console.log('25. ADR: the code of every adopted decision is still there (docs/ad
   console.log(`   ${files.length} ADRs, ${n} checks`);
 }
 
+console.log('28. 記録を1つに: two devices lose nothing (store.js mergeProgress, sync.js)');
+{
+  const { mergeProgress, progressForServer } = await import('../js/store.js'), { stable } = await import('../js/sync.js');
+  const a = { solved: { p1: 1 }, lessons: { select: { done: 5, due: 10 } }, rank: { r: { best: 50, hist: [{ at: 1, s: 50 }] } }, qb: { b1: { log: [1, 2] } }, qbAch: { joined: ['b1'] }, dex: { m1: 3 }, asg: { i1: { s: 1 } }, sk: { t1: { seed: 'A', t0: 1, done: { q: true } } }, hero: { at: 5, box: [{ a: 'x', at: 5 }] } };
+  const b = { solved: { p2: 2 }, lessons: { select: { due: 20 }, where: { done: 7 } }, rank: { r: { best: 70, hist: [{ at: 2, s: 70 }] } }, qb: { b2: { log: [1] } }, qbAch: { joined: ['b2'] }, dex: { m1: 1, m2: 4 }, asg: { i1: { s: 2, d: 9, r: 'ok' } }, sk: { t1: { seed: 'A', t0: 1, end: 8 } }, hero: { at: 6, box: [{ a: 'y', at: 6 }] }, drafts: { d: 1 } };
+  const m = mergeProgress(a, b), n = mergeProgress(b, a);
+  const need = [['solved', x => x.p1 && x.p2], ['lessons', x => x.select.done && x.where.done], ['rank', x => x.r.best === 70 && x.r.hist.length === 2], ['qb', x => x.b1 && x.b2], ['qbAch', x => x.joined.length === 2],
+    ['dex', x => x.m1 === 1 && x.m2], ['asg', x => x.i1.d === 9 && x.i1.s === 1], ['sk', x => x.t1.end === 8], ['hero', x => x.box.length === 2]];
+  need.forEach(([k, f]) => { if (!f(m[k]) || !f(n[k])) err(`records: merging two devices lost ${k}`); });
+  if ('drafts' in progressForServer(m)) err('records: the editor drafts would go to the server');
+  const fresh = mergeProgress({ solved: { old: 1 } }, { epoch: 9, solved: {} }); if (fresh.solved.old) err('records: 「最初からやり直す」 brought old work back');
+  if (stable({ b: 1, a: [2, { d: 1, c: 2 }] }) !== stable({ a: [2, { c: 2, d: 1 }], b: 1 })) err('records: stable() depends on the order of keys');
+  const sch = fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  ['create table if not exists public.member_progress', 'function public.save_my_progress', 'function public.my_progress', "'other_student'"].forEach(t => { if (!sch.includes(t)) err(`records: schema.sql has no ${t}`); });
+  console.log(`   ${need.length} parts of the record merged both ways`);
+}
+
 console.log('27. 「1分のばす」 takes no points back (the last minute that was keeps its ×2)');
 {
   const QB = await import('../js/battle.js'), t0 = 1000000;
