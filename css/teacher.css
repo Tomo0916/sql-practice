@@ -526,3 +526,8 @@ details.rank .rk-head { justify-content: flex-end; }
 .acc-cal i.l3 { background: var(--ok); border-color: transparent; }
 .acc-days { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .86rem; }
 .acc-sec { padding: 16px 20px; }
+/* one class code for every app (ADR 0015) */
+.code-form { grid-column: 1 / -1; display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: 12px; max-width: 520px; }
+.code-form input.mono { text-transform: uppercase; letter-spacing: .08em; }
+.code-note { grid-column: 1 / -1; }
+.code-note p { margin: 2px 0; }

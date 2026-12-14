@@ -174,6 +174,24 @@ function notTeacherHTML() {
     <div class="row-btns"><button class="btn btn-ghost" data-act="signOut">${I.door}${H('tc.signOut')}</button></div></section></main>`;
 }
 
+/* ---------- one class code for every app (ADR 0015): SQL Practice, Network Words, the data science app ---------- */
+const APP_TAG = { sql: 'SQL', net: 'NW', kc: 'DS', apt: 'AI' };
+const codeLabel = x => `${x.code} — ${x.classes.map(k => `${k.name} (${APP_TAG[k.app] || k.app})`).join(' · ')}`;
+/** the teacher's codes from the other apps that no class of this app uses yet */
+const codeChoices = except => (S.codes || []).filter(x => x.code !== except && !x.classes.some(k => k.app === 'sql'));
+function codeEditHTML(c) {
+  const shared = (S.codes || []).find(x => x.code === c.code), others = shared ? shared.classes.filter(k => k.app !== 'sql') : [];
+  const info = others.length ? `<p class="muted small code-shared">${H('tc.codeShared', { apps: others.map(k => `${APP_TAG[k.app] || k.app}「${k.name}」`).join('・') })}</p>` : '';
+  const old = (c.old_codes || []).length ? `<p class="muted small">${H('tc.codeOld', { c: c.old_codes.join('、') })}</p>` : '';
+  if (!S.codeEdit) return info || old ? `<div class="code-note">${info}${old}</div>` : '';
+  const ch = codeChoices(c.code);
+  return `<form class="code-form" data-form="classCode">
+    ${ch.length ? `<label class="fld"><span>${H('tc.codeSame')}</span><select name="pick"><option value="">—</option>${ch.map(x => `<option value="${esc(x.code)}">${esc(codeLabel(x))}</option>`).join('')}</select></label>` : ''}
+    <label class="fld"><span>${H('tc.codeOwn')}</span><input name="code" class="mono" maxlength="12" placeholder="${esc(c.code)}" autocomplete="off"></label>
+    <p class="muted small">${H('tc.codeTip')}</p>${old}
+    <div class="row-btns"><button class="btn btn-primary btn-sm">${H('tc.codeSave')}</button><button class="btn btn-ghost btn-sm" type="button" data-act="codeEdit">${H('tc.codeCancel')}</button></div></form>`;
+}
+
 /* ---------- class list ---------- */
 function classesHTML() {
   document.title = `${T('tc.classes')} · SQL Practice`;
@@ -188,6 +206,7 @@ function classesHTML() {
       <form class="card class-card new" data-form="newClass">
         <b>${I.plus} ${H('tc.newClass')}</b>
         <input name="name" maxlength="80" required placeholder="${esc(T('tc.classNamePh'))}" aria-label="${esc(T('tc.className'))}">
+        ${codeChoices().length ? `<select name="code" aria-label="${esc(T('tc.code'))}"><option value="">${esc(T('tc.codeNew'))}</option>${codeChoices().map(x => `<option value="${esc(x.code)}">${esc(codeLabel(x))}</option>`).join('')}</select>` : ''}
         <button class="btn btn-primary btn-sm">${H('tc.create')}</button>
       </form>
     </div>
@@ -224,7 +243,9 @@ function classHTML() {
       <div class="class-actions">
         <button class="btn btn-ghost btn-sm" data-act="copyJoin">${I.link}${H('tc.copyJoin')}</button>
         <button class="btn btn-ghost btn-sm" data-act="toggleOpen">${I.lock}${H(c.open ? 'tc.close' : 'tc.reopen')}</button>
+        <button class="btn btn-ghost btn-sm" data-act="codeEdit">${H('tc.codeChange')}</button>
       </div>
+      ${codeEditHTML(c)}
     </section>
     <nav class="tabs" role="tablist">${tabs.map(([k, ic, lab]) => `<a role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" href="#/c/${c.id}/${k}">${ic}${H(lab)}${k === 'quick' && quickOn(c) ? '<i class="live-dot"></i>' : ''}</a>`).join('')}</nav>
     <div id="tab-body">${body}</div>
@@ -1558,6 +1579,7 @@ async function load() {
     if (S.isTeacher !== true) { S.isTeacher = await backend.amITeacher(); if (!S.isTeacher) { render(); return; } }
     const r = S.route;
     if (r.view === 'home' || r.view === 'test' || r.view === 'present') { S.classes = await backend.myClasses(); if (r.view === 'home') S.klass = null; }
+    if (!S.codes) S.codes = await backend.myCodes().catch(() => []);
     if (r.view === 'class') {
       if (!S.klass || S.klass.id !== r.id) {
         S.klass = null; render();
@@ -1908,6 +1930,7 @@ const actions = {
     document.body.appendChild(d);
     shownState = null; tickTeacherTimer();
   },
+  codeEdit() { S.codeEdit = !S.codeEdit; render(); },
   async toggleOpen() { try { S.klass = await backend.updateClass(S.klass.id, { open: !S.klass.open }); render(); } catch (e) { toast(T('class.netError')); } },
   fmtPreset(el) { const p = FORMAT_PRESETS[el.dataset.v]; if (!p || !S.klass) return; const f = fmtOf(S.klass); Object.assign(f, p, { dif: f.dif }); redrawFormat(); },
   fmtCmp(el) {   // one more / one less of a kind per lesson
@@ -2061,8 +2084,16 @@ document.addEventListener('submit', async e => {
         S.isTeacher = null;
         await load();
       } catch (ex) { err.style.color = ''; err.textContent = /Invalid login/i.test(ex.message) ? T('tc.badLogin') : /confirm/i.test(ex.message) ? T('tc.notConfirmed') : ex.message; if (btn) btn.disabled = false; }
+    } else if (kind === 'classCode') {
+      const v = String(fd.get('code') || '').trim().toUpperCase() || String(fd.get('pick') || '');
+      if (!v || v === S.klass.code) { S.codeEdit = false; render(); return; }
+      if (!/^[A-Z0-9]{4,12}$/.test(v)) { toast(T('tc.codeBad')); if (btn) btn.disabled = false; return; }
+      try { S.klass = await backend.setClassCode(S.klass.id, v); } catch (ex) { toast(T(ex.message === 'code_taken' ? 'tc.codeTaken' : ex.message === 'bad_code' ? 'tc.codeBad' : 'class.netError')); if (btn) btn.disabled = false; return; }
+      S.codes = await backend.myCodes().catch(() => []); S.codeEdit = false; toast(T('tc.codeDone', { c: v })); render();
     } else if (kind === 'newClass') {
-      const c = await backend.createClass(String(fd.get('name')).trim());
+      let c;
+      try { c = await backend.createClass(String(fd.get('name')).trim(), String(fd.get('code') || '')); } catch (ex) { toast(T(ex.message === 'code_taken' ? 'tc.codeTaken' : 'class.netError')); if (btn) btn.disabled = false; return; }
+      S.codes = null;
       location.hash = `#/c/${c.id}/send`;
     } else if (kind === 'lessons') {   // 配信: the lessons of the live class
       const patch = { lessons: LESSONS.map(l => l.key).filter(k => fd.getAll('lesson').includes(k)) };

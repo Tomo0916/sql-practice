@@ -3668,5 +3668,18 @@ export default {
   "qb.tierAria": "kesulitan {n} dari 5",
   "qb.tc.tierTable": "Poin setiap soal ({n} pelajaran)",
   "qb.tc.tierNote": "★ = kesulitan (1–5), berdasarkan urutan kursus dan catatan pertarungan (waktu sampai benar, persentase benar). Tulis semua ★1 = 80 poin. Mengubah poin jenis di “Catatan dan penyesuaian” mengubah seluruh barisnya.",
-  "qs.tierNote": "Pertarungan kini memberi poin sesuai kesulitan (★) tiap soal, jadi pengali per bidang ini tidak dipakai (tabel hanya untuk melihat catatan)."
+  "qs.tierNote": "Pertarungan kini memberi poin sesuai kesulitan (★) tiap soal, jadi pengali per bidang ini tidak dipakai (tabel hanya untuk melihat catatan).",
+  "tc.code": "Kode kelas",
+  "tc.codeNew": "Buat kode baru",
+  "tc.codeChange": "Ubah kode (samakan dengan aplikasi lain)",
+  "tc.codeSame": "Pakai kode kelas dari aplikasi lain",
+  "tc.codeOwn": "Atau ketik sendiri (4–12 huruf dan angka)",
+  "tc.codeTip": "Catatan siswa tetap aman. Kode, QR, dan tautan lama tetap mengarah ke kelas ini.",
+  "tc.codeSave": "Pakai kode ini",
+  "tc.codeOld": "Kode lama ({c}) tetap bisa dipakai.",
+  "tc.codeShared": "Kode ini sama dengan {apps}.",
+  "tc.codeTaken": "Kode ini dipakai kelas lain.",
+  "tc.codeBad": "Kode kelas terdiri dari 4–12 huruf dan angka.",
+  "tc.codeDone": "Kode kelas sekarang {c}.",
+  "tc.codeCancel": "Batal"
 };

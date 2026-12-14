@@ -25,7 +25,7 @@ async function ensureSession(sb) {
   return check(await sb.auth.signInAnonymously()).session;
 }
 const missingFn = e => e.code === 'PGRST202' || /could not find the function|schema cache/i.test(e.message || '');
-const KNOWN = ['class_not_found', 'class_closed', 'nickname_taken', 'bad_pin', 'not_member'];
+const KNOWN = ['class_not_found', 'class_closed', 'nickname_taken', 'bad_pin', 'not_member', 'code_taken', 'bad_code'];
 const known = e => { const k = KNOWN.find(x => (e.message || '').includes(x)); if (k) e.message = k; return e; };
 /**
  * Join with a nickname and a 4-digit number (the number lets the student go on from another device).
@@ -270,7 +270,11 @@ export async function myClasses() {
   if (!s) return [];
   return check(await sb.from('classes').select('*').eq('teacher_id', s.user.id).order('created_at', { ascending: false }));
 }
-export async function createClass(name) { const sb = await client(); return check(await sb.rpc('create_class', { p_name: name })); }
+export async function createClass(name, code) { const sb = await client(); try { return check(await sb.rpc('create_class', { p_name: name, p_code: code || null })); } catch (e) { throw known(e); } }
+/** one class code for every app (ADR 0015): change a class's code (the old one keeps working) */
+export async function setClassCode(id, code) { const sb = await client(); try { return pinged(id, check(await sb.rpc('class_set_code', { p_class: id, p_code: code }))); } catch (e) { throw known(e); } }
+/** the teacher's class codes in every app: [{ code, classes: [{ app: sql | net | kc | apt, name }] }] ([] if not set up) */
+export async function myCodes() { const sb = await client(); const r = await sb.rpc('my_class_codes'); return r.error ? [] : r.data || []; }
 /**
  * Tell the students of a class that its row has changed (a short message to everyone who is connected).
  * The students then read the row again; this does not depend on the database's own change events.

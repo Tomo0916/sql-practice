@@ -3669,5 +3669,18 @@ export default {
   "qb.tierAria": "difficulty {n} of 5",
   "qb.tc.tierTable": "Points of every problem ({n} lessons)",
   "qb.tc.tierNote": "★ = difficulty (1–5), from the order of the course and the battles so far (time to a right answer, rate of right answers). A write problem is 80 at ★1. Changing a kind’s points in “Records and tuning” moves its whole row.",
-  "qs.tierNote": "Battles now pay by each problem’s difficulty (★), so these chapter multipliers are not used (the table is for checking the records)."
+  "qs.tierNote": "Battles now pay by each problem’s difficulty (★), so these chapter multipliers are not used (the table is for checking the records).",
+  "tc.code": "Class code",
+  "tc.codeNew": "Make a new code",
+  "tc.codeChange": "Change the code (use the same one as another app)",
+  "tc.codeSame": "Use the code of a class in another app",
+  "tc.codeOwn": "Or type one (4–12 letters and digits)",
+  "tc.codeTip": "The students’ records stay. The old code, QR and link still lead to this class.",
+  "tc.codeSave": "Use this code",
+  "tc.codeOld": "The old code ({c}) still works.",
+  "tc.codeShared": "This code is shared with {apps}.",
+  "tc.codeTaken": "This code is used by another class.",
+  "tc.codeBad": "A class code is 4–12 letters and digits.",
+  "tc.codeDone": "The class code is now {c}.",
+  "tc.codeCancel": "Cancel"
 };
