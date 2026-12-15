@@ -3787,5 +3787,8 @@ export default {
   "hm.reviewMeta": "Soal yang dikerjakan lagi hari ini",
   "hm.lessonN": "Pelajaran {n}",
   "tt.certsSub": "Sertifikasi TI yang memuat SQL dan cara persiapannya (membuka situs lain).",
-  "fb.combo": "{n} berturut-turut!"
+  "fb.combo": "{n} berturut-turut!",
+  "tc.gLesson": "Di kelas",
+  "tc.gWork": "Tugas & tes",
+  "tc.gData": "Analisis"
 };

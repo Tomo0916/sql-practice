@@ -3787,5 +3787,8 @@ export default {
   "hm.reviewMeta": "Questions à revoir aujourd’hui",
   "hm.lessonN": "Leçon {n}",
   "tt.certsSub": "Les certifications informatiques avec du SQL et comment s’y préparer (autre site).",
-  "fb.combo": "{n} d’affilée !"
+  "fb.combo": "{n} d’affilée !",
+  "tc.gLesson": "En classe",
+  "tc.gWork": "Devoirs et tests",
+  "tc.gData": "Analyse"
 };

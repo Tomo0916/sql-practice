@@ -3788,5 +3788,8 @@ export default {
   "hm.reviewMeta": "今日もう一度解く問題",
   "hm.lessonN": "レッスン {n}",
   "tt.certsSub": "SQL が出る IT の資格と、その対策（別のサイトが開きます）。",
-  "fb.combo": "{n} 連続！"
+  "fb.combo": "{n} 連続！",
+  "tc.gLesson": "授業",
+  "tc.gWork": "課題とテスト",
+  "tc.gData": "分析"
 };

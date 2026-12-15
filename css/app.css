@@ -1774,7 +1774,6 @@ body.pj-open { overflow: hidden; }
 .side-sub > b { font-size: .78rem; color: var(--ink-3); padding: 4px 12px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-sub .nav-i { padding: 7px 10px; font-size: .9rem; }
 .side-nav .brand-tag { font-size: .7rem; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-@media (min-width: 861px) { .tc-shell .tabs[role="tablist"] { display: none; } }
 @media (max-width: 860px) { .tc-shell .m-top { justify-content: flex-start; gap: 8px; } .tc-shell .shell-main { padding-bottom: 0; } }
 /* paper test: put in order, fill in the blanks, points */
 .tt-pick { display: flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -3044,3 +3043,14 @@ h1, h2, .brand-name, .hm-today .hm-what b, .btn-go { font-family: var(--display)
 .fb-combo svg { color: #e08a00; }
 @media (prefers-reduced-motion: reduce) { .ord-ans li, .ord-ans.bad, .fb.ok.fresh, .fb-spark i { animation: none !important; } .fb-spark { display: none; } }
 @media (max-width: 560px) { .fb { flex-wrap: wrap; } .fb .fb-body { flex: 1 1 calc(100% - 60px); } .fb .fb-next { width: 100%; } }
+/* ---------- 段階3-3 (ADR 0021): the teacher's three places (授業・課題とテスト・分析), each with its pages as tabs ---------- */
+.tc-places { display: flex; gap: 4px; margin: 14px 0 0; border-bottom: 1px solid var(--line); }
+.tc-places a { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; color: var(--ink-3); text-decoration: none; font-weight: 700; font-family: var(--display); font-size: 1.02rem; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tc-places a svg { width: 18px; height: 18px; }
+.tc-places a:hover { color: var(--ink); }
+.tc-places a.on { color: var(--ink); border-bottom-color: var(--accent); }
+.tc-places + .tabs { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; border: 0; }
+.tc-places + .tabs a { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; font-size: .9rem; background: var(--surface, #fff); }
+.tc-places + .tabs a.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tc-places + .tabs a svg { width: 15px; height: 15px; }
+@media (max-width: 560px) { .tc-places a { padding: 10px 8px; font-size: .9rem; white-space: nowrap; flex: 1; justify-content: center; } .tc-places a svg { display: none; } }

@@ -1715,7 +1715,15 @@ console.log('31. 画面を整理する: the five places, and the colors set in o
   const OG = await import('../js/ordgroup.js');
   [['SELECT name', 'select'], ['FROM products', 'from'], ['WHERE price', 'where'], ['AND', 'where'], ['GROUP BY category', 'group'], ['HAVING COUNT(*) >= 2', 'group'], ['ORDER BY price DESC', 'order'], ['LIMIT 3', 'order'], ['>= 600', ''], ["'kitchen'", '']].forEach(([t, c]) => { if (OG.clauseOf(t) !== c) err(`answer: the piece "${t}" is colored ${OG.clauseOf(t) || 'none'} (want ${c || 'none'})`); });
   OG.CLAUSES.forEach(c => { if (!css.includes(`.ord-chip.cl-${c} {`) && !css.includes(`.ord-chip.cl-${c} { --cl`)) err(`answer: the clause ${c} has no color in css/app.css`); });
-  console.log(`   ${keys.length} places, ${sets.length} color sets (light · dark · night sky)`);
+  // the teacher's class pages: three places, every page in exactly one of them
+  const tcs = fs.readFileSync(new URL('../js/teacher.js', import.meta.url), 'utf8');
+  const tabsAll = [...(tcs.match(/const CLASS_TABS = \[([\s\S]*?)\];/) || [, ''])[1].matchAll(/\['([a-z]+)', I\./g)].map(m => m[1]);
+  const groups = [...(tcs.match(/const CLASS_GROUPS = \[([\s\S]*?)\]\];/) || [, ''])[1].matchAll(/\['([a-z]+)', I\.\w+, '[\w.]+', \[([^\]]*)\]/g)].map(m => [m[1], [...m[2].matchAll(/'([a-z]+)'/g)].map(x => x[1])]);
+  const inG = groups.flatMap(g => g[1]);
+  if (groups.map(g => g[0]).join() !== 'lesson,work,data') err(`teacher: the places are ${groups.map(g => g[0]).join()} (want 授業・課題とテスト・分析)`);
+  tabsAll.forEach(k => { const n = inG.filter(x => x === k).length; if (n !== 1) err(`teacher: the page ${k} is in ${n} places (want 1)`); });
+  inG.forEach(k => { if (!tabsAll.includes(k)) err(`teacher: the place has an unknown page ${k}`); });
+  console.log(`   ${keys.length} places for students, ${groups.length} for the teacher (${tabsAll.length} pages), ${sets.length} color sets (light · dark · night sky)`);
 }
 
 console.log('30. 紙テストの問題を配信 (paper.js, ADR 0019)');

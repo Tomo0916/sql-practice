@@ -3788,5 +3788,8 @@ export default {
   "hm.reviewMeta": "きょう もう いちど とく もんだい",
   "hm.lessonN": "レッスン {n}",
   "tt.certsSub": "SQL が でる IT の しかくと、その たいさく（べつの サイトが ひらきます）。",
-  "fb.combo": "{n}かい つづけて せいかい！"
+  "fb.combo": "{n}かい つづけて せいかい！",
+  "tc.gLesson": "{授業|じゅぎょう}",
+  "tc.gWork": "かだいと テスト",
+  "tc.gData": "{分析|ぶんせき}"
 };

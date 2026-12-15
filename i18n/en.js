@@ -3788,5 +3788,8 @@ export default {
   "hm.reviewMeta": "Problems to see again today",
   "hm.lessonN": "Lesson {n}",
   "tt.certsSub": "Which IT certificates use SQL, and how to prepare (opens another site).",
-  "fb.combo": "{n} in a row!"
+  "fb.combo": "{n} in a row!",
+  "tc.gLesson": "In class",
+  "tc.gWork": "Assignments & tests",
+  "tc.gData": "Analysis"
 };

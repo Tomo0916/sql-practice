@@ -3787,5 +3787,8 @@ export default {
   "hm.reviewMeta": "Bài cần làm lại hôm nay",
   "hm.lessonN": "Bài {n}",
   "tt.certsSub": "Các chứng chỉ IT có SQL và cách ôn (mở trang khác).",
-  "fb.combo": "{n} câu liên tiếp!"
+  "fb.combo": "{n} câu liên tiếp!",
+  "tc.gLesson": "Trên lớp",
+  "tc.gWork": "Bài tập và kiểm tra",
+  "tc.gData": "Phân tích"
 };

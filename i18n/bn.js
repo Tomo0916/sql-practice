@@ -3787,5 +3787,8 @@ export default {
   "hm.reviewMeta": "আজ আবার করার প্রশ্ন",
   "hm.lessonN": "পাঠ {n}",
   "tt.certsSub": "যেসব IT সার্টিফিকেটে SQL আসে ও প্রস্তুতি (অন্য সাইট খুলবে)।",
-  "fb.combo": "টানা {n}!"
+  "fb.combo": "টানা {n}!",
+  "tc.gLesson": "ক্লাস",
+  "tc.gWork": "কাজ ও পরীক্ষা",
+  "tc.gData": "বিশ্লেষণ"
 };
