@@ -29,7 +29,7 @@ import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installTests, testsHTML, testsMore } from './tests-ui.js';
 import { ASG_KIND, resultHeadHTML } from './tests.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
-import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
+import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbOf, qbPhase, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
 import { qbAchFromRows } from './battle.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
 import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js';
@@ -293,10 +293,10 @@ function render() {
   else if (r.view === 'dialects') { body = `<main class="wrap">${dialectsHTML(L())}</main>`; document.title = `${T('nav.dialects')} · SQL Practice`; }
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
   else body = homeHTML();
-  const grp = groupOf(r.view);
+  const tk = tabKey(r), grp = tk && groupOf(tk);
   if (grp && !r.id && !r.mock) {
-    body = body.replace(/^\s*(<main[^>]*>)/, `$1${subTabsHTML(r.view)}`);
-    const last = Store.get(NAV_LAST, {}); if (last[grp] !== r.view) Store.set(NAV_LAST, Object.assign(last, { [grp]: r.view }));
+    body = body.replace(/^\s*(<main[^>]*>)/, `$1${subTabsHTML(tk)}`);
+    const last = Store.get(NAV_LAST, {}); if (last[grp] !== tk) Store.set(NAV_LAST, Object.assign(last, { [grp]: tk }));
   }
   document.body.classList.remove('nav-open');
   app.innerHTML = `<div class="shell">${head}<div class="shell-main">${quickBannerHTML()}${liveBannerHTML()}${battleBannerHTML()}${body}${exBackHTML()}${footerHTML()}</div></div>${tabbarHTML()}`;
@@ -315,17 +315,21 @@ function render() {
 /* ---------- the frame: a side menu (computers), a top bar and a tab bar (phones) ---------- */
 /** which menu item a page belongs to */
 const TEST_VIEWS = ['rank', 'exempt', 'skill', 'paper', 'check', 'level'];
-function navOf(r) {
-  if (r.view === 'home') return 'home';
-  if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind))) return 'tests';   // every test is under テスト
-  if (r.view === 'session') return r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
-  if (r.view === 'mastery' || r.view === 'problems') return 'review';
+/** the page's key among the tabs of a place (NAV_GROUPS): the battle is a session; a Python lesson has no tabs */
+const tabKey = r => (r.view === 'session' && r.kind === 'battle' ? 'battle' : r.view === 'py' && (r.key || r.err) ? null : r.view === 'hero' && r.sub ? null : r.view);
+function navOf(r) {   // which of the five places a page belongs to
+  if (r.view === 'home' || r.view === 'live' || r.view === 'explain') return 'home';
+  if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind)) || groupOf(r.view) === 'exam') return 'tests';   // every test, and 試験対策
+  if (r.view === 'hero' || (r.view === 'session' && r.kind === 'battle')) return 'play';
+  if (r.view === 'session' || r.view === 'mastery' || r.view === 'problems' || r.view === 'py') return 'learn';
   if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved'].includes(r.view)) return 'learn';
   return groupOf(r.view) || r.view;
 }
 /* menu items that hold several pages (調べる, 試験対策): one item in the menu, the pages as tabs at the top of each;
  * the item opens the page used last */
-const NAV_GROUPS = {
+const NAV_GROUPS = {   // the tabs at the top of a place's pages (段階3: 学ぶ = SQL・Python・復習, バトル／冒険 = バトル・冒険)
+  learn: [['learn', 'nav.sql'], ['py', 'nav.python'], ['mastery', 'nav.review']],
+  play: [['battle', 'qb.tab'], ['hero', 'nav.hero']],
   ref: [['words', 'nav.words'], ['tables', 'nav.tables'], ['dialects', 'nav.dialects']],
   exam: [['hr', null, 'HackerRank'], ['pz', null, 'paiza'], ['certs', 'nav.certs']]   // inside 試験対策 the service's name says it all
 };
@@ -335,19 +339,18 @@ const pageHref = k => (k === 'certs' ? `https://tomo0916.github.io/ds/certs/?lan
 function groupHref(g) { const last = Store.get(NAV_LAST, {})[g]; return pageHref(last && last !== 'certs' && NAV_GROUPS[g].some(([k]) => k === last) ? last : NAV_GROUPS[g][0][0]); }
 function subTabsHTML(view) {
   const g = groupOf(view); if (!g) return '';
-  return `<nav class="subtabs" aria-label="${esc(T('nav.' + g))}">${NAV_GROUPS[g].map(([k, label, name]) => { const href = pageHref(k), ext = /^https?:/.test(href), on = k === view;
+  return `<nav class="subtabs" aria-label="${esc(T('nav.' + g))}">${NAV_GROUPS[g].filter(([k]) => k !== 'hero' || heroOn()).map(([k, label, name]) => { const href = pageHref(k), ext = /^https?:/.test(href), on = k === view;
     return `<a href="${href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}${ext ? ' target="_blank" rel="noopener"' : ''}>${label ? H(label) : esc(name)}${ext ? ' <span class="ext" aria-hidden="true">↗</span>' : ''}</a>`; }).join('')}</nav>`;
 }
 /** the tests the teacher sent that are still to take (the badge of テスト) */
 const testsTodo = () => (S.klass ? asgList(S.klass).filter(it => ASG_KIND[it.type] && it.open !== false && !(asgRec(it.id) || {}).d).length + (quickOn(S.klass) && qPhaseNow() === 'run' && !qFinished() ? 1 : 0) : 0);
-function navItems() {
-  const due = S.engine ? reviewCount() : 0, cls = S.klass && ((S.klass.lessons || []).length || asgList(S.klass).length), todo = asgTodo().length;
+function navItems() {   // the five places (段階3, ADR 0021): ホーム・学ぶ・テスト・バトル／冒険・調べる
+  const due = S.engine ? reviewCount() : 0, todo = asgTodo().filter(it => !ASG_KIND[it.type]).length + (liveOn(S.klass) && (S.klass.lessons || []).length ? 1 : 0);
+  const qb = qbOf(S.klass), qbLive = !!qb && qbPhase(qb) !== 'done';
   return [
-    ['home', '#/', I.home, 'nav.dash'], heroOn() ? ['hero', '#/hero', I.sword, 'nav.hero'] : null, ['learn', '#/learn', I.layers, 'hm.learn'], ['tests', '#/tests', I.medal, 'nav.tests', testsTodo()], ['py', '#/py', I.code, 'nav.python'],
-    cls ? ['live', '#/live', liveOn(S.klass) ? '<i class="live-dot"></i>' : I.inbox, 'nav.assign', todo] : null,
-    EX.on ? ['explain', '#/explain', '<i class="live-dot"></i>', 'ex.title'] : null,
-    '-', ['review', '#/mastery', I.repeat, 'nav.review', due], ['ref', groupHref('ref'), I.words, 'nav.ref'], ['exam', groupHref('exam'), I.target, 'nav.exam'],
-  ].filter(Boolean);
+    ['home', '#/', I.home, 'nav.dash', todo], ['learn', groupHref('learn'), I.layers, 'hm.learn', due], ['tests', '#/tests', I.medal, 'nav.tests', testsTodo()],
+    ['play', qbLive ? '#/battle' : groupHref('play'), qbLive ? '<i class="live-dot"></i>' : I.sword, heroOn() ? 'nav.play' : 'qb.tab'], ['ref', groupHref('ref'), I.words, 'nav.ref']
+  ];
 }
 function headerHTML() {
   const on = navOf(S.route);
@@ -355,23 +358,20 @@ function headerHTML() {
   const side = `<aside class="side-nav" aria-label="menu">
     <a class="brand" href="#/"><span class="brand-mark">SQL</span><span class="brand-name">SQL Practice</span></a>
     <nav>${navItems().map(x => (x === '-' ? '<hr>' : item(x))).join('')}</nav>
-    ${modeBtnHTML(L())}${navFoldHTML(L())}
+    ${navFoldHTML(L())}
     <div class="side-foot">
       ${S.klass ? `<button class="side-class" data-act="classInfo">${I.users}<span><b>${esc(S.klass.name)}</b><small>${esc(S.klass.nickname || '')}</small></span></button>` : backend.enabled ? `<button class="side-class join" data-act="join">${I.users}<span><b>${H('class.join')}</b></span></button>` : ''}
       <div class="side-tools">${langSelect(L(), T('nav.language'))}<button class="icon-btn" data-act="settings" aria-label="${esc(T('set.title'))}" title="${esc(T('set.title'))}">${I.gear}</button></div>
       <a class="side-teacher" href="teacher/">${H('foot.teacher')}</a>
     </div></aside>`;
   const top = `<header class="m-top"><a class="brand" href="#/"><span class="brand-mark">SQL</span><span class="brand-name">SQL Practice</span></a>
-    <div class="m-top-r">${modeBtnHTML(L(), 'icon')}${S.klass ? `<button class="icon-btn" data-act="classInfo" aria-label="${esc(S.klass.name)}">${I.users}</button>` : ''}<button class="icon-btn" data-act="settings" aria-label="${esc(T('set.title'))}">${I.gear}</button></div></header>`;
+    <div class="m-top-r">${S.klass ? `<button class="icon-btn" data-act="classInfo" aria-label="${esc(S.klass.name)}">${I.users}</button>` : ''}<button class="icon-btn" data-act="settings" aria-label="${esc(T('set.title'))}">${I.gear}</button><button class="icon-btn" data-act="navMenu" aria-label="${esc(T('nav.more'))}">${I.more}</button></div></header>`;
   return side + `<div class="nav-scrim" data-act="navMenu"></div>` + top;
 }
-/** phones: the five main places at the bottom; "more" opens the side menu as a drawer */
+/** phones: the five places at the bottom (the menu button at the top opens the side menu: class, language, settings) */
 function tabbarHTML() {
-  const on = navOf(S.route), main = ['home', 'learn', 'tests', 'py'];
-  const tabs = navItems().filter(x => x !== '-' && main.includes(x[0]));
-  const extra = navItems().filter(x => x !== '-' && !main.includes(x[0])).some(x => x[0] === on || x[4]);
-  return `<nav class="tabbar">${tabs.map(([k, href, ic, label]) => `<a href="${href}" class="${on === k ? 'on' : ''}">${ic}<span>${H(label)}</span></a>`).join('')}
-    <button type="button" data-act="navMenu" class="${extra ? 'dot' : ''}">${I.more}<span>${H('nav.more')}</span></button></nav>`;
+  const on = navOf(S.route);
+  return `<nav class="tabbar">${navItems().map(([k, href, ic, label, badge]) => `<a href="${href}" class="${on === k ? 'on' : ''}">${ic}<span>${H(label)}</span>${badge ? '<i class="tab-dot" aria-hidden="true"></i>' : ''}</a>`).join('')}</nav>`;
 }
 function footerHTML() {
   return `<footer class="foot"><span>${H('foot.saved')}</span><a href="teacher/">${H('foot.teacher')}</a></footer>`;
@@ -454,30 +454,32 @@ function homeHTML() {
       <p class="muted">${H('class.joinSub')}</p>
       <button class="btn btn-primary btn-sm" data-act="join">${H('class.join')}</button></div>`;
 
-  return `<main class="wrap">${asgHomeHTML()}
-    <header class="dash-head"><h1>${rubyHTML(raw('home.title', L()))}</h1><p class="muted">${rubyHTML(raw('home.sub', L()))}</p></header>
-    <div class="dash-top">
-      ${(() => { const l = last && LESSON_BY_KEY[last.key] ? LESSON_BY_KEY[last.key] : LESSONS[0], st = stateOf(l), ch = CHAPTERS.find(c => c.key === l.ch);
-        return `<a class="card dash-cont" href="${contHash}" style="--cc:var(--c-${l.ch})">
-          <span class="dash-eyebrow">${H(last ? 'home.continue' : 'home.start')}</span>
-          <span class="dash-cont-title">${l.no}. ${lessonTitleHTML(l, L())}</span>
-          <span class="muted small">${ch ? chName(ch.key) : ''}</span>
-          <span class="dots big" aria-label="${st.count}/${st.solved.length}">${problemsOf(l).map((p, n) => `<i class="${st.solved[n] ? 'on' : ''}"></i>`).join('')}</span>
-          <span class="dash-go">${I.next}</span></a>`; })()}
-      <div class="card dash-stats">
-        <div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div>
-        <div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div>
-        <div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div>
-        <div class="bar"><i style="width:${Math.round(allDone / LESSONS.length * 100)}%"></i></div>
-        ${due ? `<a class="btn btn-ghost btn-sm" href="#/review">${I.repeat}${H('rv.today', { n: due })}</a>` : ''}
-      </div>
-    </div>
+  /* 段階3 (ADR 0021): the home starts with one thing to do now, and what comes after it */
+  const todayList = todayItems(), first = todayList[0], after = todayList.slice(1, 3);
+  const nick = S.klass && S.klass.nickname ? S.klass.nickname : '';
+  const chL = (last && LESSON_BY_KEY[last.key] ? LESSON_BY_KEY[last.key] : LESSONS[0]).ch, chLs = LESSONS.filter(l => l.ch === chL), chDone = chLs.filter(l => stateOf(l).done).length;
+  const fromT = S.klass ? asgTodo().filter(it => !ASG_KIND[it.type]) : [];
+  const go = it => (it.act ? `<button class="btn btn-primary btn-go" data-act="${it.act}" data-id="${esc(it.id || '')}">${H('hm.start')}${I.next}</button>` : `<a class="btn btn-primary btn-go" href="${it.href}">${H('hm.start')}${I.next}</a>`);
+  return `<main class="wrap home2">
+    <header class="hm-hello">${heroOn() ? `<span class="hm-av" aria-hidden="true">${heroSVG(heroPublic(S.progress), 52)}</span>` : ''}
+      <div><h1>${nick ? H('hm.hello', { n: nick }) : H('hm.welcome')}</h1><p class="muted">${fromT.length + testsTodo() ? H('hm.fromN', { n: fromT.length + testsTodo() }) : H('hm.subNone')}</p></div></header>
+    <section class="card hm-today">
+      <span class="hm-label">${H('hm.today')}</span>
+      <div class="hm-what"><b>${first.title}</b><span class="muted">${first.meta}</span></div>
+      ${go(first)}
+      ${after.length ? `<div class="hm-after"><span class="muted small">${H('hm.after')}</span>${after.map((it, i) => (it.act ? `<button type="button" class="hm-next" data-act="${it.act}" data-id="${esc(it.id || '')}">` : `<a class="hm-next" href="${it.href}">`) + `<i>${i + 2}</i><span>${it.title}</span>${I.next}` + (it.act ? '</button>' : '</a>')).join('')}</div>` : ''}
+    </section>
     ${classBox ? `<section class="card dash-join">${classBox}</section>` : ''}
-    ${assign}${taskCard}
     ${S.pinNeeded ? `<section class="card mixcard pincard"><div><span class="drill-ic">🔢</span><div><b>${H('pin.setTitle')}</b><p class="muted">${H('pin.setSub')}</p></div></div><button class="btn btn-ok" data-act="setPin">${H('pin.setNow')}</button></section>` : ''}
-    <section class="home-group"><h2 class="home-h">${H('hm.learn')}<a class="home-more" href="#/learn">${H('hm.all')} ${I.next}</a></h2>
-      <div class="ch-map">${CHAPTERS.map(ch => { const ls = LESSONS.filter(l => l.ch === ch.key), d = ls.filter(l => S.progress.lessons[l.key] && S.progress.lessons[l.key].done).length;
-        return `<a class="ch-tile" href="#/learn/${ch.key}" style="--cc:var(--c-${ch.key})"><span class="ch-ic">${esc(ch.icon)}</span><span class="ch-tile-name">${chName(ch.key)}</span><span class="ch-bar"><i style="width:${ls.length ? Math.round(d / ls.length * 100) : 0}%"></i></span><small class="muted">${d} / ${ls.length}</small></a>`; }).join('')}</div></section>
+    ${taskCard}
+    <div class="hm-grid">
+      ${fromT.length ? `<section class="card hm-card as-card"><h2>${H('hm.fromTeacher')}<a class="home-more" href="#/live">${H('hm.all')} ${I.next}</a></h2><ul class="as-list">${fromT.slice(0, 3).map(asgItemHTML).join('')}</ul></section>` : ''}
+      <a class="card hm-card hm-map" href="#/learn" style="--cc:var(--c-${chL})"><h2>${H(heroOn() ? 'hm.map' : 'hm.learn')}<span class="home-more">${H('hm.open')} ${I.next}</span></h2>
+        <div class="hm-region"><b>${heroOn() ? H('map.r.' + chL) : chName(chL)}</b><span class="muted small">${H('hm.lessonsOf', { a: chDone, b: chLs.length })}</span></div>
+        <span class="hm-steps">${chLs.map(l => `<i class="${stateOf(l).done ? 'on' : ''}"></i>`).join('')}</span></a>
+      ${heroOn() ? `<a class="card hm-card hm-lv" href="#/hero"><span class="hm-lvb">Lv${heroOf(S.progress).lv}</span><span><b>${H('nav.hero')}</b><small>${H('hm.lvSub')}</small></span>${I.next}</a>` : ''}
+      <section class="card hm-card hm-stats"><div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div><div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div><div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div></section>
+    </div>
     ${PRACTICE ? `
     <section class="home-group"><h2 class="home-h">${H('hm.practice')}</h2><div class="home-grid">
     <section class="card mixcard drillcard">
@@ -507,31 +509,22 @@ function homeHTML() {
     </section>
     </div></section>
     ` : ''}
-    <section class="home-group"><h2 class="home-h">${H('hm.test')}</h2><div class="home-grid">
-    ${heroOn() ? `<section class="card mixcard drillcard herocard">
-      <div><span class="drill-ic hero-ic">${heroSVG(heroPublic(S.progress), 48)}</span><div><b>${H('nav.hero')} <span class="tag">Lv ${heroOf(S.progress).lv}</span></b><p class="muted">${H('hero.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/hero">${H('hero.open')}</a>
-    </section>` : ''}
-    <section class="card mixcard drillcard rkcard">
-      <div><span class="drill-ic">🏅</span><div><b>${H('nav.tests')}${(n => (n ? ` <span class="tag">${H('tt.todo', { n })}</span>` : ''))(testsTodo())}</b><p class="muted">${H('tt.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/tests">${H('tt.open')}</a>
-    </section>
-    <section class="card mixcard drillcard hrcard">
-      <div><span class="drill-ic">HR</span><div><b>${H('hr.title')}${(n => (n ? ` <span class="tag">${n}</span>` : ''))(((S.progress.hr || {}).ok || []).length)}</b><p class="muted">${H('hr.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/hr">${H('hr.open')}</a>
-    </section>
-    <section class="card mixcard drillcard pzcard">
-      <div><span class="drill-ic">pz</span><div><b>${H('pz.title')}${(n => (n ? ` <span class="tag">Lv.${n}</span>` : ''))(pzReachedOf())}</b><p class="muted">${H('pz.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/pz">${H('hr.open')}</a>
-    </section>
-    </div></section>
-    <section class="home-group"><h2 class="home-h">${H('hm.python')}</h2><div class="home-grid">
-    <section class="card mixcard drillcard pycard">
-      <div><span class="drill-ic py-ic">pd</span><div><b>${H('pd.title')} <span class="tag">${PD_LESSONS.filter(l => ((S.progress.py || {})[l.key] || {}).clear).length} / ${PD_LESSONS.length}</span></b><p class="muted">${H('pd.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/py">${H('pd.open')}</a>
-    </section>
-    </div></section>
   </main>`;
+}
+/** 今日やること (the home, ADR 0021): what to do now, in this order — a test in class, the battle, the class's lessons,
+ *  the tests and other things the teacher sent, today's review, the next lesson. { title, meta (HTML), href | act+id } */
+function todayItems() {
+  const out = [], k = S.klass;
+  if (k && quickOn(k) && qPhaseNow() === 'run' && !qFinished()) out.push({ title: H('qk.title'), meta: H('tt.quickNow'), href: '#/quick' });
+  const qb = qbOf(k); if (qb && qbPhase(qb) !== 'done') out.push({ title: H('qb.tab'), meta: H(qbPhase(qb) === 'run' ? 'qb.banner' : 'qb.bannerRecruit'), href: '#/battle' });
+  if (k && liveOn(k) && (k.lessons || []).length) out.push({ title: H('live.title', { name: k.name }), meta: H('hm.liveMeta'), href: '#/live' });
+  if (k) asgTodo().forEach(it => out.push({ title: asgLabelHTML(it, L()), meta: `${H('hm.fromTeacherShort')} · ${H('as.type.' + it.type)}`, act: 'asgGo', id: it.id }));
+  const cl = k && !liveOn(k) ? (k.lessons || []).map(x => LESSON_BY_KEY[x]).find(x => x && !stateOf(x).done) : null;   // the lessons the teacher chose for the class
+  if (cl) out.push({ title: `${H('hm.lessonN', { n: cl.no })} · ${lessonTitleHTML(cl, L())}`, meta: H('class.today'), href: `#/l/${cl.key}/0` });
+  const due = S.engine ? reviewCount() : 0; if (due) out.push({ title: H('rv.today', { n: due }), meta: H('hm.reviewMeta'), href: '#/review' });
+  const last = S.progress.last, l = last && LESSON_BY_KEY[last.key] ? LESSON_BY_KEY[last.key] : LESSONS[0], nextL = stateOf(l).done ? LESSONS.find(x => !stateOf(x).done) || l : l;
+  out.push({ title: `${H('hm.lessonN', { n: nextL.no })} · ${lessonTitleHTML(nextL, L())}`, meta: H(last ? 'home.continue' : 'home.start'), href: nextL === l && last ? `#/l/${l.key}/${last.idx || 0}` : `#/l/${nextL.key}/0` });
+  return out;
 }
 function setBoxHTML() {
   const s = S.set;

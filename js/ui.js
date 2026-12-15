@@ -419,12 +419,13 @@ if (typeof document !== 'undefined') {
   });
 }
 
-/* ---------- the look of the whole app: 通常 (normal) or 冒険 (adventure, a retro RPG look).
- * Only the look changes: the same pages, the same tests, the same records. Kept in this browser, apart from the progress. ---------- */
+/* ---------- the look of the whole app. Until 段階3 there was a switch 通常／冒険 (a retro RPG look for every page);
+ * since ADR 0021 everyone has the one look (bright everyday pages, the night sky on バトル／冒険), so there is no switch:
+ * getMode() is always 'normal' and the buttons are empty. The [data-mode="adv"] styles stay for the battle and adventure pages. ---------- */
 const MODE = 'sqlp.mode';
 /* switched off with the adventure (features.js hero: false): the normal look only, and no switch */
 const PIX_FONT = 'https://fonts.googleapis.com/css2?family=DotGothic16&display=swap';
-export function getMode() { if (FEATURES.hero === false) return 'normal'; try { return localStorage.getItem(MODE) === 'adv' ? 'adv' : 'normal'; } catch (e) { return 'normal'; } }
+export function getMode() { return 'normal'; }   // the switch is gone (ADR 0021); a stored 'adv' is no longer read
 function applyMode(m) {
   const root = document.documentElement;
   root.dataset.mode = m;
@@ -435,7 +436,7 @@ function applyMode(m) {
 }
 /** the switch in the side menu (kind 'nav'), an icon button (kind 'icon') or a plain button (kind 'btn') */
 export function modeBtnHTML(lang, kind = 'nav') {
-  if (FEATURES.hero === false) return '';
+  if (getMode() === 'normal') return '';   // no switch any more (ADR 0021)
   const adv = typeof document !== 'undefined' && document.documentElement.dataset.mode === 'adv';
   const tip = esc(`${t('mode.title', lang)}: ${t(adv ? 'mode.adv' : 'mode.normal', lang)}`);
   const a = `data-mode-btn="${esc(lang)}" data-mode-kind="${kind}" aria-pressed="${adv}" title="${tip}"`;
@@ -445,7 +446,7 @@ export function modeBtnHTML(lang, kind = 'nav') {
 }
 /** the choice in a settings window */
 export function modeSegHTML(lang) {
-  if (FEATURES.hero === false) return '';
+  if (getMode() === 'normal') return '';   // no switch any more (ADR 0021)
   const m = getMode(), r = (v, k) => `<label class="seg-i"><input type="radio" name="mode" data-mode-set value="${v}" ${m === v ? 'checked' : ''}><span>${th(k, lang)}</span></label>`;
   return `<div class="fld"><span>${th('mode.title', lang)}</span><div class="seg">${r('normal', 'mode.normal')}${r('adv', 'mode.adv')}</div><small class="muted">${th('mode.tip', lang)}</small></div>`;
 }

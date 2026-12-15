@@ -1,16 +1,17 @@
 /* =========================================================
  * SQL Practice (next) — styles shared by student & teacher pages
  * ========================================================= */
-:root {
-  --bg: #f4f6fb; --surface: #fff; --surface-2: #f7f8fc; --ink: #17202f; --ink-2: #4a5468; --ink-3: #737d92;
-  --line: #e3e7ef; --line-2: #d0d6e2; --accent: #4353e0; --accent-ink: #fff; --accent-soft: #eceefe;
-  --ok: #0c8a5d; --ok-soft: #e2f5ec; --bad: #c43d4b; --bad-soft: #fdecee; --warn: #b26a00; --warn-soft: #fff3df;
-  --code-bg: #f1f3f9; --code-ink: #26304a; --kw: #4353e0; --str: #b0461a; --num: #0f7d6f; --fn: #8a3fc7;
+:root {   /* 段階3 (ADR 0021): a warm paper white, one indigo, three meanings of color (ok green, bad coral, warn amber) */
+  --bg: #f6f6f3; --surface: #fff; --surface-2: #f1f1ec; --ink: #1d2033; --ink-2: #464b5e; --ink-3: #5a5f73;
+  --line: #e6e5df; --line-2: #d6d5cd; --accent: #4f46e5; --accent-ink: #fff; --accent-soft: #eef0ff; --accent-deep: #352ca8;
+  --ok: #0b7a3b; --ok-soft: #e3f5ea; --bad: #c0272d; --bad-soft: #fdecec; --warn: #8a4b00; --warn-soft: #fff3e0;
+  --code-bg: #f3f3ef; --code-ink: #26304a; --kw: #4f46e5; --str: #b0461a; --num: #0f7d6f; --fn: #8a3fc7;
   --c-basics: #2f6fe4; --c-filter: #0b84a5; --c-sort: #6a4fc9; --c-change: #c2410c; --c-agg: #a8417f; --c-func: #8a6d0b; --c-sub: #4b5ea8; --c-join: #0c8a5d;
-  --shadow: 0 1px 2px rgba(20, 30, 60, .05), 0 4px 16px rgba(20, 30, 60, .05);
-  --radius: 14px; --fs: 16px;
+  --shadow: 0 1px 2px rgba(29, 32, 51, .04);
+  --radius: 16px; --fs: 16px;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: 'Noto Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display: var(--sans);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -28,7 +29,7 @@
 :root[data-size="s"] { --fs: 15px; }
 :root[data-size="l"] { --fs: 18.5px; }
 
-:lang(ja) { --sans: 'Noto Sans JP', 'Noto Sans', system-ui, sans-serif; }
+:lang(ja) { --sans: 'BIZ UDPGothic', 'Noto Sans JP', 'Noto Sans', system-ui, sans-serif; --display: 'M PLUS Rounded 1c', 'BIZ UDPGothic', 'Noto Sans JP', sans-serif; }   /* a universal-design face for reading, a rounded one for headings (ADR 0021) */
 :lang(zh) { --sans: 'Noto Sans SC', 'Noto Sans', system-ui, sans-serif; }
 :lang(ne) { --sans: 'Noto Sans Devanagari', 'Noto Sans', system-ui, sans-serif; }
 :lang(bn) { --sans: 'Noto Sans Bengali', 'Noto Sans', system-ui, sans-serif; }
@@ -89,7 +90,8 @@ svg { width: 1em; height: 1em; flex: none; }
 .btn:active { transform: translateY(1px); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn svg { width: 16px; height: 16px; }
-.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 var(--accent-deep); }
+.btn-primary:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--accent-deep); }
 .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
 .btn-ghost { background: var(--surface); border-color: var(--line-2); color: var(--ink); }
 .btn-ghost:hover { background: var(--surface-2); }
@@ -1650,8 +1652,7 @@ body.pj-open { overflow: hidden; }
 /* =========================================================
    The frame (2026-11): side menu on computers, top bar + tab bar on phones; line icons; calmer surfaces
    ========================================================= */
-:root { --bg: #f5f6f9; --line: #e6e8ef; --accent: #4f5bd5; --accent-soft: #eef0fd; --radius: 16px; --side-w: 248px;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 1px 3px rgba(16, 24, 40, .04); }
+:root { --side-w: 248px; }   /* the colors are set once, at the top (ADR 0021; check.mjs 31) */
 .ic { display: inline-flex; vertical-align: -0.18em; width: 1.1em; height: 1.1em; }
 .ic svg { width: 100%; height: 100%; }
 .shell { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); min-height: 100vh; flex: 1; }
@@ -2978,3 +2979,44 @@ body.map-full .map-card { bottom: 12px; }
 .rk-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 860px) { .rk-side { grid-template-columns: minmax(0, 1fr); } }
 .rk-side > .card { overflow-x: auto; }
+
+/* ---------- 段階3 (ADR 0021): the look — headings in the rounded face, the five places, the home ---------- */
+h1, h2, .brand-name, .hm-today .hm-what b, .btn-go { font-family: var(--display); }
+.tabbar a { position: relative; }
+.tabbar .tab-dot { position: absolute; top: 6px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--bad); }
+.home2 { max-width: 980px; }
+.hm-hello { display: flex; align-items: flex-end; gap: 12px; margin: 6px 0 14px; }
+.hm-hello h1 { margin: 0; font-size: 1.45rem; }
+.hm-hello p { margin: 2px 0 0; }
+.hm-av { display: inline-flex; background: var(--accent-soft); border-radius: 14px; padding: 4px; }
+.hm-av svg { width: 52px; height: 52px; }
+.card.hm-today { padding: 20px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px; }
+.hm-label { align-self: flex-start; font-size: .78rem; font-weight: 700; color: var(--accent); background: var(--accent-soft); padding: 3px 10px; border-radius: 99px; }
+.hm-what { display: flex; flex-direction: column; gap: 4px; }
+.hm-what b { font-size: 1.35rem; line-height: 1.35; }
+.btn-go { width: 100%; min-height: 56px; font-size: 1.15rem; border-radius: 16px; }
+.btn-go svg { width: 20px; height: 20px; }
+.hm-after { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+.hm-next { display: flex; align-items: center; gap: 10px; padding: 8px 4px; color: var(--ink); text-decoration: none; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; min-height: 44px; }
+.hm-next:hover { background: var(--surface-2); }
+.hm-next i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line-2); color: var(--ink-3); font-size: .72rem; font-weight: 700; display: grid; place-items: center; flex: none; }
+.hm-next span { flex: 1; }
+.hm-next svg { color: var(--ink-3); }
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.hm-grid .as-card { grid-column: 1 / -1; }
+.hm-stats .stat { background: none; border: 0; padding: 0; }
+.card.hm-card { padding: 16px 18px; margin: 0; color: var(--ink); text-decoration: none; }
+.hm-card h2 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 1rem; margin: 0 0 10px; }
+.hm-card .as-list { margin: 0; }
+.hm-region { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.hm-steps { display: flex; gap: 4px; }
+.hm-steps i { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.hm-steps i.on { background: var(--cc, var(--ok)); }
+.card.hm-lv { display: flex; align-items: center; gap: 12px; background: #1b1b3a; color: #fff; border-color: #1b1b3a; }
+.hm-lv span:not(.hm-lvb) { flex: 1; display: flex; flex-direction: column; }
+.hm-lv small { color: #c9c9f2; }
+.hm-lvb { width: 48px; height: 48px; border-radius: 12px; background: #ffd23f; color: #1b1b3a; font-family: var(--display); font-weight: 800; display: grid; place-items: center; flex: none; }
+.hm-stats { display: flex; justify-content: space-around; gap: 8px; align-items: center; }
+.hm-stats .stat { display: flex; flex-direction: column; align-items: center; }
+.hm-stats .stat b { font-size: 1.3rem; display: inline-flex; align-items: center; gap: 4px; }
+.hm-stats .stat span { font-size: .78rem; color: var(--ink-3); }
