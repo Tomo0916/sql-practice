@@ -76,6 +76,14 @@ function historyHTML() {
     ${all.length > HIST_N ? `<button class="btn btn-ghost btn-sm" data-act="testsMore">${H(histAll ? 'tt.less' : 'tt.more', { n: all.length })}</button>` : ''}</section>`;
 }
 
+/** 試験対策 (HackerRank・paiza・資格ガイド): under テスト since 段階3 (ADR 0021) */
+function examHTML() {
+  const card = (ic, name, sub, href, ext) => `<section class="card tt-card tt-exam"><h3><span class="tt-ic">${ic}</span>${name}</h3><p class="muted small">${sub}</p>
+    <div class="row-btns left"><a class="btn btn-ghost" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>${H('tt.open')}${ext ? ' ↗' : ''}</a></div></section>`;
+  return `<h2 class="home-h">${H('nav.exam')}</h2><div class="tt-grid">
+    ${card('HR', H('hr.title'), H('hr.homeSub'), '#/hr')}${card('pz', H('pz.title'), H('pz.homeSub'), '#/pz')}
+    ${card('🎓', H('nav.certs'), H('tt.certsSub'), `https://tomo0916.github.io/ds/certs/?lang=${encodeURIComponent(L())}`, true)}</div>`;
+}
 export function testsHTML() {
   document.title = `${T('nav.tests')} · SQL Practice`;
   C.checkHistory();   // the 確認テスト results of this browser move into the record (once)
@@ -85,6 +93,7 @@ export function testsHTML() {
     ${teacherHTML()}
     <h2 class="home-h">${H('tt.self')}</h2>
     <div class="tt-grid">${kinds.map(cardHTML).join('')}</div>
+    ${examHTML()}
     ${historyHTML()}
   </main>`;
 }

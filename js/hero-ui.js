@@ -6,7 +6,8 @@ import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
 import { MON_FAMS, MON_IDS, monSVG, monKey, monStars, dexHas, dexCount } from './monsters.js';
 import { RAID_SKINS, raidSVG, raidSkinKey } from './raid.js';
-import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt } from './hero.js';
+import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt, BACKS, backOk } from './hero.js';
+import { xpParts, XP } from './xp.js';
 
 let C = null;   // { S, render, save, backend, toast }
 export function installHero(ctx) { C = ctx; }
@@ -29,6 +30,28 @@ const tierName = tier => T('rk.tier.' + tier).replace(/\{([^|}]+)\|[^}]+\}/g, '$
 const gridHTML = (ch, w) => `<span class="wp-grid" role="img" aria-label="${esc(w.mats.map((m, f) => `${T(`hero.f.${WEAPON_OF[ch]}.${f + 1}`)} ${m ? MAT_RANKS[m - 1] : '—'}`).join(' / '))}">${[1, 2, 3].map(f => `<span>${[1, 2, 3, 4].map(m => `<i class="${w.mats[f - 1] >= m ? 'm' + m : ''}${w.form === f && w.mat === m ? ' cur' : ''}"></i>`).join('')}</span>`).join('')}</span>`;
 export const titleName = id => { const k = titleKey(id); return T(k.key, k.vars); };
 
+/* ---------- 段階4 (ADR 0022): one growth — the XP bar, where the XP came from, the backgrounds the Lv opens ---------- */
+export function xpBarHTML(x, cls = '') {
+  const pct = x.need ? Math.round(x.into / x.need * 100) : 100;
+  return `<div class="xp-bar ${cls}"><span class="xp-track" role="progressbar" aria-valuemin="0" aria-valuemax="${x.need || x.into}" aria-valuenow="${x.into}" aria-label="XP"><i style="width:${pct}%"></i></span>
+    <small>${x.need ? H('xp.next', { n: x.need - x.into }) : H('hero.lvTop')} · ${H('xp.total', { n: x.xp.toLocaleString() })}</small></div>`;
+}
+const XP_SRC = [['solve', 'book'], ['review', 'repeat'], ['rank', 'sword'], ['test', 'medal'], ['battle', 'trophy'], ['exempt', 'check'], ['quest', 'target']];
+function growHTML() {
+  const p = xpParts(C.S.progress), max = Math.max(1, ...Object.values(p));
+  const rows = XP_SRC.map(([k, icn]) => `<li><span>${ic(icn)} ${H('xp.src.' + k)}</span><span class="xp-src-bar"><i style="width:${Math.round(p[k] / max * 100)}%"></i></span><b>${p[k].toLocaleString()}</b></li>`).join('');
+  return win(H('xp.title'), `<ul class="xp-src">${rows}</ul>
+    <details class="xp-how"><summary>${H('xp.how')}</summary><ul class="small">
+      <li>${H('xp.how.solve', { a: XP.solve, b: XP.clean })}</li><li>${H('xp.how.review', { a: XP.review })}</li>
+      <li>${H('xp.how.rank', { a: XP.tier[0], b: XP.tier[1], c: XP.tier[2] })}</li><li>${H('xp.how.test', { a: XP.check, b: XP.skill })}</li>
+      <li>${H('xp.how.battle', { a: XP.battle })}</li><li>${H('xp.how.exempt', { a: XP.exempt, b: XP.quest })}</li></ul></details>`);
+}
+function backsHTML(lv, cur) {
+  const on = backOk(cur, lv) ? cur : 'none';
+  return `<div class="hero-backs"><b class="small">${H('hero.back')}</b><div>${BACKS.map(([id, need, a, b]) => { const ok = lv >= need;
+    return `<button type="button" class="hb ${id === on ? 'on' : ''}" ${ok ? `data-hero-do="bg" data-bg="${id}"` : 'disabled'} aria-pressed="${id === on}" title="${esc(T('hero.bg.' + id))}${ok ? '' : ' · ' + esc(T('hero.bgLock', { n: need }))}" style="${a ? `background:linear-gradient(${a} 58%, ${b} 58%)` : ''}">${ok ? '' : `<small>Lv${need}</small>`}<span class="vh">${H('hero.bg.' + id)}</span></button>`; }).join('')}</div></div>`;
+}
+
 /* ---------- the status page ---------- */
 function win(title, body, cls = '') { return `<section class="rpg-win ${cls}"><h2 class="rpg-h">${title}</h2>${body}</section>`; }
 export function heroHTML() {
@@ -38,10 +61,10 @@ export function heroHTML() {
       <div class="hero-st"><p class="hero-name">${esc(myName())}</p>
         <p class="hero-title">〈${esc(titleName(cur))}〉</p>
         <p class="hero-lv">Lv <b>${h.lv}</b> <small>/ ${LV_TOP}</small><span class="hero-atk">${ic('sword')} ${H('hero.atk')} <b>${h.atk}</b></span></p>
-        <p class="small">${h.lv < LV_TOP ? H('hero.lvNext') : H('hero.lvTop')} <a href="#/rank">${H('hero.toRank')} →</a></p>
+        ${xpBarHTML(h.xp)}
         <label class="fld hero-tsel"><span>${H('hero.titleSel')}</span><select data-hero-title>${titles.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(T(x.key, x.vars))}</option>`).join('')}</select></label>
         <p class="muted small">${H('hero.titleTip', { n: titles.length })}</p></div></div>
-      <p class="muted small hero-look">${ic('sparkle')} ${H('hero.lookTip')}</p>`);
+      <p class="muted small hero-look">${ic('sparkle')} ${H('hero.lookTip')}</p>${backsHTML(h.lv, me.bg)}`);
   const held = heroPublic(C.S.progress).h;
   const equip = win(H('hero.equip'), `<p class="muted small">${H('hero.equipTip')}</p><ul class="hero-weapons">${RK_CHAPTERS.map(ch => { const w = h.w[ch], nx = weaponNext(w), on = w.form > 0;
       const up = (k, x) => x ? `<small class="hero-up ${k}">${ic(k === 'mat' ? 'sparkle' : 'up')} ${H(k === 'mat' ? 'hero.nextMat' : 'hero.nextForm', { tier: tierName(x.tier), rank: x.rank, w: weaponName(ch, x.form, x.m) })}</small>` : '';
@@ -57,9 +80,8 @@ export function heroHTML() {
   const shelf = win(`${H('hero.trophies')} <small>${tr.length} / ${TROPHIES.length}</small>`, TROPHY_GROUPS.map(g => { const list = TROPHIES.filter(x => x[2] === g);
       return `<h3 class="hero-trg">${H('hero.grp.' + g)} <small>${list.filter(([id]) => tr.includes(id)).length} / ${list.length}</small></h3><ul class="hero-tr">${list.map(([id, tier]) => { const ok = tr.includes(id);
       return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
-  return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
-      <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
-    <div class="hero-grid">${status}${quest}</div>${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
+  return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
+    <div class="hero-grid">${status}${growHTML()}</div>${quest}${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
 }
 
 /* ---------- the monster book (モンスター図鑑, #/hero/dex): the monsters of the things sent to the class, met when done ---------- */
@@ -266,20 +288,21 @@ function download(name, text) {
 export function heroNews() {
   if (!heroOn()) return '';
   const me = rec(), ids = earnedIds(heroOf(C.S.progress));
-  if (!Array.isArray(me.seen) || me.seenV !== 2) { me.seen = ids; me.seenV = 2; C.save(); return ''; }   // the first time (or the first time with the two-way weapons): what was there already is not news
+  if (!Array.isArray(me.seen) || me.seenV !== 3) { me.seen = ids; me.seenV = 3; C.save(); return ''; }   // the first time (or the first time with the two-way weapons, or with XP — ADR 0022): what was there already is not news
   const fresh = ids.filter(id => !me.seen.includes(id));
   if (!fresh.length) return '';
   const line = id => {
     const [k, a, b] = id.split(':');
     if (k === 'w') { const m = +id.split(':')[3]; return `${weaponSVG(WEAPON_OF[a], +b, m, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b, m) })}`; }
     if (k === 'lv') return `${ic('up')} ${H('hero.gotLv', { who: myName(), n: a })}`;
+    if (k === 'b') return `<span class="hero-sw" style="background:linear-gradient(${(BACKS.find(x => x[0] === a) || [])[2]} 58%, ${(BACKS.find(x => x[0] === a) || [])[3]} 58%)"></span> ${H('hero.gotBack', { what: T('hero.bg.' + a) })}`;
     if (k === 'c') return `<span class="hero-sw" style="background:${avCss((+a).toString(36))}"></span> ${H('hero.gotColor')}`;
     return `${cupHTML((TROPHIES.find(x => x[0] === a) || [])[1] || 1)} ${H('hero.gotTrophy', { what: T(`hero.tr.${a}.n`) })}`;
   };
   // the best of each weapon only (an S also gives B and A), the last level and the last colour
-  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), best = {};
+  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), lastB = fresh.filter(id => id.startsWith('b:')).pop(), best = {};
   fresh.forEach(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id); if (m) { const v = +m[2] * 10 + +m[3]; if (!best[m[1]] || v > best[m[1]]) best[m[1]] = v; } });
-  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : true; });
+  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : id.startsWith('b:') ? id === lastB : true; });
   const adv = getMode() === 'adv', here = C.S.route.view === 'hero' && !C.S.route.sub;
   return `<div class="rpg-msg ${adv ? '' : 'soft'}" ${adv ? 'role="dialog" aria-modal="true"' : 'role="status"'} aria-label="${esc(T('nav.hero'))}" data-hero-news><div class="rpg-win">${heroSVG(heroPublic(C.S.progress), adv ? 84 : 56)}<div>${shown.map(id => `<p>${line(id)}</p>`).join('')}</div>
     <div class="row-btns">${here ? '' : `<a class="btn btn-ghost btn-sm" href="#/hero" data-hero-do="newsOk">${H('hero.see')}</a>`}<button type="button" class="btn btn-primary btn-sm" data-hero-do="newsOk" autofocus>${adv ? '▼ ' : ''}${H('hero.ok')}</button></div></div></div>`;
@@ -375,6 +398,7 @@ if (typeof document !== 'undefined') {
     if (d === 'boxUse') { const x = boxOf()[+b.dataset.i]; if (!x) return; const me = rec(); me.a = x.a; me.at = Date.now(); C.save(); heroSync(); if (ed.cells) { ed.cells = avCells(x.a).slice(); draftDel(); ed.fromDraft = false; } C.toast && C.toast(T('hero.saved')); return C.render(); }
     if (d === 'boxDel') { const box = boxOf(), x = box[+b.dataset.i]; if (!x || !confirm(T('hero.boxDelConfirm'))) return; box.splice(+b.dataset.i, 1); C.save(); return C.render(); }
     if (d === 'cancel') { if (dirty() && !confirm(T('hero.cancelConfirm'))) { e.preventDefault(); return; } resetEd(); draftDel(); return; }
+    if (d === 'bg') { const me = rec(); me.bg = b.dataset.bg; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'newsOk') { closeNews(); if (b.tagName !== 'A') e.preventDefault(); }
   });
 }
