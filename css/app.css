@@ -3162,3 +3162,19 @@ body.focus .shell { grid-template-columns: minmax(0, 1fr); }
   .fx-right #ws-fb .fb { flex-wrap: wrap; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
   .fx-right #ws-fb .fb-next { width: 100%; }
 }
+/* 問題画面 v2 on review, retries, the check test, the quick test and assignments (ADR 0023) */
+.fx-step.missed { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
+.fx-step.on.missed { border-color: var(--bad); }
+.fx-meta { flex: none; display: flex; align-items: center; gap: 10px; font-size: .85rem; }
+.fx-meta .qk-left, .fx-meta .qk-need { font-size: .9rem; }
+.fx-live { display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+.fx-count { font-variant-numeric: tabular-nums; color: var(--ink-3); }
+.fx-info { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.fx-info:empty { display: none; }
+@media (max-width: 860px) {
+  .fx-step.missed { background: var(--bad); }
+  .fx-meta { gap: 6px; font-size: .78rem; }
+  .fx-meta .qk-need, .fx-meta .fx-count, .fx-live > b { display: none; }
+}
+button.fx-x { border: 0; background: none; padding: 0; cursor: pointer; }
+.fx-info p { margin: 0; }
