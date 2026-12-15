@@ -3786,5 +3786,6 @@ export default {
   "hm.liveMeta": "Les leçons du cours d’aujourd’hui",
   "hm.reviewMeta": "Questions à revoir aujourd’hui",
   "hm.lessonN": "Leçon {n}",
-  "tt.certsSub": "Les certifications informatiques avec du SQL et comment s’y préparer (autre site)."
+  "tt.certsSub": "Les certifications informatiques avec du SQL et comment s’y préparer (autre site).",
+  "fb.combo": "{n} d’affilée !"
 };

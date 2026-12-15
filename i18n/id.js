@@ -3786,5 +3786,6 @@ export default {
   "hm.liveMeta": "Pelajaran kelas hari ini",
   "hm.reviewMeta": "Soal yang dikerjakan lagi hari ini",
   "hm.lessonN": "Pelajaran {n}",
-  "tt.certsSub": "Sertifikasi TI yang memuat SQL dan cara persiapannya (membuka situs lain)."
+  "tt.certsSub": "Sertifikasi TI yang memuat SQL dan cara persiapannya (membuka situs lain).",
+  "fb.combo": "{n} berturut-turut!"
 };

@@ -3787,5 +3787,6 @@ export default {
   "hm.liveMeta": "The lessons of today's class",
   "hm.reviewMeta": "Problems to see again today",
   "hm.lessonN": "Lesson {n}",
-  "tt.certsSub": "Which IT certificates use SQL, and how to prepare (opens another site)."
+  "tt.certsSub": "Which IT certificates use SQL, and how to prepare (opens another site).",
+  "fb.combo": "{n} in a row!"
 };

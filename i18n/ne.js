@@ -3786,5 +3786,6 @@ export default {
   "hm.liveMeta": "आजको कक्षाका पाठ",
   "hm.reviewMeta": "आज फेरि गर्ने प्रश्न",
   "hm.lessonN": "पाठ {n}",
-  "tt.certsSub": "SQL आउने IT प्रमाणपत्र र तयारी (अर्को साइट खुल्छ)।"
+  "tt.certsSub": "SQL आउने IT प्रमाणपत्र र तयारी (अर्को साइट खुल्छ)।",
+  "fb.combo": "लगातार {n}!"
 };

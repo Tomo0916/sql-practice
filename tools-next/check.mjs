@@ -1709,6 +1709,12 @@ console.log('31. 画面を整理する: the five places, and the colors set in o
   const sets = [...css.matchAll(/--(?:bg|accent):/g)].map(m => { const open = css.lastIndexOf('{', m.index); return { at: m.index, sel: css.slice(css.lastIndexOf('}', open) + 1, open).replace(/\/\*[\s\S]*?\*\//g, '').trim() }; });
   const bad = sets.filter(x => !(x.at < topEnd || /prefers-color-scheme: dark|\[data-theme="dark"\]|\[data-mode="adv"\]/.test(x.sel) || /prefers-color-scheme: dark/.test(css.slice(css.lastIndexOf('@media', x.at), x.at))));
   if (bad.length) err(`look: the colors are set again later in css/app.css (${bad.map(x => x.sel.slice(0, 40)).join(' | ')}) — set them once at the top`);
+  const kf = [...css.matchAll(/@keyframes ([\w-]+)/g)].map(m => m[1]), dupKf = kf.filter((k, i) => kf.indexOf(k) !== i);
+  if (dupKf.length) err(`look: the animation ${[...new Set(dupKf)].join(', ')} is defined twice in css/app.css (the later one silently replaces the first)`);
+  // 段階3-2: the pieces of an ordering problem carry their clause's color, and every clause has one
+  const OG = await import('../js/ordgroup.js');
+  [['SELECT name', 'select'], ['FROM products', 'from'], ['WHERE price', 'where'], ['AND', 'where'], ['GROUP BY category', 'group'], ['HAVING COUNT(*) >= 2', 'group'], ['ORDER BY price DESC', 'order'], ['LIMIT 3', 'order'], ['>= 600', ''], ["'kitchen'", '']].forEach(([t, c]) => { if (OG.clauseOf(t) !== c) err(`answer: the piece "${t}" is colored ${OG.clauseOf(t) || 'none'} (want ${c || 'none'})`); });
+  OG.CLAUSES.forEach(c => { if (!css.includes(`.ord-chip.cl-${c} {`) && !css.includes(`.ord-chip.cl-${c} { --cl`)) err(`answer: the clause ${c} has no color in css/app.css`); });
   console.log(`   ${keys.length} places, ${sets.length} color sets (light · dark · night sky)`);
 }
 

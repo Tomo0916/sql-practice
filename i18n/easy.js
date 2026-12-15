@@ -3787,5 +3787,6 @@ export default {
   "hm.liveMeta": "きょうの {授業|じゅぎょう}の レッスン",
   "hm.reviewMeta": "きょう もう いちど とく もんだい",
   "hm.lessonN": "レッスン {n}",
-  "tt.certsSub": "SQL が でる IT の しかくと、その たいさく（べつの サイトが ひらきます）。"
+  "tt.certsSub": "SQL が でる IT の しかくと、その たいさく（べつの サイトが ひらきます）。",
+  "fb.combo": "{n}かい つづけて せいかい！"
 };

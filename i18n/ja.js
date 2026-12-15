@@ -3787,5 +3787,6 @@ export default {
   "hm.liveMeta": "今日の授業のレッスン",
   "hm.reviewMeta": "今日もう一度解く問題",
   "hm.lessonN": "レッスン {n}",
-  "tt.certsSub": "SQL が出る IT の資格と、その対策（別のサイトが開きます）。"
+  "tt.certsSub": "SQL が出る IT の資格と、その対策（別のサイトが開きます）。",
+  "fb.combo": "{n} 連続！"
 };
