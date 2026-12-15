@@ -275,7 +275,7 @@ function render() {
   if (!S.engine) { app.innerHTML = head + `<div class="loading"><div><div class="spinner"></div>${H('misc.loading')}</div></div>`; return; }
   const r = S.route;
   if (!(r.view === 'session' && r.kind === 'paper')) ppTables(null);   // a paper test's own tables only on its page
-  let body;
+  let body; S.fxOn = false;
   if (r.view === 'lesson') body = lessonHTML();
   else if (r.view === 'session') body = sessionHTML();
   else if (r.view === 'tests') body = testsHTML();
@@ -302,7 +302,7 @@ function render() {
     const last = Store.get(NAV_LAST, {}); if (last[grp] !== tk) Store.set(NAV_LAST, Object.assign(last, { [grp]: tk }));
   }
   document.body.classList.remove('nav-open');
-  document.body.classList.toggle('focus', r.view === 'lesson');   // 問題画面 v2: no app menu (ADR 0023)
+  document.body.classList.toggle('focus', !!S.fxOn);   // 問題画面 v2: no app menu on a problem's page (ADR 0023)
   app.innerHTML = `<div class="shell">${head}<div class="shell-main">${quickBannerHTML()}${liveBannerHTML()}${battleBannerHTML()}${body}${exBackHTML()}${footerHTML()}</div></div>${tabbarHTML()}`;
   mountWorkspace();
   if (!(r.view === 'hero' && r.sub === 'edit')) editLeave();
@@ -553,8 +553,7 @@ function lessonHTML() {
 
   /* 問題画面 v2 (ADR 0023): a focused page — no app menu; LeetCode-like: the problem and its data on the left, answering on the
    * right; the check and what it said at the bottom (Duolingo). On a phone, one column. */
-  const tab = S.fxTab === 'p' ? 'p' : 'q', h = heroOf(S.progress);
-  const steps = `<nav class="fx-steps plist" aria-label="${esc(T('lesson.problems'))}">${probs.map(p => `<a class="fx-step st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}" href="#/l/${lesson.key}/${p.idx}" ${p.idx === prob.idx ? 'aria-current="step"' : ''}><span class="fx-ck">${isSolved(p.id) ? I.check : ''}</span><span class="fx-sl">${stageLabelH(p)}</span></a>`).join('')}</nav>`;
+  if (prob.abs || prob.rank) return `<main class="wrap"><div class="main" id="ws">${workspaceHTML(prob)}</div></main>`;
   const point = `<div class="fx-point">
       <div class="point"><b>${H('lesson.point')}</b>${withGloss(bi(`L.${lesson.key}.point`, null, 'div'))}</div>
       <div class="fx-refs">${hasLecture(lesson.key) ? `<a class="btn btn-ghost btn-sm" href="#/lecture/${lesson.key}">${I.screen}${H('lec.open')}</a>` : ''}${textbookPage(lesson) ? `<span class="book-ref" title="${esc(T('book.inAppTip'))}">${I.book}${H('book.inApp', { n: textbookPage(lesson) })}</span>` : ''}</div>
@@ -565,25 +564,57 @@ function lessonHTML() {
         ${prevL ? `<a class="btn btn-ghost btn-sm" href="#/l/${prevL.key}/0">${I.prev}${H('btn.prevLesson')}</a>` : '<span></span>'}
         ${nextL ? `<a class="btn btn-ghost btn-sm" href="#/l/${nextL.key}/0">${H('btn.nextLesson')}${I.next}</a>` : ''}
       </div></div>`;
-  return `<main class="fx" style="--cc:var(--c-${ch.key})">
-    <header class="fx-top">
-      <a class="fx-x" href="#/learn" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</a>
-      <div class="fx-title"><small>${H('lesson.of', { a: lesson.no })} · ${rubyHTML(raw('ch.' + ch.key, L()))}</small><b>${lessonTitleHTML(lesson, L())}</b></div>
-      ${steps}
+  return fxPageHTML({ cc: `var(--c-${ch.key})`, close: '#/learn', prob, point,
+    small: `${H('lesson.of', { a: lesson.no })} · ${rubyHTML(raw('ch.' + ch.key, L()))}`, title: lessonTitleHTML(lesson, L()),
+    steps: fxStepsHTML(probs.map(p => ({ href: `#/l/${lesson.key}/${p.idx}`, label: stageLabelH(p), on: p.idx === prob.idx, cls: `st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}` }))),
+    after: prob.idx === 0 && !st.done ? exLinkHTML(lesson) : '' });
+}
+
+/** 問題画面 v2 (ADR 0023): the focused page around one problem — no app menu; the problem and its data on the left, answering on
+ * the right; the check and what it said at the bottom. Lessons, review, assignments, the quick test, the check test and retries.
+ * o: { cc, close (href) | closeAct, small, title, steps, meta (top right), info (above the problem), point (the ポイント tab), prob } */
+/** the answer was changed after a wrong check: the red sheet goes, so the check button is back (問題画面 v2) */
+function fxEdited(prob) {
+  const run = prob && S.runs[prob.id], box = document.getElementById('ws-fb');
+  if (!run || run.dismissed || (run.grade && run.grade.ok) || !box || !document.querySelector('.fx-top')) return;
+  run.dismissed = true; box.innerHTML = '';
+}
+function fxPageHTML(o) {
+  S.fxOn = true;
+  const prob = o.prob, tab = S.fxTab === 'p' && o.point ? 'p' : 'q', h = heroOf(S.progress);
+  const x = o.closeAct ? `<button class="fx-x" data-act="${o.closeAct}" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</button>`
+    : `<a class="fx-x" href="${esc(o.close || '#/')}" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</a>`;
+  return `<main class="fx" style="--cc:${o.cc || 'var(--accent)'}">
+    <header class="fx-top">${x}
+      <div class="fx-title"><small>${o.small || ''}</small><b>${o.title || ''}</b></div>
+      ${o.steps || '<span class="fx-steps"></span>'}
+      ${o.meta ? `<div class="fx-meta">${o.meta}</div>` : ''}
       <a class="fx-xp" href="#/hero" title="${esc(T('xp.title'))}"><b>Lv${h.lv}</b><span class="xp-track"><i style="width:${h.xp.need ? Math.round(h.xp.into / h.xp.need * 100) : 100}%"></i></span><small>${h.xp.xp.toLocaleString()} XP</small></a>
     </header>
     <div class="fx-body">
       <section class="fx-left">
-        <div class="fx-tabs" role="tablist">
+        ${o.point ? `<div class="fx-tabs" role="tablist">
           <button role="tab" class="${tab === 'q' ? 'on' : ''}" aria-selected="${tab === 'q'}" data-act="fxTab" data-t="q">${I.table}${H('fx.tabQ')}</button>
           <button role="tab" class="${tab === 'p' ? 'on' : ''}" aria-selected="${tab === 'p'}" data-act="fxTab" data-t="p">${I.book}${H('lesson.point')}</button>
-        </div>
-        <div class="fx-pane">${tab === 'p' ? point : (prob.abs || prob.rank ? '' : wsProbHTML(prob) + (prob.idx === 0 && !st.done ? exLinkHTML(lesson) : ''))}</div>
+        </div>` : ''}
+        <div class="fx-pane">${tab === 'p' ? o.point : `${o.info ? `<div class="fx-info">${o.info}</div>` : ''}${wsProbHTML(prob)}${o.after || ''}`}</div>
       </section>
-      <section class="fx-right" id="ws">${prob.abs || prob.rank ? workspaceHTML(prob) : (dataStart(prob), wsWorkHTML(prob))}</section>
+      <section class="fx-right" id="ws">${(dataStart(prob), wsWorkHTML(prob))}</section>
     </div>
   </main>`;
 }
+/** the steps along the top: one chip per problem (on a phone, a thin bar each) */
+function fxStepsHTML(list) {
+  return `<nav class="fx-steps plist">${list.map(x => `<${x.href ? `a href="${x.href}"` : 'span'} class="fx-step ${x.cls || ''}" ${x.on ? 'aria-current="step"' : ''} title="${esc(x.title || '')}"><span class="fx-ck">${/solved/.test(x.cls || '') ? I.check : ''}</span><span class="fx-sl">${x.label}</span></${x.href ? 'a' : 'span'}>`).join('')}</nav>`;
+}
+/** the lesson's point, as the ポイント tab of a problem that is not on its lesson page */
+function fxPointHTML(lesson) {
+  if (!lesson || !lesson.key || !LESSON_BY_KEY[lesson.key]) return '';
+  return `<div class="fx-point"><div class="point"><b>${H('lesson.point')}</b>${withGloss(bi(`L.${lesson.key}.point`, null, 'div'))}</div>
+    <div class="fx-refs">${hasLecture(lesson.key) ? `<a class="btn btn-ghost btn-sm" href="#/lecture/${lesson.key}">${I.screen}${H('lec.open')}</a>` : ''}<a class="btn btn-ghost btn-sm" href="#/l/${lesson.key}/0">${I.book}${H('lesson.of', { a: lesson.no })} ${lessonTitleHTML(lesson, L())}</a></div></div>`;
+}
+const FX_VIEWS = true;   // the v2 page for review, retries, the check test, the quick test and assignments too
+const fxSmall = lesson => `${H('lesson.of', { a: lesson.no })} · ${lessonTitleHTML(lesson, L())}`;
 
 /* ---------- review / mix session; the ordering drill ---------- */
 const DRILL_N = 10;
@@ -656,6 +687,10 @@ function sessionHTML() {
   }
   const prob = ses.items[ses.i];
   const lesson = LESSON_BY_KEY[prob.lesson];
+  if (FX_VIEWS) return fxPageHTML({ cc: `var(--c-${lesson.ch})`, close: kind === 'review' ? '#/mastery' : '#/learn', prob,
+    small: fxSmall(lesson), title: H(kind === 'review' ? 'review.title' : 'mix.title'),
+    steps: fxStepsHTML(ses.items.map((p, j) => ({ label: j + 1, on: j === ses.i, cls: `${j === ses.i ? 'on' : ''} ${ses.done[p.id] === true ? 'solved' : ses.done[p.id] === false ? 'missed' : ''}` }))),
+    info: prob.pat ? patBoxHTML(prob) : '', point: fxPointHTML(lesson) });
   return `<main class="wrap">
     <div class="session-head">
       <h1>${I.repeat} ${H(kind === 'review' ? 'review.title' : 'mix.title')}</h1>
@@ -1258,6 +1293,9 @@ function retryHTML() {
       <div class="row-btns"><a class="btn btn-primary" href="${esc(ses.back || '#/problems')}">${H(ses.back === '#/battle' ? 'pl.backBattle' : 'pl.backList')}</a><a class="btn btn-ghost" href="#/problems">${H('pl.title')}</a></div></section></main>`;
   }
   const prob = ses.items[ses.i], lesson = LESSON_BY_KEY[prob.lesson];
+  if (FX_VIEWS) return fxPageHTML({ cc: `var(--c-${lesson.ch})`, close: ses.back || '#/problems', prob, small: fxSmall(lesson), title: H('pl.retryTitle'),
+    steps: fxStepsHTML(ses.items.map((p, j) => ({ label: j + 1, on: j === ses.i, cls: `${j === ses.i ? 'on' : ''} ${ses.done[p.id] === true ? 'solved' : ses.done[p.id] === false ? 'missed' : ''}` }))),
+    info: prob.retry ? `<p class="muted small">${H('pl.fromBattle', { t: T('qb.type.' + prob.retry.type) })}</p>` : '', point: fxPointHTML(lesson) });
   return `<main class="wrap">
     <div class="session-head"><h1>${I.repeat} ${H('pl.retryTitle')}</h1>
       <div class="session-progress"><span>${ses.i + 1} / ${ses.items.length}</span><div class="bar"><i style="width:${Math.round(ses.i / ses.items.length * 100)}%"></i></div></div></div>
@@ -1330,6 +1368,9 @@ function checkHTML() {
   if (ses.i >= ses.items.length) return checkResultHTML(ses);
   const prob = ses.items[ses.i], lesson = LESSON_BY_KEY[prob.lesson];
   const answered = Object.keys(ses.done).length;
+  if (FX_VIEWS) return fxPageHTML({ cc: `var(--c-${lesson.ch})`, closeAct: 'checkQuit', prob, small: fxSmall(lesson), title: `📝 ${H('ck.title')}`,
+    steps: fxStepsHTML(ses.items.map((p, j) => ({ label: `Q${j + 1}`, on: j === ses.i, cls: `${j === ses.i ? 'on' : ''} ${ses.done[p.id] === true ? 'solved' : ses.done[p.id] === false ? 'missed' : ''}` }))),
+    meta: asgClockHTML('check'), info: `<p class="muted small">${H('ck.rule')} ${H('test.typoRule')}</p>` });
   return `<main class="wrap">
     <div class="session-head">
       <h1>📝 ${H('ck.title')}</h1>${asgClockHTML('check')}
@@ -1544,6 +1585,10 @@ function quickViewHTML() {
   }
   const c = current(), pass = passOf(q);
   const prob = c ? c.prob : items.find(p => !(q.once ? qTried(p) : qDone(p))) || items[0], lesson = LESSON_BY_KEY[prob.lesson] || { ch: 'py', no: PD_BY_KEY[prob.lesson].no, py: true };
+  if (FX_VIEWS && !prob.py) return fxPageHTML({ cc: `var(--c-${lesson.ch})`, close: '#/', prob, small: fxSmall(lesson), title: `⚡ ${H('qk.title')}`,
+    steps: fxStepsHTML(items.map(p => ({ href: `#/quick/${p.qn}`, label: p.qn + 1, title: `Q${p.qn + 1}`, on: p.id === prob.id, cls: `${p.id === prob.id ? 'on' : ''} ${qDone(p) ? 'solved' : q.once && qTried(p) ? 'missed' : ''}` }))),
+    meta: `${q.end ? `<b class="qk-left" data-qk-clock>${qClockHTML()}</b>` : ''}${q.once ? `<b class="qk-need">🎯 ${H('lv.testTitle')}</b>` : `<b class="qk-need ${ok >= pass ? 'ok' : ''}">${ok >= pass ? '✓ ' + H('qk.passTitle') : H('qk.toPass', { n: pass - ok })}</b>`}`,
+    info: `${q.once ? '' : `<p class="qk-rule small">${qRuleHTML(q)}</p>`}<p class="muted small">${H(q.once ? 'qk.lvRule' : 'qk.rule')}</p>` });
   return `<main class="wrap">
     <div class="session-head">
       <h1>⚡ ${H('qk.title')}</h1>
@@ -1813,6 +1858,10 @@ function liveViewHTML() {
     </section></div></div></main>`;
   }
   const { lesson, prob } = c;
+  if (FX_VIEWS) return fxPageHTML({ cc: `var(--c-${lesson.ch})`, close: '#/', prob, small: `${H('nav.assign')} · ${esc(S.klass.name)}`, title: `${H('lesson.of', { a: lesson.no })} · ${lessonTitleHTML(lesson, L())}`,
+    steps: fxStepsHTML(seq.map(p => ({ href: liveHash(p), label: esc(shortLabel(p)), title: `${LESSON_BY_KEY[p.lesson] ? T('lesson.of', { a: LESSON_BY_KEY[p.lesson].no }) : ''} · ${stageLabel(p)}`, on: p.id === prob.id, cls: `${p.id === prob.id ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}` }))),
+    meta: `${live ? `<span class="fx-live"><i class="live-dot"></i><b>${H('live.on')}</b> <span data-live-left>${H('live.minLeft', { n: liveMinutesLeft(S.klass) })}</span></span>` : ''}<b class="fx-count">${solved}/${seq.length}</b>`,
+    info: S.pinNeeded ? `<button class="btn btn-ok btn-sm" data-act="setPin">🔢 ${H('pin.setNow')}</button>` : '', point: fxPointHTML(lesson) });
   return `<main class="wrap">${S.route.key ? '' : asgListHTML()}
     <div class="crumbs"><a href="#/live">${H('nav.assign')}</a><span>›</span><span>Lesson ${lesson.no} · ${lessonTitleHTML(lesson, L())}</span><span>›</span><span>${stageLabelH(prob)}</span></div>
     <div class="lesson-layout">${side}<div class="main" id="ws">${workspaceHTML(prob)}</div></div>
@@ -2069,7 +2118,7 @@ function solvedHTML() {
 }
 
 /** is a table's data shown? On a phone's lesson page it starts folded, so the answer area is near the top (問題画面 v2, ADR 0023) */
-const phoneFx = () => S.route && S.route.view === 'lesson' && typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
+const phoneFx = () => !!S.fxOn && typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
 const dataOpen = name => (S.hideData[name] === undefined ? !phoneFx() : !S.hideData[name]);
 function tableBlockHTML(name, prob) {
   const tbl = ALL_TABLES[name];
@@ -2333,7 +2382,7 @@ function feedbackHTML(prob) {
   const skip = qn ? `<a class="btn ${qOnce() ? 'btn-primary' : 'btn-ghost btn-sm'} fb-next" href="#/quick/${qn.qn}">${qOnce() ? H('btn.next') + I.next : H('qk.other')}</a>` : S.route.view === 'quick' && qOnce() ? `<a class="btn btn-primary fb-next" href="#/quick/done">${H('qk.finish')}</a>` : S.route.view === 'session' ? `<button class="btn ${tested ? 'btn-primary' : 'btn-ghost btn-sm'} fb-next" data-act="sessionNext">${tested ? H('btn.next') + I.next : H('review.skip')}</button>` : '';
   const back = stepForMistake(prob, run.sql, run.dx);
   const backHTML = back && PRACTICE ? `<div class="bs-back"><span>🧱 ${H('bs.backTitle')}</span><span class="muted small">${bsName(back)}</span><a class="btn btn-ghost btn-sm" href="#/basics/${back}">${H('bs.backGo')}${I.next}</a></div>` : '';
-  return `<div class="fb bad" role="alert"><div class="fb-icon">?</div><div class="fb-body"><h3>${esc(title)}</h3><ul class="dx">${items}</ul>${raw}${backHTML}${S.route.view === 'quick' ? qRefHTML(prob) : ''}${run.error && !run.quiet && (run.dx || []).length ? `<details class="errraw"><summary>${H('fb.rawError')}</summary><pre class="errmsg">${esc(run.error.message)}</pre></details>` : ''}</div>${skip}${S.route.view === 'lesson' ? `<button class="btn btn-bad fb-next" data-act="fxDismiss">${H('fx.fix')}</button>` : ''}</div>`;
+  return `<div class="fb bad" role="alert"><div class="fb-icon">?</div><div class="fb-body"><h3>${esc(title)}</h3><ul class="dx">${items}</ul>${raw}${backHTML}${S.route.view === 'quick' ? qRefHTML(prob) : ''}${run.error && !run.quiet && (run.dx || []).length ? `<details class="errraw"><summary>${H('fb.rawError')}</summary><pre class="errmsg">${esc(run.error.message)}</pre></details>` : ''}</div>${skip}${S.fxOn ? `<button class="btn btn-bad fb-next" data-act="fxDismiss">${H('fx.fix')}</button>` : ''}</div>`;
 }
 
 /* ---------- results ---------- */
@@ -2403,7 +2452,7 @@ function mountWorkspace() {
     placeholder: T('ed.placeholder'),
     label: T('ed.yourSql'),
     onRun: runWrite, key: prob.id,
-    onChange: v => { S.progress.drafts[prob.id] = v; clearTimeout(timer); timer = setTimeout(save, 400); }   // the draft at once (a redraw keeps it), stored a little later
+    onChange: v => { S.progress.drafts[prob.id] = v; fxEdited(prob); clearTimeout(timer); timer = setTimeout(save, 400); }   // the draft at once (a redraw keeps it), stored a little later
   });
   const run = S.runs[prob.id];
   if (run && run.mark) S.editor.mark(run.mark.from, run.mark.to);
@@ -2421,8 +2470,10 @@ function refresh(parts) {
   if (parts.includes('hints')) { const h = document.querySelector('#ws-stage .hints'); if (h) { const open = [...h.querySelectorAll('details')].map(d => d.open); h.outerHTML = hintsHTML(prob); document.querySelectorAll('#ws-stage .hints details').forEach((d, i) => { if (open[i] && !d.dataset.locked) d.open = true; }); } }
   if (parts.includes('fb')) put('ws-fb', feedbackHTML(prob));
   if (parts.includes('res') && !isQuiz(prob)) put('ws-res', resultsHTML(prob));
-  if (parts.includes('side') && S.route.view === 'lesson') { const o = document.querySelector('.fx-xp'), tmp = document.createElement('div'); tmp.innerHTML = lessonHTML(); const n = tmp.querySelector('.fx-xp'); if (o && n) o.replaceWith(n); }   // the XP in the top bar
-  if (parts.includes('side')) { const side = document.querySelector('.plist'); if (side && S.route.view === 'lesson') { const tmp = document.createElement('div'); tmp.innerHTML = lessonHTML(); const n = tmp.querySelector('.plist'); if (n) side.replaceWith(n); } }
+  if (parts.includes('side') && document.querySelector('.fx-top')) {   // a v2 page: its top bar (steps, XP, clock) and the notes above the problem
+    const v = S.route.view, f = v === 'lesson' ? lessonHTML : v === 'session' ? sessionHTML : v === 'quick' ? quickViewHTML : v === 'live' ? liveViewHTML : null;
+    if (f) { const was = S.fxOn, tmp = document.createElement('div'); tmp.innerHTML = f(); S.fxOn = was; ['.fx-top', '.fx-info'].forEach(sel => { const o = document.querySelector(sel), n = tmp.querySelector(sel); if (o && n) o.replaceWith(n); }); }
+  }
   if (parts.includes('side') && S.route.view === 'quick') { const tmp = document.createElement('div'); tmp.innerHTML = quickViewHTML(); ['.session-head', '.qk-dots'].forEach(sel => { const o = document.querySelector(sel), n = tmp.querySelector(sel); if (o && n) o.replaceWith(n); }); }
   if (parts.includes('side') && S.route.view === 'live') { const side = document.querySelector('.live-side'); if (side) { const tmp = document.createElement('div'); tmp.innerHTML = liveViewHTML(); const n = tmp.querySelector('.live-side'); if (n) side.replaceWith(n); } }   // the assignment's ticks and count
 }
@@ -2842,6 +2893,7 @@ document.addEventListener('input', e => {
   if (el.classList.contains('blank')) {
     document.querySelectorAll(`[data-mirror="${el.dataset.b}"]`).forEach(m => { m.textContent = el.value || '___'; });
     el.classList.remove('ok', 'bad');
+    { const c = current(); if (c) fxEdited(c.prob); }
     el.style.width = Math.max(6, el.value.length + 2) + 'ch';
     readFill(); save();
   }
