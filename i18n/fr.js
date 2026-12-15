@@ -3821,5 +3821,8 @@ export default {
   "hero.lookTip": "Ton apparence change quand tu progresses : fond, cadre et socle selon le Lv (10 · 25 · 50), étincelles pour les armes légendaires, couvre-chef pour les titres, nouvelles couleurs pour les trophées.",
   "hero.tr.lv8.d": "Atteindre le niveau 10",
   "hero.tr.lv16.d": "Atteindre le niveau 25",
-  "hero.tr.lvMax.d": "Atteindre le niveau 50"
+  "hero.tr.lvMax.d": "Atteindre le niveau 50",
+  "fx.close": "Fermer la leçon",
+  "fx.tabQ": "Problème et données",
+  "fx.fix": "Corriger"
 };

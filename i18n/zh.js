@@ -3821,5 +3821,8 @@ export default {
   "hero.lookTip": "变强后外观也会变化：按等级获得背景、边框和底座（Lv10、25、50），传说武器会闪光，称号带来头饰，奖杯带来新颜色。",
   "hero.tr.lv8.d": "达到 10 级",
   "hero.tr.lv16.d": "达到 25 级",
-  "hero.tr.lvMax.d": "达到 50 级"
+  "hero.tr.lvMax.d": "达到 50 级",
+  "fx.close": "关闭课程",
+  "fx.tabQ": "题目与数据",
+  "fx.fix": "改一改"
 };
