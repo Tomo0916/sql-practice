@@ -33,6 +33,12 @@ export function loadProgress() {
  * so neither overwrites the other. Solved problems and right answers are kept from both (the earliest wins);
  * counts take the larger number; drafts and the current place are this tab's.
  */
+/** XP of battles and tests (progress.xpx, ADR 0022) between two devices: every key, the larger value */
+export function mergeXpx(a, b) {
+  const out = {}, n0 = v => (Number.isFinite(+v) && +v > 0 ? Math.floor(+v) : 0);
+  [a, b].forEach(x => { if (x && typeof x === 'object') Object.entries(x).forEach(([k, v]) => { if (n0(v) > n0(out[k])) out[k] = n0(v); }); });
+  return out;
+}
 /** 確認テストの結果 (progress.ckHist): both lists, one entry per test taken, the last 30 */
 export const mergeCkHist = (a, b) => [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].filter(v => v && v.at).filter((v, i, all) => all.findIndex(z => z.at === v.at && z.code === v.code) === i).sort((p, q) => p.at - q.at).slice(-30);
 export function mergeProgress(stored, mine) {
@@ -86,6 +92,7 @@ export function mergeProgress(stored, mine) {
     if (x.joined || y.joined) w.joined = true; return w; });
   { const a = stored.qbAch || {}, b = mine.qbAch || {}; if (stored.qbAch || mine.qbAch) { out.qbAch = Object.assign({}, a, b); ['joined', 'top', 'mvp', 'done'].forEach(k => { out.qbAch[k] = uniq(a[k], b[k], 200); }); } }
   out.dex = union(stored.dex, mine.dex, (x, y) => Math.min(x, y));   // the monster book: met the earliest
+  if (stored.xpx || mine.xpx) out.xpx = mergeXpx(stored.xpx, mine.xpx);   // XP of battles and tests: every key, the larger (ADR 0022)
   out.dexBoss = union(stored.dexBoss, mine.dexBoss, (x, y) => Math.min(x, y));
   out.wrongAt = union(stored.wrongAt, mine.wrongAt, (x, y) => Math.max(x, y));
   out.exTry = union(stored.exTry, mine.exTry, (x, y) => ((y.at || 0) >= (x.at || 0) ? y : x));
@@ -100,7 +107,7 @@ export function mergeProgress(stored, mine) {
     const box = [...(stored.hero.box || []), ...(mine.hero.box || [])].filter(v => v && v.a).filter((v, i, all) => all.findIndex(z => z.at === v.at) === i).sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 5);
     if (box.length) out.hero = Object.assign({}, out.hero, { box });
   }
-  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk', 'pp'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
+  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk', 'pp', 'xpx'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
   if (!stored.qbSeen && !mine.qbSeen) delete out.qbSeen;
   out.drafts = mine.drafts || {};   // drafts belong to the tab (a removed draft must not come back)
   return out;

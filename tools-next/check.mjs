@@ -833,6 +833,37 @@ console.log('15c. Shorter joins');
   console.log(`   rank tests: ${RK.RK_CHAPTERS.length} subjects × ${RK.RK_TIERS.length} tiers, problems until the time is up; most pieces ${JSON.stringify(Object.fromEntries(Object.entries(maxPieces).map(([k, v]) => [k, `${v.beginner}/${v.intermediate}`])))}`);
 }
 
+/* ---------- 32. one growth (段階4, ADR 0022): XP from everything, only ever growing, the same on every device ---------- */
+{
+  const X = await import('../js/xp.js'), HE = await import('../js/hero.js'), ST = await import('../js/store.js');
+  console.log('32. one growth: XP and Lv (ADR 0022)');
+  // the curve: Lv 1 at 0, each step 20 more; the top is 50
+  if (X.lvOf(0).lv !== 1 || X.lvOf(79).lv !== 1 || X.lvOf(80).lv !== 2 || X.lvOf(X.xpAt(10)).lv !== 10 || X.lvOf(X.xpAt(10) - 1).lv !== 9 || X.lvOf(1e9).lv !== 50 || X.lvOf(1e9).need !== 0 || X.xpAt(50) !== 27440) err('xp: the Lv curve is wrong');
+  // what gives XP, worked out from the record
+  const p = { solved: { a: 1, b: 2, c: 3 }, wrong: { c: 1 }, pat: { 'x|y': { n: 5, ng: 2 } }, lessons: { select: { done: 1, ex: 1 } },
+    rank: { 'basics-beginner': { best: 70, hist: [{ s: 70, r: 'B', pass: 0 }] } }, hr: { ok: ['h1'] }, pz: { ok: ['p1', 'p2'] } };
+  const parts = X.xpParts(p);
+  if (parts.solve !== 3 * 10 + 2 * 5 || parts.review !== 3 * 8 || parts.exempt !== 50 || parts.rank !== 50 || parts.quest !== 60 || parts.battle !== 0 || parts.test !== 0) err('xp: the parts are wrong ' + JSON.stringify(parts));
+  // the ledger: filled from the records (also from before XP), written once, the larger wins between devices
+  const q = { qbAch: { joined: ['b1', 'b2'], done: ['b1'] }, ckHist: [{ at: 5, code: 'k', n: 10, ok: 5 }], sk: { s1: { end: 1, res: { s: 80 } }, try: { end: 1, res: { s: 100 } } }, pp: { p1: { end: 1, res: { s: 50 } }, p2: { res: { s: 90 } } } };
+  if (!X.xpLedger(q) || X.xpLedger(q)) err('xp: the ledger is not filled once');
+  if (JSON.stringify(q.xpx) !== JSON.stringify({ 'qb:b1': 30, 'qb:b2': 30, 'ck:5': 30, 'sk:s1': 120, 'pp:p1': 75 })) err('xp: the ledger is wrong ' + JSON.stringify(q.xpx));
+  const b = { id: 'b1', mode: 'solo', result: { people: [{ nick: 'aki', pts: 456 }] } };
+  if (X.xpOfBattle(b, 'aki') !== 30 + 45 || X.xpOfBattle(b, 'ben') !== 30 || !X.xpAdd(q, 'qb:b1', 75) || X.xpAdd(q, 'qb:b1', 40) || q.xpx['qb:b1'] !== 75 || X.xpAdd(q, 'bad key', 9) || X.xpAdd(q, 'qb:<b>', 9)) err('xp: a battle\'s XP or the ledger rules are wrong');
+  // the record grows on every device: lists cut short do not take XP away; two devices merge to the larger
+  const before = X.xpTotal(q); q.qbAch.joined = []; q.ckHist = [];
+  if (X.xpTotal(q) !== before) err('xp: cutting a list takes XP away');
+  const m = ST.mergeProgress({ xpx: { 'qb:a': 30, 'qb:b': 80 } }, { xpx: { 'qb:b': 50, 'ck:1': 60 } });
+  if (JSON.stringify(m.xpx) !== JSON.stringify({ 'qb:a': 30, 'qb:b': 80, 'ck:1': 60 })) err('xp: two devices do not merge to the larger ' + JSON.stringify(m.xpx));
+  // the hero's Lv is the XP's; backgrounds open by Lv and only open ones are shown to the class
+  const rich = { solved: Object.fromEntries(Array.from({ length: 400 }, (_, i) => ['s' + i, 1])) };
+  const h = HE.heroOf(rich), pub = HE.heroPublic(Object.assign({ hero: { bg: 'night' } }, rich));
+  if (h.lv !== X.lvOf(6000).lv || pub.bg !== 'night' || HE.heroPublic({ hero: { bg: 'legend' } }).bg !== 'none' || HE.heroClean({ bg: '<x>' }).bg !== 'none') err('xp: the hero\'s Lv or the backgrounds are wrong (Lv' + h.lv + ', ' + pub.bg + ')');
+  if (HE.BACKS.some((x, i) => i && x[1] <= HE.BACKS[i - 1][1]) || HE.BACKS[0][0] !== 'none' || HE.BACKS[0][1] !== 1 || HE.BACKS.some(x => x[1] > X.LV_MAX)) err('xp: the backgrounds must open one by one up to Lv 50');
+  if (!HE.earnedIds(h).includes('b:night') || HE.earnedIds(HE.heroOf({})).some(id => id.startsWith('lv:'))) err('xp: the news of Lv and backgrounds is wrong');
+  console.log(`   Lv 1–${X.LV_MAX} (Lv 10 at ${X.xpAt(10)} XP, Lv 50 at ${X.xpAt(50)}), ${HE.BACKS.length} backgrounds; 400 problems = Lv ${h.lv}`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');
@@ -1064,14 +1095,14 @@ const QB_TODAY = await (async () => { const QB = await import('../js/battle.js')
   // attack: any bigger form beats every material of a smaller one; Lv = the forms won (0–24)
   if (!(HE.atkOf({ form: 2, mat: 1 }) > HE.atkOf({ form: 1, mat: 4 }) && HE.atkOf({ form: 3, mat: 1 }) > HE.atkOf({ form: 2, mat: 4 })) || HE.atkOf({ form: 0, mat: 0 }) !== 0) err('hero: attack does not grow with the form first');
   { const h = HE.heroOf({ rank: { 'basics-intermediate': rec({ s: 70, r: 'B', pass: 0 }), 'join-advanced': rec({ s: 150, r: 'SS', pass: 0 }) } });
-    if (h.lv !== 5 || h.atk !== 25 + 120 || HE.LV_TOP !== 24) err('hero: the level or the attack is wrong (' + h.lv + ', ' + h.atk + ')');
+    if (h.forms !== 5 || h.lv !== 3 || h.xp.xp !== 250 || h.atk !== 25 + 120 || HE.FORMS_TOP !== 24 || HE.LV_TOP !== 50) err('hero: the forms, the XP level or the attack is wrong (' + h.forms + ', Lv' + h.lv + ', ' + h.atk + ')');   // XP: 中級 100 + 上級 150 (ADR 0022)
     const tr = HE.trophiesOf(h), ti = HE.titlesOf(h).map(x => x.id);
     if (!['firstWeapon', 'firstMid', 'firstGreat', 'firstMythril', 'firstLegend'].every(id => tr.includes(id)) || tr.includes('allWeapons') || tr.includes('qbJoin')) err('hero: the weapon trophies are wrong (' + tr + ')');
     if (!ti.includes('use_join') || !ti.includes('mas_join') || ti.includes('use_basics') || ti.includes('lv3')) err('hero: the titles are wrong (' + ti + ')');
     if (new Set(HE.TROPHIES.map(x => x[0])).size !== HE.TROPHIES.length || HE.TROPHIES.some(x => !HE.TROPHY_GROUPS.includes(x[2]))) err('hero: a trophy is twice, or in no group');
     // the class sees 24 digits (w3) and, for apps before the two ways, the old 8 (w)
     const pub = HE.heroPublic({ rank: { 'basics-intermediate': rec({ s: 70, r: 'B', pass: 0 }), 'join-advanced': rec({ s: 150, r: 'SS', pass: 0 }) } });
-    if (pub.w3 !== '010' + '000'.repeat(6) + '004' || pub.w !== '20000004' || pub.lv !== 5 || pub.h !== 'join') err('hero: the public weapons are wrong (' + pub.w3 + ' ' + pub.w + ')');
+    if (pub.w3 !== '010' + '000'.repeat(6) + '004' || pub.w !== '20000004' || pub.lv !== 3 || pub.h !== 'join') err('hero: the public weapons are wrong (' + pub.w3 + ' ' + pub.w + ')');
     const back = HE.weaponsFromCode(pub.w3);
     if (key(back.join) !== '3:4:004' || key(back.basics) !== '2:1:010' || key(HE.weaponsFromCode('9').basics) !== '0:0:000') err('hero: the 24 digits do not come back'); }
   // battles: from the class log (taken part, the outcome seen on any device), and a finished battle seen here
@@ -1094,7 +1125,7 @@ const QB_TODAY = await (async () => { const QB = await import('../js/battle.js')
   if (!bad || bad.t !== 'novice' || bad.lv !== 0 || bad.w3 !== '0'.repeat(24) || bad.tr !== 0 || bad.h !== null || bad.at !== 0 || bad.a !== HE.AV_TEMPLATES.knight) err('hero: a classmate\'s data is not made safe');
   if (HE.heroClean('x') !== null || HE.heroClean(null) !== null || HE.heroClean([1]) !== null) err('hero: something that is not a hero is shown');
   const good = HE.heroClean({ a: HE.AV_TEMPLATES.mage, t: 'use_join', lv: 4, w: '1234', tr: 7, h: 'join', at: 5 });   // from an app before the two ways: w only
-  if (good.w3 !== '100110111113' + '0'.repeat(12) || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 24) err('hero: a good hero is changed');
+  if (good.w3 !== '100110111113' + '0'.repeat(12) || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 50) err('hero: a good hero is changed');
   if (HE.heroClean({ w: '1234', w3: '1'.repeat(24) }).w3 !== '1'.repeat(24)) err('hero: the 24 digits do not win over the old 8');
   // the look between devices: the newer one wins; a device never drawn on takes the class's drawing; the teacher's reset comes through
   const p1 = { hero: { a: '', t: 'novice', at: 0 } };
