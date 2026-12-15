@@ -3021,7 +3021,9 @@ h1, h2, .brand-name, .hm-today .hm-what b, .btn-go { font-family: var(--display)
 .hm-stats .stat span { font-size: .78rem; color: var(--ink-3); }
 /* ---------- 段階3-2 (ADR 0021): the answer moment — each clause its color, a piece that lands, right (green, a small burst, N in a row) and wrong (coral, a little shake) ---------- */
 :root { --cl-select: #2f6feb; --cl-from: #0e8c7f; --cl-where: #7c4ddb; --cl-group: #b03a7a; --cl-order: #c25a00; --cl-join: #0b7fa3; --cl-change: #c0272d; }
-.ord-chip[class*=" cl-"] { border-color: var(--cl); background: color-mix(in srgb, var(--cl) 9%, var(--surface)); box-shadow: 0 2px 0 color-mix(in srgb, var(--cl) 45%, transparent); }
+/* 句の色は キーワードの文字だけ（ADR 0023、ユーザーの選択「案B」）: the piece itself stays plain */
+.ord-chip[class*=" cl-"] .tok-kw { color: var(--cl); }
+.ord-chip code .tok-str, .ord-chip code .tok-num, .ord-chip code .tok-fn { color: inherit; }
 .ord-chip.cl-select { --cl: var(--cl-select); } .ord-chip.cl-from { --cl: var(--cl-from); } .ord-chip.cl-where { --cl: var(--cl-where); } .ord-chip.cl-group { --cl: var(--cl-group); }
 .ord-chip.cl-order { --cl: var(--cl-order); } .ord-chip.cl-join { --cl: var(--cl-join); } .ord-chip.cl-change { --cl: var(--cl-change); }
 .ord-chip { min-height: 44px; transition: transform .08s, box-shadow .08s; }
@@ -3079,3 +3081,73 @@ h1, h2, .brand-name, .hm-today .hm-what b, .btn-go { font-family: var(--display)
 .hero-backs .hb.on { outline: 3px solid var(--accent); outline-offset: 1px; }
 .hero-backs .hb:disabled { cursor: not-allowed; filter: grayscale(1) opacity(.45); }
 .hero-backs .hb small { position: absolute; inset: auto 0 2px; font-size: .62rem; font-weight: 800; color: #fff; text-shadow: 0 1px 2px #000; }
+
+/* ---------- 問題画面 v2 (ADR 0023): focus mode — LeetCode-like halves on a computer, one column on a phone; the check and its answer at the bottom ---------- */
+body.focus .side-nav, body.focus .m-top, body.focus .tabbar, body.focus .foot, body.focus .nav-scrim { display: none !important; }
+body.focus .shell { grid-template-columns: minmax(0, 1fr); }
+.fx { display: flex; flex-direction: column; min-height: 100vh; background: var(--bg); }
+.fx-top { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 14px; padding: 10px 18px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.fx-x { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--ink-3); text-decoration: none; }
+.fx-x:hover { background: var(--bg); color: var(--ink); } .fx-x svg { width: 22px; height: 22px; }
+.fx-title { display: flex; flex-direction: column; min-width: 0; max-width: 300px; }
+.fx-title small { color: var(--ink-3); font-size: .76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-title b { font-family: var(--display); font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-steps { flex: 1; display: flex; justify-content: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.fx-step { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; border: 2px solid var(--line); background: var(--surface); color: var(--ink-3); font-size: .8rem; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.fx-step.solved { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
+.fx-step.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
+.fx-step.on.solved { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.fx-ck:empty { display: none; } .fx-ck svg { width: 14px; height: 14px; display: block; }
+.fx-xp { flex: none; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); font-size: .82rem; }
+.fx-xp b { font-family: var(--display); background: #ffd23f; color: #1d2033; border-radius: 8px; padding: 2px 8px; }
+.fx-xp .xp-track { width: 80px; height: 8px; } .fx-xp small { color: var(--accent-deep); font-weight: 800; }
+.fx-body { flex: 1; display: grid; grid-template-columns: minmax(360px, 42%) minmax(0, 1fr); min-height: 0; }
+.fx-left { background: var(--surface); border-right: 1px solid var(--line); min-width: 0; }
+.fx-left, .fx-right { position: sticky; top: 61px; height: calc(100vh - 61px); overflow-y: auto; }
+.fx-tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 4px; padding: 8px 16px 0; background: var(--surface); border-bottom: 1px solid var(--line); }
+.fx-tabs button { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border: 0; border-bottom: 3px solid transparent; background: none; font: inherit; font-weight: 700; color: var(--ink-3); cursor: pointer; }
+.fx-tabs button svg { width: 16px; height: 16px; }
+.fx-tabs button.on { color: var(--ink); border-bottom-color: var(--accent); }
+.fx-pane { padding: 18px 20px 28px; display: flex; flex-direction: column; gap: 14px; }
+.fx-pane > .card { border: 0; box-shadow: none; padding: 0; background: none; }
+.fx-pane .prob-text { font-family: var(--display); font-size: 1.25rem; line-height: 1.6; font-weight: 800; }
+.fx-point { display: flex; flex-direction: column; gap: 14px; }
+.fx-refs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fx-right { padding: 18px 24px 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fx-right > #ws-stage { flex: 1 0 auto; }
+/* the check: always at the same place at the bottom; what it said takes that place */
+.fx-right .editor-card > .actions { position: sticky; bottom: 0; z-index: 3; margin: 14px -18px -18px; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius, 16px) var(--radius, 16px); }
+.fx-right .actions .btn-run { order: 3; margin-left: auto; min-width: 200px; min-height: 50px; font-size: 1.05rem; box-shadow: 0 4px 0 var(--accent-deep); }
+.fx-right #ws-fb { position: sticky; bottom: 0; z-index: 5; margin: 0 -24px; }
+.fx-right #ws-fb:empty { display: none; }
+.fx-right #ws-fb .fb { border-radius: 0; border: 0; border-top: 3px solid; padding: 16px 24px 18px; align-items: center; animation: fxUp .22s ease-out; }
+.fx-right #ws-fb .fb.ok { border-top-color: var(--ok); } .fx-right #ws-fb .fb.bad { border-top-color: var(--bad); }
+.fx-right #ws-fb .fb-next { min-width: 180px; min-height: 50px; font-size: 1.05rem; font-family: var(--display); }
+.fx-right #ws-fb .fb.ok .fb-next { box-shadow: 0 4px 0 color-mix(in srgb, var(--ok) 60%, #000); }
+.btn-bad { background: var(--bad); color: #fff; box-shadow: 0 4px 0 color-mix(in srgb, var(--bad) 60%, #000); }
+.fx-right:has(#ws-fb .fb) .editor-card > .actions { visibility: hidden; }
+.fx-right #ws-res { order: 2; padding-bottom: 24px; }
+.fx-right #ws-fb { order: 3; margin-top: auto; }
+@keyframes fxUp { from { transform: translateY(40%); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fx-right #ws-fb .fb { animation: none; } }
+@media (max-width: 1100px) { .fx-title { display: none; } }
+/* a phone or a narrow window: one column, the bars fixed at the bottom */
+@media (max-width: 860px) {
+  .fx-top { gap: 8px; padding: 8px 10px; }
+  .fx-xp .xp-track, .fx-xp small { display: none; }
+  .fx-step { padding: 0; width: 100%; min-width: 22px; height: 10px; border: 0; background: var(--line); border-radius: 5px; flex: 1; }
+  .fx-step .fx-sl, .fx-step .fx-ck { display: none; }
+  .fx-step.solved, .fx-step.on.solved { background: var(--ok); } .fx-step.on { background: var(--accent); }
+  .fx-steps { gap: 4px; }
+  .fx-body { display: block; }
+  .fx-left, .fx-right { position: static; height: auto; overflow: visible; }
+  .fx-left { border-right: 0; }
+  .fx-pane { padding: 14px 16px 6px; }
+  .fx-right { padding: 12px 14px 120px; }
+  .fx-right .editor-card > .actions { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(0,0,0,.06); }
+  .fx-right .actions .btn-run { flex: 1; min-width: 0; }
+  .fx-right .actions .hint-key { display: none; }
+  .fx-right #ws-fb { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; max-height: 70vh; overflow-y: auto; }
+  .fx-right #ws-fb .fb { flex-wrap: wrap; padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); }
+  .fx-right #ws-fb .fb-next { width: 100%; }
+}

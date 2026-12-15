@@ -3822,5 +3822,8 @@ export default {
   "hero.lookTip": "Your look changes as you grow: a background, frame and stand by Lv (10 · 25 · 50), sparkles for legendary weapons, headgear for titles, new colours for trophies.",
   "hero.tr.lv8.d": "Reach level 10",
   "hero.tr.lv16.d": "Reach level 25",
-  "hero.tr.lvMax.d": "Reach level 50"
+  "hero.tr.lvMax.d": "Reach level 50",
+  "fx.close": "Close the lesson",
+  "fx.tabQ": "Problem & data",
+  "fx.fix": "Fix it"
 };

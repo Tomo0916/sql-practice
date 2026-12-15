@@ -3821,5 +3821,8 @@ export default {
   "hero.lookTip": "Penampilanmu berubah saat makin kuat: latar, bingkai, dan alas sesuai Lv (10 · 25 · 50), kilau untuk senjata legendaris, hiasan kepala untuk gelar, warna baru untuk trofi.",
   "hero.tr.lv8.d": "Mencapai level 10",
   "hero.tr.lv16.d": "Mencapai level 25",
-  "hero.tr.lvMax.d": "Mencapai level 50"
+  "hero.tr.lvMax.d": "Mencapai level 50",
+  "fx.close": "Tutup pelajaran",
+  "fx.tabQ": "Soal & data",
+  "fx.fix": "Perbaiki"
 };

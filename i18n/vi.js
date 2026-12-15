@@ -3821,5 +3821,8 @@ export default {
   "hero.lookTip": "Ngoại hình thay đổi khi bạn lớn mạnh: nền, khung và bệ theo Lv (10 · 25 · 50), lấp lánh với vũ khí huyền thoại, mũ theo danh hiệu, màu mới theo cúp.",
   "hero.tr.lv8.d": "Đạt cấp 10",
   "hero.tr.lv16.d": "Đạt cấp 25",
-  "hero.tr.lvMax.d": "Đạt cấp 50"
+  "hero.tr.lvMax.d": "Đạt cấp 50",
+  "fx.close": "Đóng bài học",
+  "fx.tabQ": "Đề bài và dữ liệu",
+  "fx.fix": "Sửa lại"
 };
