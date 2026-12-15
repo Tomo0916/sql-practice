@@ -1693,6 +1693,25 @@ console.log('25. ADR: the code of every adopted decision is still there (docs/ad
   console.log(`   ${files.length} ADRs, ${n} checks`);
 }
 
+console.log('31. 画面を整理する: the five places, and the colors set in one place (ADR 0021)');
+{
+  const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  const nav = st.slice(st.indexOf('function navItems()'), st.indexOf('\n}\n', st.indexOf('function navItems()')));
+  const keys = [...nav.matchAll(/\['([a-z]+)', (?:'#\/|groupHref|qbLive)/g)].map(m => m[1]);
+  if (keys.join() !== 'home,learn,tests,play,ref') err(`menu: the places are ${keys.join()} (want home, learn, tests, play, ref)`);
+  // a page that left the menu still belongs to one of the places (so the menu shows where you are)
+  const nv = st.slice(st.indexOf('function navOf(r)'), st.indexOf('\n}\n', st.indexOf('function navOf(r)')));
+  [['live', 'home'], ['explain', 'home'], ['hero', 'play'], ['mastery', 'learn'], ['py', 'learn'], ['quick', 'tests']].forEach(([v, place]) => { if (!new RegExp(`r\\.view === '${v}'[^\\n]*return '${place}'`).test(nv)) err(`menu: the page ${v} does not belong to ${place}`); });
+  if (!/groupOf\(r\.view\) === 'exam'\) return 'tests'/.test(nv)) err('menu: 試験対策 is not under テスト');
+  if (/data-mode-set|getMode\(\) === 'adv' \? 'adv'/.test(st)) err('look: the ふつう／冒険 switch is back');
+  // the colors: --bg and --accent are set only at the top (light), in the dark theme and in the night sky of the adventure look
+  const topEnd = css.indexOf('}', css.indexOf(':root {'));
+  const sets = [...css.matchAll(/--(?:bg|accent):/g)].map(m => { const open = css.lastIndexOf('{', m.index); return { at: m.index, sel: css.slice(css.lastIndexOf('}', open) + 1, open).replace(/\/\*[\s\S]*?\*\//g, '').trim() }; });
+  const bad = sets.filter(x => !(x.at < topEnd || /prefers-color-scheme: dark|\[data-theme="dark"\]|\[data-mode="adv"\]/.test(x.sel) || /prefers-color-scheme: dark/.test(css.slice(css.lastIndexOf('@media', x.at), x.at))));
+  if (bad.length) err(`look: the colors are set again later in css/app.css (${bad.map(x => x.sel.slice(0, 40)).join(' | ')}) — set them once at the top`);
+  console.log(`   ${keys.length} places, ${sets.length} color sets (light · dark · night sky)`);
+}
+
 console.log('30. 紙テストの問題を配信 (paper.js, ADR 0019)');
 {
   const PP = await import('../js/paper.js'), { ALL_TABLES } = await import('../js/datasets.js'), { mergeProgress } = await import('../js/store.js');
@@ -1750,7 +1769,7 @@ console.log('29. テストを1つに: every test in one shape (tests.js, the pag
   if (/Store\.set\(CHECK_HISTORY/.test(st)) err('tests: 確認テスト results are kept in this browser only (not in the record)');
   // the menu: one place for the tests, and no other menu item shows the name of a test (#111 had renamed 先生の説明 to 理解テスト)
   const items = [...st.matchAll(/\['([a-z]+)', [^\]]*?'((?:nav|hm|rk|ex|xt|ck|lv|sk|qk)\.[A-Za-z]+)'(?:, [^\]]*)?\]/g)].map(m => ({ k: m[1], key: m[2] }));
-  const nav = items.filter(x => ['home', 'hero', 'learn', 'tests', 'py', 'live', 'explain', 'review', 'ref', 'exam'].includes(x.k));
+  const nav = items.filter(x => ['home', 'hero', 'learn', 'tests', 'play', 'py', 'live', 'explain', 'review', 'ref', 'exam'].includes(x.k));
   if (!nav.some(x => x.k === 'tests' && x.key === 'nav.tests')) err('tests: the menu has no テスト');
   if (nav.some(x => x.k === 'rank')) err('tests: ランクテスト is a menu item of its own again (it is inside テスト)');
   const names = new Set(TT.TEST_KINDS.map(t => dict.ja[t.name]));

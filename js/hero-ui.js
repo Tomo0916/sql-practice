@@ -57,8 +57,7 @@ export function heroHTML() {
   const shelf = win(`${H('hero.trophies')} <small>${tr.length} / ${TROPHIES.length}</small>`, TROPHY_GROUPS.map(g => { const list = TROPHIES.filter(x => x[2] === g);
       return `<h3 class="hero-trg">${H('hero.grp.' + g)} <small>${list.filter(([id]) => tr.includes(id)).length} / ${list.length}</small></h3><ul class="hero-tr">${list.map(([id, tier]) => { const ok = tr.includes(id);
       return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
-  return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p>
-      <p class="hero-mode small"><span class="muted">${H(getMode() === 'adv' ? 'mode.tip' : 'mode.tryAdv')}</span> ${modeBtnHTML(L(), 'btn')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
+  return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
     <div class="hero-grid">${status}${quest}</div>${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
 }
 
