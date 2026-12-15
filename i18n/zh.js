@@ -3786,5 +3786,6 @@ export default {
   "hm.liveMeta": "今天课堂的课程",
   "hm.reviewMeta": "今天要再做一次的题目",
   "hm.lessonN": "第 {n} 课",
-  "tt.certsSub": "考 SQL 的 IT 资格及备考方法（打开其他网站）。"
+  "tt.certsSub": "考 SQL 的 IT 资格及备考方法（打开其他网站）。",
+  "fb.combo": "连续 {n} 题！"
 };

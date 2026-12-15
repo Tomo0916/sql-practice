@@ -3020,3 +3020,27 @@ h1, h2, .brand-name, .hm-today .hm-what b, .btn-go { font-family: var(--display)
 .hm-stats .stat { display: flex; flex-direction: column; align-items: center; }
 .hm-stats .stat b { font-size: 1.3rem; display: inline-flex; align-items: center; gap: 4px; }
 .hm-stats .stat span { font-size: .78rem; color: var(--ink-3); }
+/* ---------- 段階3-2 (ADR 0021): the answer moment — each clause its color, a piece that lands, right (green, a small burst, N in a row) and wrong (coral, a little shake) ---------- */
+:root { --cl-select: #2f6feb; --cl-from: #0e8c7f; --cl-where: #7c4ddb; --cl-group: #b03a7a; --cl-order: #c25a00; --cl-join: #0b7fa3; --cl-change: #c0272d; }
+.ord-chip[class*=" cl-"] { border-color: var(--cl); background: color-mix(in srgb, var(--cl) 9%, var(--surface)); box-shadow: 0 2px 0 color-mix(in srgb, var(--cl) 45%, transparent); }
+.ord-chip.cl-select { --cl: var(--cl-select); } .ord-chip.cl-from { --cl: var(--cl-from); } .ord-chip.cl-where { --cl: var(--cl-where); } .ord-chip.cl-group { --cl: var(--cl-group); }
+.ord-chip.cl-order { --cl: var(--cl-order); } .ord-chip.cl-join { --cl: var(--cl-join); } .ord-chip.cl-change { --cl: var(--cl-change); }
+.ord-chip { min-height: 44px; transition: transform .08s, box-shadow .08s; }
+.ord-chip:active { transform: translateY(2px); box-shadow: none; }
+.ord-ans li { animation: pin .16s ease-out; }
+.ord-ans.bad { border-color: var(--bad); border-style: solid; animation: shake .38s ease-in-out; }
+@keyframes pin { from { transform: translateY(6px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shake { 0%, 100% { transform: none; } 20% { transform: translateX(-6px); } 40% { transform: translateX(6px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(3px); } }
+.fb.ok { position: relative; }
+.fb.ok.fresh { animation: okpop .35s ease-out; }
+@keyframes okpop { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: none; } }
+.fb-spark { position: absolute; inset: 0; pointer-events: none; }
+.fb-spark i { position: absolute; width: 9px; height: 9px; border-radius: 50%; animation: spark .75s ease-out both; }
+.fb-spark i:nth-child(1) { left: 6%; top: -6px; background: #ffd23f; } .fb-spark i:nth-child(2) { left: 28%; top: -10px; background: var(--cl-select); border-radius: 2px; animation-delay: .06s; }
+.fb-spark i:nth-child(3) { left: 60%; top: -8px; background: var(--bad); animation-delay: .12s; } .fb-spark i:nth-child(4) { left: 86%; top: -4px; background: var(--cl-where); border-radius: 2px; animation-delay: .04s; }
+.fb-spark i:nth-child(5) { right: -4px; top: 55%; background: var(--ok); animation-delay: .18s; } .fb-spark i:nth-child(6) { left: -4px; top: 50%; background: #ffd23f; animation-delay: .1s; }
+@keyframes spark { 0% { transform: scale(0); opacity: 0; } 40% { transform: scale(1.25); opacity: 1; } 100% { transform: scale(0) translateY(-8px); opacity: 0; } }
+.fb-combo { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 700; color: #7a4a00; background: #fff1d6; padding: 2px 9px; border-radius: 99px; vertical-align: middle; }
+.fb-combo svg { color: #e08a00; }
+@media (prefers-reduced-motion: reduce) { .ord-ans li, .ord-ans.bad, .fb.ok.fresh, .fb-spark i { animation: none !important; } .fb-spark { display: none; } }
+@media (max-width: 560px) { .fb { flex-wrap: wrap; } .fb .fb-body { flex: 1 1 calc(100% - 60px); } .fb .fb-next { width: 100%; } }

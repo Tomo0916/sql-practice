@@ -50,7 +50,7 @@ import { levelProfile } from './quick.js';
 import { CLAUSES, CQ_SETS, KW, CQ_N, CQ_BASIC, CQ_EXAMPLE, BLANK, CHAPTER_QUIZ, cqQuiz, cqRecord } from './clauses.js';
 import { quickOn, quickProblems, quickPhase, passOf, spanText, limitSecOf, shapeSlots, shapeCountSlots, slotProblems, kindsOf, levelFor } from './quick.js';
 import { checkSetupHTML, installCheckUI } from './check-ui.js';
-import { ORD_GROUPS, ordContext, pieceGroup } from './ordgroup.js';
+import { ORD_GROUPS, ordContext, pieceGroup, clauseOf } from './ordgroup.js';
 import { installHr, hrRoute, hrHTML, hrMount, hrActions } from './hr-ui.js';
 import { installPz, pzRoute, pzHTML, pzMount, pzActions } from './pz-ui.js';
 import { installMap, learnView, learnViewSegHTML, mapPageHTML, mapMount, mapActions } from './map-ui.js';
@@ -2253,7 +2253,8 @@ const groupsOf = (task, prob) => {
   const gs = ORD_GROUPS.map(key => ({ key, items: task.chunks.filter(c => pieceGroup(c.text, ctx) === key) })).filter(g => g.items.length);
   return gs.length > 1 ? gs : null;
 };
-const chipBtn = c => `<button class="ord-chip" data-act="place" data-id="${c.id}"><code>${highlightSQL(c.text)}</code></button>`;
+const clCls = text => (clauseOf(text) ? ` cl-${clauseOf(text)}` : '');   // the clause's color (ADR 0021)
+const chipBtn = c => `<button class="ord-chip${clCls(c.text)}" data-act="place" data-id="${c.id}"><code>${highlightSQL(c.text)}</code></button>`;
 function orderHTML(prob) {
   const task = S.engine.orderTask(prob);
   if (!task) return writeHTML(prob);
@@ -2264,7 +2265,7 @@ function orderHTML(prob) {
   return `<section class="card editor-card order ${task.fine ? 'fine' : ''} ${rk ? 'rk-order' : ''}">
       <div class="ord-label">${H('order.answer')}</div>
       ${task.fixed ? `<div class="ord-fixed"><code>${highlightSQL(task.fixed)}</code></div>` : ''}
-      <ol class="ord-ans ${run && run.grade && run.grade.ok ? 'ok' : ''}" aria-live="polite">${placed.length ? placed.map((id, i) => `<li><button class="ord-chip placed" data-act="unplace" data-id="${id}" aria-label="${esc(T('order.remove'))}"><span class="ord-n">${i + 1}</span><code>${highlightSQL(byId[id].text)}</code>${I.x}</button></li>`).join('') : `<li class="ord-empty">${H('order.empty')}</li>`}</ol>
+      <ol class="ord-ans ${run && run.grade && run.grade.ok ? 'ok' : run && run.sql && S.justRan === prob.id ? 'bad' : ''}" aria-live="polite">${placed.length ? placed.map((id, i) => `<li><button class="ord-chip placed${clCls(byId[id].text)}" data-act="unplace" data-id="${id}" aria-label="${esc(T('order.remove'))}"><span class="ord-n">${i + 1}</span><code>${highlightSQL(byId[id].text)}</code>${I.x}</button></li>`).join('') : `<li class="ord-empty">${H('order.empty')}</li>`}</ol>
       <div class="ord-label">${H('order.pool')}</div>
       <div class="ord-pool ${grouped ? 'grouped' : ''}">${grouped ? grouped.map(g => `<div class="ord-grp"><small class="ord-grp-h">${H('order.g.' + g.key)}</small><div class="ord-grp-items">${g.items.filter(c => !placed.includes(c.id)).map(chipBtn).join('') || '<span class="muted small">—</span>'}</div></div>`).join('') : pool.map(chipBtn).join('') || `<span class="muted small">${H('order.allUsed')}</span>`}</div>
       ${rk ? '' : `${task.fine ? `<p class="ord-level">${H('order.fine')}</p>` : ''}<p class="muted small">${H('order.tip')} ${H('order.dragTip')}</p>`}
@@ -2304,7 +2305,8 @@ function feedbackHTML(prob) {
     }
     else if (!isLast) next = `<a class="btn btn-ok fb-next" href="#/l/${prob.lesson}/${prob.idx + 1}">${H('btn.next')}${I.next}</a>`;
     else { const nl = LESSONS[LESSON_BY_KEY[prob.lesson].index + 1]; if (nl) next = `<a class="btn btn-ok fb-next" href="#/l/${nl.key}/0">${H('btn.nextLesson')}${I.next}</a>`; }
-    return `<div class="fb ok" role="status"><div class="fb-icon">${I.check}</div><div class="fb-body"><h3>${H('fb.correct')}</h3><p>${run.lessonDone ? bi('lesson.done') : bi('fb.correctSub')}</p>${altsHTML(prob, true, run.sql)}</div>${next}</div>`;
+    const fresh = S.okAt && Date.now() - S.okAt < 1500;   // only just answered: the little burst (not on every redraw)
+    return `<div class="fb ok ${fresh ? 'fresh' : ''}" role="status">${fresh ? '<span class="fb-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : ''}<div class="fb-icon">${I.check}</div><div class="fb-body"><h3>${H('fb.correct')}${S.combo >= 2 ? ` <span class="fb-combo">${I.bolt}${H('fb.combo', { n: S.combo })}</span>` : ''}</h3><p>${run.lessonDone ? bi('lesson.done') : bi('fb.correctSub')}</p>${altsHTML(prob, true, run.sql)}</div>${next}</div>`;
   }
   const title = run.error && (prob.stage === 'write' || prob.stage === 'demo') ? T('fb.error') : T('fb.notYet');
   const raw = run.error && !(run.dx || []).length ? `<pre class="errmsg">${esc(run.error.message)}</pre>` : '';
@@ -2430,6 +2432,7 @@ function evaluate(prob, sql, extra) {
 /** progress, streak, review and class log after a check */
 function record(prob, ok, run, sql) {
   const empty = run.error && run.error.code === 'empty';
+  if (!empty) { S.combo = ok ? (S.combo || 0) + 1 : 0; S.justRan = prob.id; S.okAt = ok ? Date.now() : 0; }   // 正解の連続 and the moment of the answer (ADR 0021)
   const typo = !!((prob.typed || prob.stage === 'write') && run.error && !empty);   // the same rule in every test: an SQL that does not run is not an answer (fix it and run again)
   if (ok && !empty) dataSolved(prob);
   if (!empty && prob.quick) {   // the quick test: retry until right; the class log tells the teacher who has finished

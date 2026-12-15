@@ -3786,5 +3786,6 @@ export default {
   "hm.liveMeta": "Bài học của buổi học hôm nay",
   "hm.reviewMeta": "Bài cần làm lại hôm nay",
   "hm.lessonN": "Bài {n}",
-  "tt.certsSub": "Các chứng chỉ IT có SQL và cách ôn (mở trang khác)."
+  "tt.certsSub": "Các chứng chỉ IT có SQL và cách ôn (mở trang khác).",
+  "fb.combo": "{n} câu liên tiếp!"
 };
