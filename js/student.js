@@ -65,7 +65,7 @@ import { installSkill, skillHTML, skAnswer, skPick, skillActions, skCanResume } 
 import { installSync, syncClass, syncSoon, syncFresh, syncOwner } from './sync.js';
 import { exDone, exMark, isExRow } from './exempt.js';
 import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
-import { getMode } from './ui.js';
+import { getMode, nightPage } from './ui.js';
 import { raidSkin } from './raid.js';
 
 const S = {
@@ -263,6 +263,7 @@ function saveDraft() {
 startIconizer();
 function render() {
   shownHash = location.hash;   // the page on screen (also after a history.pushState)
+  nightPage(navOf(S.route) === 'play');   // the night sky: battle and adventure only (ADR 0021)
   applySettings(S.settings, htmlLang(L()));
   if (S.asgRun && !location.hash.startsWith(S.asgRun.prefix)) S.asgRun = null;   // left the page of a sent item
   if (S.klass) asgSync();
