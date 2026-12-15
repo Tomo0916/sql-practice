@@ -41,3 +41,10 @@ export function wordGroup(word, ctx) {
 }
 /** the group of a piece: its first word */
 export const pieceGroup = (text, ctx) => wordGroup(String(text).trim().split(/\s+/)[0], ctx);
+
+/** the clause a piece starts (段階3, ADR 0021): its color on screen — SELECT blue, FROM green, WHERE (AND・OR) purple,
+ *  GROUP BY・HAVING magenta, ORDER BY・LIMIT orange, JOIN teal, INSERT・UPDATE・DELETE red; anything else (a column, a value) none */
+const CLAUSE = { SELECT: 'select', DISTINCT: 'select', FROM: 'from', WHERE: 'where', AND: 'where', OR: 'where', NOT: 'where', GROUP: 'group', HAVING: 'group', ORDER: 'order', LIMIT: 'order', OFFSET: 'order',
+  JOIN: 'join', INNER: 'join', LEFT: 'join', RIGHT: 'join', ON: 'join', INSERT: 'change', INTO: 'change', VALUES: 'change', UPDATE: 'change', SET: 'change', DELETE: 'change', WITH: 'from', UNION: 'select' };
+export const CLAUSES = ['select', 'from', 'where', 'group', 'order', 'join', 'change'];
+export const clauseOf = text => CLAUSE[String(text).trim().split(/[\s(]+/)[0].toUpperCase()] || '';

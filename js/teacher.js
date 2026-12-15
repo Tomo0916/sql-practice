@@ -123,6 +123,12 @@ function render() {
   if (v === 'test' && S.engine) document.title = `${S.test.title || t('test.headingDefault', S.test.tlang)} (${S.test.code})`;
 }
 /* ---------- the frame: a side menu (the pages; the open class and its tabs), a top bar on phones ---------- */
+/* 段階3 (ADR 0021): the class's pages in three places — 授業 (in class), 課題とテスト (what is sent), 分析 (how the class is doing).
+ * Each place keeps its pages as tabs; the address of a page is the same as before (#/c/<id>/<tab>). */
+const CLASS_GROUPS = [['lesson', I.bolt, 'tc.gLesson', ['live', 'quick', 'battle', 'explain', 'assign']], ['work', I.inbox, 'tc.gWork', ['send', 'tests']], ['data', I.check, 'tc.gData', ['board', 'mistakes', 'members']]];
+const groupOfTab = k => (CLASS_GROUPS.find(g => g[3].includes(k)) || CLASS_GROUPS[0]);
+const TC_LAST = 'sqln.tcLast';   // the page last opened in each place (this browser)
+const groupHrefTc = (c, g) => { const last = Store.get(TC_LAST, {})[g[0]]; return `#/c/${c.id}/${g[3].includes(last) ? last : g[3][0]}`; };
 const CLASS_TABS = [['live', I.bolt, 'tc.tabLive'], ['send', I.inbox, 'tc.tabSend'], ['tests', I.medal, 'tc.tabTests'], ['quick', I.timer, 'tc.tabQuick'], ['board', I.check, 'tc.tabBoard'], ['assign', I.gear, 'tc.tabSettings'], ['explain', I.present, 'ex.tc.tab'], ['battle', I.trophy, 'qb.tab'], ['mistakes', I.eye, 'tc.tabMistakes'], ['members', I.users, 'tc.tabMembers']];
 function headerHTML() {
   const v = S.route.view, c = v === 'class' ? S.klass : null;
@@ -131,7 +137,7 @@ function headerHTML() {
     <a class="brand" href="#/"><span class="brand-mark">SQL</span><span class="brand-name">SQL Practice</span><span class="brand-tag">${H('tc.badge')}</span></a>
     <nav>
       ${item('#/', v === 'home', I.users, 'tc.classes')}
-      ${c ? `<div class="side-sub"><b>${esc(c.name)}</b>${CLASS_TABS.map(([k, ic, lab]) => item(`#/c/${c.id}/${k}`, S.route.tab === k, ic, lab)).join('')}</div>` : ''}
+      ${c ? `<div class="side-sub"><b>${esc(c.name)}</b>${CLASS_GROUPS.map(g => item(groupHrefTc(c, g), groupOfTab(S.route.tab)[0] === g[0], g[1], g[2])).join('')}</div>` : ''}
       <hr>
       ${item('#/test', v === 'test', I.paper, 'tc.test')}
       ${item('#/book', v === 'book', I.words, 'book.nav')}
@@ -203,7 +209,8 @@ function classHTML() {
   if (!c) return `<div class="loading"><div><div class="spinner"></div>${H('misc.loading')}</div></div>`;
   document.title = `${c.name} · SQL Practice`;
   const tab = S.route.tab;
-  const tabs = CLASS_TABS;
+  const grp = groupOfTab(tab), tabs = grp[3].map(k => CLASS_TABS.find(t => t[0] === k));
+  { const last = Store.get(TC_LAST, {}); if (last[grp[0]] !== tab) Store.set(TC_LAST, Object.assign(last, { [grp[0]]: tab })); }
   let body = '';
   if (tab === 'assign') body = assignHTML(c);
   else if (tab === 'send' || tab === 'tests') body = sendHTML(c);
@@ -228,6 +235,7 @@ function classHTML() {
         <button class="btn btn-ghost btn-sm" data-act="toggleOpen">${I.lock}${H(c.open ? 'tc.close' : 'tc.reopen')}</button>
       </div>
     </section>
+    <nav class="tc-places" aria-label="${esc(c.name)}">${CLASS_GROUPS.map(g => `<a href="${groupHrefTc(c, g)}" class="${g === grp ? 'on' : ''}" ${g === grp ? 'aria-current="page"' : ''}>${g[1]}${H(g[2])}${g[0] === 'lesson' && (quickOn(c) || liveOn(c)) && g !== grp ? '<i class="live-dot"></i>' : ''}</a>`).join('')}</nav>
     <nav class="tabs" role="tablist">${tabs.map(([k, ic, lab]) => `<a role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" href="#/c/${c.id}/${k}">${ic}${H(lab)}${k === 'quick' && quickOn(c) ? '<i class="live-dot"></i>' : ''}</a>`).join('')}</nav>
     <div id="tab-body">${body}</div>
   </main>`;

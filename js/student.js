@@ -24,12 +24,12 @@ import { isQuestRow, questsFromRows, questRowsMissing } from './questlog.js';
 import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext, isAsRow } from './assign.js';
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
-import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
+import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap, xpBarHTML } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installTests, testsHTML, testsMore } from './tests-ui.js';
 import { ASG_KIND, resultHeadHTML } from './tests.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
-import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
+import { installBattle, battleHTML, battleBannerHTML, battleCurrent, qbOf, qbPhase, qbAnswer, qbFeedbackHTML, battleApply, battleLive, battleLists, retryOf, retryStart, plRowHTML, RETRY_BAD, retryDone } from './battle-ui.js';
 import { qbAchFromRows } from './battle.js';
 import { navFoldHTML, modeBtnHTML, modeSegHTML, lessonPickHTML, lessonGroups, pyDescHTML, highlightPy, countPickHTML, choiceHTML, answerTextHTML, I, startIconizer, applySettings, langSelect, langOptions, highlightSQL, highlightDiff, gridHTML, problemHTML, lessonTitle, lessonTitleHTML, themeName, themeHTML, syntaxHint, withGloss, toast, copyText, modal, closeModal, GLOSS_KEYS } from './ui.js';
 import { orderStripHTML, joinHTML, drawJoinLines, STEP_TO_KIND } from './viz.js';
@@ -50,7 +50,7 @@ import { levelProfile } from './quick.js';
 import { CLAUSES, CQ_SETS, KW, CQ_N, CQ_BASIC, CQ_EXAMPLE, BLANK, CHAPTER_QUIZ, cqQuiz, cqRecord } from './clauses.js';
 import { quickOn, quickProblems, quickPhase, passOf, spanText, limitSecOf, shapeSlots, shapeCountSlots, slotProblems, kindsOf, levelFor } from './quick.js';
 import { checkSetupHTML, installCheckUI } from './check-ui.js';
-import { ORD_GROUPS, ordContext, pieceGroup } from './ordgroup.js';
+import { ORD_GROUPS, ordContext, pieceGroup, clauseOf } from './ordgroup.js';
 import { installHr, hrRoute, hrHTML, hrMount, hrActions } from './hr-ui.js';
 import { installPz, pzRoute, pzHTML, pzMount, pzActions } from './pz-ui.js';
 import { installMap, learnView, learnViewSegHTML, mapPageHTML, mapMount, mapActions } from './map-ui.js';
@@ -65,7 +65,8 @@ import { installSkill, skillHTML, skAnswer, skPick, skillActions, skCanResume } 
 import { installSync, syncClass, syncSoon, syncFresh, syncOwner } from './sync.js';
 import { exDone, exMark, isExRow } from './exempt.js';
 import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
-import { getMode } from './ui.js';
+import { getMode, nightPage } from './ui.js';
+import { xpTotal, xpLedger } from './xp.js';
 import { raidSkin } from './raid.js';
 
 const S = {
@@ -263,6 +264,8 @@ function saveDraft() {
 startIconizer();
 function render() {
   shownHash = location.hash;   // the page on screen (also after a history.pushState)
+  nightPage(navOf(S.route) === 'play');   // the night sky: battle and adventure only (ADR 0021)
+  if (S.progress && xpLedger(S.progress)) save();   // XP of battles and tests, also from before XP (ADR 0022)
   applySettings(S.settings, htmlLang(L()));
   if (S.asgRun && !location.hash.startsWith(S.asgRun.prefix)) S.asgRun = null;   // left the page of a sent item
   if (S.klass) asgSync();
@@ -293,12 +296,13 @@ function render() {
   else if (r.view === 'dialects') { body = `<main class="wrap">${dialectsHTML(L())}</main>`; document.title = `${T('nav.dialects')} · SQL Practice`; }
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
   else body = homeHTML();
-  const grp = groupOf(r.view);
+  const tk = tabKey(r), grp = tk && groupOf(tk);
   if (grp && !r.id && !r.mock) {
-    body = body.replace(/^\s*(<main[^>]*>)/, `$1${subTabsHTML(r.view)}`);
-    const last = Store.get(NAV_LAST, {}); if (last[grp] !== r.view) Store.set(NAV_LAST, Object.assign(last, { [grp]: r.view }));
+    body = body.replace(/^\s*(<main[^>]*>)/, `$1${subTabsHTML(tk)}`);
+    const last = Store.get(NAV_LAST, {}); if (last[grp] !== tk) Store.set(NAV_LAST, Object.assign(last, { [grp]: tk }));
   }
   document.body.classList.remove('nav-open');
+  document.body.classList.toggle('focus', r.view === 'lesson');   // 問題画面 v2: no app menu (ADR 0023)
   app.innerHTML = `<div class="shell">${head}<div class="shell-main">${quickBannerHTML()}${liveBannerHTML()}${battleBannerHTML()}${body}${exBackHTML()}${footerHTML()}</div></div>${tabbarHTML()}`;
   mountWorkspace();
   if (!(r.view === 'hero' && r.sub === 'edit')) editLeave();
@@ -315,17 +319,21 @@ function render() {
 /* ---------- the frame: a side menu (computers), a top bar and a tab bar (phones) ---------- */
 /** which menu item a page belongs to */
 const TEST_VIEWS = ['rank', 'exempt', 'skill', 'paper', 'check', 'level'];
-function navOf(r) {
-  if (r.view === 'home') return 'home';
-  if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind))) return 'tests';   // every test is under テスト
-  if (r.view === 'session') return r.kind === 'review' ? 'review' : r.kind === 'battle' ? 'battle' : 'learn';
-  if (r.view === 'mastery' || r.view === 'problems') return 'review';
+/** the page's key among the tabs of a place (NAV_GROUPS): the battle is a session; a Python lesson has no tabs */
+const tabKey = r => (r.view === 'session' && r.kind === 'battle' ? 'battle' : r.view === 'py' && (r.key || r.err) ? null : r.view === 'hero' && r.sub ? null : r.view);
+function navOf(r) {   // which of the five places a page belongs to
+  if (r.view === 'home' || r.view === 'live' || r.view === 'explain') return 'home';
+  if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind)) || groupOf(r.view) === 'exam') return 'tests';   // every test, and 試験対策
+  if (r.view === 'hero' || (r.view === 'session' && r.kind === 'battle')) return 'play';
+  if (r.view === 'session' || r.view === 'mastery' || r.view === 'problems' || r.view === 'py') return 'learn';
   if (['learn', 'lesson', 'lecture', 'basics', 'clauses', 'practice', 'solved'].includes(r.view)) return 'learn';
   return groupOf(r.view) || r.view;
 }
 /* menu items that hold several pages (調べる, 試験対策): one item in the menu, the pages as tabs at the top of each;
  * the item opens the page used last */
-const NAV_GROUPS = {
+const NAV_GROUPS = {   // the tabs at the top of a place's pages (段階3: 学ぶ = SQL・Python・復習, バトル／冒険 = バトル・冒険)
+  learn: [['learn', 'nav.sql'], ['py', 'nav.python'], ['mastery', 'nav.review']],
+  play: [['battle', 'qb.tab'], ['hero', 'nav.hero']],
   ref: [['words', 'nav.words'], ['tables', 'nav.tables'], ['dialects', 'nav.dialects']],
   exam: [['hr', null, 'HackerRank'], ['pz', null, 'paiza'], ['certs', 'nav.certs']]   // inside 試験対策 the service's name says it all
 };
@@ -335,19 +343,18 @@ const pageHref = k => (k === 'certs' ? `https://tomo0916.github.io/ds/certs/?lan
 function groupHref(g) { const last = Store.get(NAV_LAST, {})[g]; return pageHref(last && last !== 'certs' && NAV_GROUPS[g].some(([k]) => k === last) ? last : NAV_GROUPS[g][0][0]); }
 function subTabsHTML(view) {
   const g = groupOf(view); if (!g) return '';
-  return `<nav class="subtabs" aria-label="${esc(T('nav.' + g))}">${NAV_GROUPS[g].map(([k, label, name]) => { const href = pageHref(k), ext = /^https?:/.test(href), on = k === view;
+  return `<nav class="subtabs" aria-label="${esc(T('nav.' + g))}">${NAV_GROUPS[g].filter(([k]) => k !== 'hero' || heroOn()).map(([k, label, name]) => { const href = pageHref(k), ext = /^https?:/.test(href), on = k === view;
     return `<a href="${href}" class="${on ? 'on' : ''}"${on ? ' aria-current="page"' : ''}${ext ? ' target="_blank" rel="noopener"' : ''}>${label ? H(label) : esc(name)}${ext ? ' <span class="ext" aria-hidden="true">↗</span>' : ''}</a>`; }).join('')}</nav>`;
 }
 /** the tests the teacher sent that are still to take (the badge of テスト) */
 const testsTodo = () => (S.klass ? asgList(S.klass).filter(it => ASG_KIND[it.type] && it.open !== false && !(asgRec(it.id) || {}).d).length + (quickOn(S.klass) && qPhaseNow() === 'run' && !qFinished() ? 1 : 0) : 0);
-function navItems() {
-  const due = S.engine ? reviewCount() : 0, cls = S.klass && ((S.klass.lessons || []).length || asgList(S.klass).length), todo = asgTodo().length;
+function navItems() {   // the five places (段階3, ADR 0021): ホーム・学ぶ・テスト・バトル／冒険・調べる
+  const due = S.engine ? reviewCount() : 0, todo = asgTodo().filter(it => !ASG_KIND[it.type]).length + (liveOn(S.klass) && (S.klass.lessons || []).length ? 1 : 0);
+  const qb = qbOf(S.klass), qbLive = !!qb && qbPhase(qb) !== 'done';
   return [
-    ['home', '#/', I.home, 'nav.dash'], heroOn() ? ['hero', '#/hero', I.sword, 'nav.hero'] : null, ['learn', '#/learn', I.layers, 'hm.learn'], ['tests', '#/tests', I.medal, 'nav.tests', testsTodo()], ['py', '#/py', I.code, 'nav.python'],
-    cls ? ['live', '#/live', liveOn(S.klass) ? '<i class="live-dot"></i>' : I.inbox, 'nav.assign', todo] : null,
-    EX.on ? ['explain', '#/explain', '<i class="live-dot"></i>', 'ex.title'] : null,
-    '-', ['review', '#/mastery', I.repeat, 'nav.review', due], ['ref', groupHref('ref'), I.words, 'nav.ref'], ['exam', groupHref('exam'), I.target, 'nav.exam'],
-  ].filter(Boolean);
+    ['home', '#/', I.home, 'nav.dash', todo], ['learn', groupHref('learn'), I.layers, 'hm.learn', due], ['tests', '#/tests', I.medal, 'nav.tests', testsTodo()],
+    ['play', qbLive ? '#/battle' : groupHref('play'), qbLive ? '<i class="live-dot"></i>' : I.sword, heroOn() ? 'nav.play' : 'qb.tab'], ['ref', groupHref('ref'), I.words, 'nav.ref']
+  ];
 }
 function headerHTML() {
   const on = navOf(S.route);
@@ -355,23 +362,20 @@ function headerHTML() {
   const side = `<aside class="side-nav" aria-label="menu">
     <a class="brand" href="#/"><span class="brand-mark">SQL</span><span class="brand-name">SQL Practice</span></a>
     <nav>${navItems().map(x => (x === '-' ? '<hr>' : item(x))).join('')}</nav>
-    ${modeBtnHTML(L())}${navFoldHTML(L())}
+    ${navFoldHTML(L())}
     <div class="side-foot">
       ${S.klass ? `<button class="side-class" data-act="classInfo">${I.users}<span><b>${esc(S.klass.name)}</b><small>${esc(S.klass.nickname || '')}</small></span></button>` : backend.enabled ? `<button class="side-class join" data-act="join">${I.users}<span><b>${H('class.join')}</b></span></button>` : ''}
       <div class="side-tools">${langSelect(L(), T('nav.language'))}<button class="icon-btn" data-act="settings" aria-label="${esc(T('set.title'))}" title="${esc(T('set.title'))}">${I.gear}</button></div>
       <a class="side-teacher" href="teacher/">${H('foot.teacher')}</a>
     </div></aside>`;
   const top = `<header class="m-top"><a class="brand" href="#/"><span class="brand-mark">SQL</span><span class="brand-name">SQL Practice</span></a>
-    <div class="m-top-r">${modeBtnHTML(L(), 'icon')}${S.klass ? `<button class="icon-btn" data-act="classInfo" aria-label="${esc(S.klass.name)}">${I.users}</button>` : ''}<button class="icon-btn" data-act="settings" aria-label="${esc(T('set.title'))}">${I.gear}</button></div></header>`;
+    <div class="m-top-r">${S.klass ? `<button class="icon-btn" data-act="classInfo" aria-label="${esc(S.klass.name)}">${I.users}</button>` : ''}<button class="icon-btn" data-act="settings" aria-label="${esc(T('set.title'))}">${I.gear}</button><button class="icon-btn" data-act="navMenu" aria-label="${esc(T('nav.more'))}">${I.more}</button></div></header>`;
   return side + `<div class="nav-scrim" data-act="navMenu"></div>` + top;
 }
-/** phones: the five main places at the bottom; "more" opens the side menu as a drawer */
+/** phones: the five places at the bottom (the menu button at the top opens the side menu: class, language, settings) */
 function tabbarHTML() {
-  const on = navOf(S.route), main = ['home', 'learn', 'tests', 'py'];
-  const tabs = navItems().filter(x => x !== '-' && main.includes(x[0]));
-  const extra = navItems().filter(x => x !== '-' && !main.includes(x[0])).some(x => x[0] === on || x[4]);
-  return `<nav class="tabbar">${tabs.map(([k, href, ic, label]) => `<a href="${href}" class="${on === k ? 'on' : ''}">${ic}<span>${H(label)}</span></a>`).join('')}
-    <button type="button" data-act="navMenu" class="${extra ? 'dot' : ''}">${I.more}<span>${H('nav.more')}</span></button></nav>`;
+  const on = navOf(S.route);
+  return `<nav class="tabbar">${navItems().map(([k, href, ic, label, badge]) => `<a href="${href}" class="${on === k ? 'on' : ''}">${ic}<span>${H(label)}</span>${badge ? '<i class="tab-dot" aria-hidden="true"></i>' : ''}</a>`).join('')}</nav>`;
 }
 function footerHTML() {
   return `<footer class="foot"><span>${H('foot.saved')}</span><a href="teacher/">${H('foot.teacher')}</a></footer>`;
@@ -454,30 +458,32 @@ function homeHTML() {
       <p class="muted">${H('class.joinSub')}</p>
       <button class="btn btn-primary btn-sm" data-act="join">${H('class.join')}</button></div>`;
 
-  return `<main class="wrap">${asgHomeHTML()}
-    <header class="dash-head"><h1>${rubyHTML(raw('home.title', L()))}</h1><p class="muted">${rubyHTML(raw('home.sub', L()))}</p></header>
-    <div class="dash-top">
-      ${(() => { const l = last && LESSON_BY_KEY[last.key] ? LESSON_BY_KEY[last.key] : LESSONS[0], st = stateOf(l), ch = CHAPTERS.find(c => c.key === l.ch);
-        return `<a class="card dash-cont" href="${contHash}" style="--cc:var(--c-${l.ch})">
-          <span class="dash-eyebrow">${H(last ? 'home.continue' : 'home.start')}</span>
-          <span class="dash-cont-title">${l.no}. ${lessonTitleHTML(l, L())}</span>
-          <span class="muted small">${ch ? chName(ch.key) : ''}</span>
-          <span class="dots big" aria-label="${st.count}/${st.solved.length}">${problemsOf(l).map((p, n) => `<i class="${st.solved[n] ? 'on' : ''}"></i>`).join('')}</span>
-          <span class="dash-go">${I.next}</span></a>`; })()}
-      <div class="card dash-stats">
-        <div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div>
-        <div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div>
-        <div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div>
-        <div class="bar"><i style="width:${Math.round(allDone / LESSONS.length * 100)}%"></i></div>
-        ${due ? `<a class="btn btn-ghost btn-sm" href="#/review">${I.repeat}${H('rv.today', { n: due })}</a>` : ''}
-      </div>
-    </div>
+  /* 段階3 (ADR 0021): the home starts with one thing to do now, and what comes after it */
+  const todayList = todayItems(), first = todayList[0], after = todayList.slice(1, 3);
+  const nick = S.klass && S.klass.nickname ? S.klass.nickname : '';
+  const chL = (last && LESSON_BY_KEY[last.key] ? LESSON_BY_KEY[last.key] : LESSONS[0]).ch, chLs = LESSONS.filter(l => l.ch === chL), chDone = chLs.filter(l => stateOf(l).done).length;
+  const fromT = S.klass ? asgTodo().filter(it => !ASG_KIND[it.type]) : [];
+  const go = it => (it.act ? `<button class="btn btn-primary btn-go" data-act="${it.act}" data-id="${esc(it.id || '')}">${H('hm.start')}${I.next}</button>` : `<a class="btn btn-primary btn-go" href="${it.href}">${H('hm.start')}${I.next}</a>`);
+  return `<main class="wrap home2">
+    <header class="hm-hello">${heroOn() ? `<span class="hm-av" aria-hidden="true">${heroSVG(heroPublic(S.progress), 52)}</span>` : ''}
+      <div><h1>${nick ? H('hm.hello', { n: nick }) : H('hm.welcome')}</h1><p class="muted">${fromT.length + testsTodo() ? H('hm.fromN', { n: fromT.length + testsTodo() }) : H('hm.subNone')}</p></div></header>
+    <section class="card hm-today">
+      <span class="hm-label">${H('hm.today')}</span>
+      <div class="hm-what"><b>${first.title}</b><span class="muted">${first.meta}</span></div>
+      ${go(first)}
+      ${after.length ? `<div class="hm-after"><span class="muted small">${H('hm.after')}</span>${after.map((it, i) => (it.act ? `<button type="button" class="hm-next" data-act="${it.act}" data-id="${esc(it.id || '')}">` : `<a class="hm-next" href="${it.href}">`) + `<i>${i + 2}</i><span>${it.title}</span>${I.next}` + (it.act ? '</button>' : '</a>')).join('')}</div>` : ''}
+    </section>
     ${classBox ? `<section class="card dash-join">${classBox}</section>` : ''}
-    ${assign}${taskCard}
     ${S.pinNeeded ? `<section class="card mixcard pincard"><div><span class="drill-ic">🔢</span><div><b>${H('pin.setTitle')}</b><p class="muted">${H('pin.setSub')}</p></div></div><button class="btn btn-ok" data-act="setPin">${H('pin.setNow')}</button></section>` : ''}
-    <section class="home-group"><h2 class="home-h">${H('hm.learn')}<a class="home-more" href="#/learn">${H('hm.all')} ${I.next}</a></h2>
-      <div class="ch-map">${CHAPTERS.map(ch => { const ls = LESSONS.filter(l => l.ch === ch.key), d = ls.filter(l => S.progress.lessons[l.key] && S.progress.lessons[l.key].done).length;
-        return `<a class="ch-tile" href="#/learn/${ch.key}" style="--cc:var(--c-${ch.key})"><span class="ch-ic">${esc(ch.icon)}</span><span class="ch-tile-name">${chName(ch.key)}</span><span class="ch-bar"><i style="width:${ls.length ? Math.round(d / ls.length * 100) : 0}%"></i></span><small class="muted">${d} / ${ls.length}</small></a>`; }).join('')}</div></section>
+    ${taskCard}
+    <div class="hm-grid">
+      ${fromT.length ? `<section class="card hm-card as-card"><h2>${H('hm.fromTeacher')}<a class="home-more" href="#/live">${H('hm.all')} ${I.next}</a></h2><ul class="as-list">${fromT.slice(0, 3).map(asgItemHTML).join('')}</ul></section>` : ''}
+      <a class="card hm-card hm-map" href="#/learn" style="--cc:var(--c-${chL})"><h2>${H(heroOn() ? 'hm.map' : 'hm.learn')}<span class="home-more">${H('hm.open')} ${I.next}</span></h2>
+        <div class="hm-region"><b>${heroOn() ? H('map.r.' + chL) : chName(chL)}</b><span class="muted small">${H('hm.lessonsOf', { a: chDone, b: chLs.length })}</span></div>
+        <span class="hm-steps">${chLs.map(l => `<i class="${stateOf(l).done ? 'on' : ''}"></i>`).join('')}</span></a>
+      ${heroOn() ? `<a class="card hm-card hm-lv" href="#/hero"><span class="hm-lvb">Lv${heroOf(S.progress).lv}</span><span><b>${H('nav.hero')}</b>${xpBarHTML(heroOf(S.progress).xp, 'hm-xp')}</span>${I.next}</a>` : ''}
+      <section class="card hm-card hm-stats"><div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div><div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div><div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div></section>
+    </div>
     ${PRACTICE ? `
     <section class="home-group"><h2 class="home-h">${H('hm.practice')}</h2><div class="home-grid">
     <section class="card mixcard drillcard">
@@ -507,31 +513,22 @@ function homeHTML() {
     </section>
     </div></section>
     ` : ''}
-    <section class="home-group"><h2 class="home-h">${H('hm.test')}</h2><div class="home-grid">
-    ${heroOn() ? `<section class="card mixcard drillcard herocard">
-      <div><span class="drill-ic hero-ic">${heroSVG(heroPublic(S.progress), 48)}</span><div><b>${H('nav.hero')} <span class="tag">Lv ${heroOf(S.progress).lv}</span></b><p class="muted">${H('hero.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/hero">${H('hero.open')}</a>
-    </section>` : ''}
-    <section class="card mixcard drillcard rkcard">
-      <div><span class="drill-ic">🏅</span><div><b>${H('nav.tests')}${(n => (n ? ` <span class="tag">${H('tt.todo', { n })}</span>` : ''))(testsTodo())}</b><p class="muted">${H('tt.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/tests">${H('tt.open')}</a>
-    </section>
-    <section class="card mixcard drillcard hrcard">
-      <div><span class="drill-ic">HR</span><div><b>${H('hr.title')}${(n => (n ? ` <span class="tag">${n}</span>` : ''))(((S.progress.hr || {}).ok || []).length)}</b><p class="muted">${H('hr.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/hr">${H('hr.open')}</a>
-    </section>
-    <section class="card mixcard drillcard pzcard">
-      <div><span class="drill-ic">pz</span><div><b>${H('pz.title')}${(n => (n ? ` <span class="tag">Lv.${n}</span>` : ''))(pzReachedOf())}</b><p class="muted">${H('pz.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/pz">${H('hr.open')}</a>
-    </section>
-    </div></section>
-    <section class="home-group"><h2 class="home-h">${H('hm.python')}</h2><div class="home-grid">
-    <section class="card mixcard drillcard pycard">
-      <div><span class="drill-ic py-ic">pd</span><div><b>${H('pd.title')} <span class="tag">${PD_LESSONS.filter(l => ((S.progress.py || {})[l.key] || {}).clear).length} / ${PD_LESSONS.length}</span></b><p class="muted">${H('pd.homeSub')}</p></div></div>
-      <a class="btn btn-ghost" href="#/py">${H('pd.open')}</a>
-    </section>
-    </div></section>
   </main>`;
+}
+/** 今日やること (the home, ADR 0021): what to do now, in this order — a test in class, the battle, the class's lessons,
+ *  the tests and other things the teacher sent, today's review, the next lesson. { title, meta (HTML), href | act+id } */
+function todayItems() {
+  const out = [], k = S.klass;
+  if (k && quickOn(k) && qPhaseNow() === 'run' && !qFinished()) out.push({ title: H('qk.title'), meta: H('tt.quickNow'), href: '#/quick' });
+  const qb = qbOf(k); if (qb && qbPhase(qb) !== 'done') out.push({ title: H('qb.tab'), meta: H(qbPhase(qb) === 'run' ? 'qb.banner' : 'qb.bannerRecruit'), href: '#/battle' });
+  if (k && liveOn(k) && (k.lessons || []).length) out.push({ title: H('live.title', { name: k.name }), meta: H('hm.liveMeta'), href: '#/live' });
+  if (k) asgTodo().forEach(it => out.push({ title: asgLabelHTML(it, L()), meta: `${H('hm.fromTeacherShort')} · ${H('as.type.' + it.type)}`, act: 'asgGo', id: it.id }));
+  const cl = k && !liveOn(k) ? (k.lessons || []).map(x => LESSON_BY_KEY[x]).find(x => x && !stateOf(x).done) : null;   // the lessons the teacher chose for the class
+  if (cl) out.push({ title: `${H('hm.lessonN', { n: cl.no })} · ${lessonTitleHTML(cl, L())}`, meta: H('class.today'), href: `#/l/${cl.key}/0` });
+  const due = S.engine ? reviewCount() : 0; if (due) out.push({ title: H('rv.today', { n: due }), meta: H('hm.reviewMeta'), href: '#/review' });
+  const last = S.progress.last, l = last && LESSON_BY_KEY[last.key] ? LESSON_BY_KEY[last.key] : LESSONS[0], nextL = stateOf(l).done ? LESSONS.find(x => !stateOf(x).done) || l : l;
+  out.push({ title: `${H('hm.lessonN', { n: nextL.no })} · ${lessonTitleHTML(nextL, L())}`, meta: H(last ? 'home.continue' : 'home.start'), href: nextL === l && last ? `#/l/${l.key}/${last.idx || 0}` : `#/l/${nextL.key}/0` });
+  return out;
 }
 function setBoxHTML() {
   const s = S.set;
@@ -554,34 +551,37 @@ function lessonHTML() {
   document.title = `${lessonTitle(lesson, L())} · SQL Practice`;
   S.progress.last = { key: lesson.key, idx: prob.idx }; save();
 
-  const side = `<aside class="side" style="--cc:var(--c-${ch.key})">
-    <div class="card side-card">
-      <div class="chap">${H('lesson.of', { a: lesson.no })} · ${rubyHTML(raw('ch.' + ch.key, L()))}</div>
-      <h1>${lessonTitleHTML(lesson, L())}</h1>
-      ${textbookPage(lesson) ? `<div class="book-ref" title="${esc(T('book.inAppTip'))}">${I.book}${H('book.inApp', { n: textbookPage(lesson) })}</div>` : ''}
-      ${hasLecture(lesson.key) ? `<a class="btn btn-ghost btn-sm lec-open" href="#/lecture/${lesson.key}">📽 ${H('lec.open')}</a>` : ''}
+  /* 問題画面 v2 (ADR 0023): a focused page — no app menu; LeetCode-like: the problem and its data on the left, answering on the
+   * right; the check and what it said at the bottom (Duolingo). On a phone, one column. */
+  const tab = S.fxTab === 'p' ? 'p' : 'q', h = heroOf(S.progress);
+  const steps = `<nav class="fx-steps plist" aria-label="${esc(T('lesson.problems'))}">${probs.map(p => `<a class="fx-step st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}" href="#/l/${lesson.key}/${p.idx}" ${p.idx === prob.idx ? 'aria-current="step"' : ''}><span class="fx-ck">${isSolved(p.id) ? I.check : ''}</span><span class="fx-sl">${stageLabelH(p)}</span></a>`).join('')}</nav>`;
+  const point = `<div class="fx-point">
       <div class="point"><b>${H('lesson.point')}</b>${withGloss(bi(`L.${lesson.key}.point`, null, 'div'))}</div>
+      <div class="fx-refs">${hasLecture(lesson.key) ? `<a class="btn btn-ghost btn-sm" href="#/lecture/${lesson.key}">${I.screen}${H('lec.open')}</a>` : ''}${textbookPage(lesson) ? `<span class="book-ref" title="${esc(T('book.inAppTip'))}">${I.book}${H('book.inApp', { n: textbookPage(lesson) })}</span>` : ''}</div>
+      ${lesson.kind === 'join' ? shortSqlHTML(lesson) : ''}
+      ${st.done ? `<div class="done-banner">✓ ${H(st.ex ? 'ex.doneBanner' : 'lesson.done')}</div>` : exLinkHTML(lesson)}
+      <p class="muted small">${H(probs.some(p => p.fmt) ? 'lesson.ruleAll' : lesson.kind === 'quiz' ? 'lesson.ruleQuiz' : stagesOf(lesson).includes('order') ? 'lesson.rule' : 'lesson.ruleNoOrder')} <a href="#/problems/all">${H('pl.open')}</a></p>
+      <div class="lesson-nav">
+        ${prevL ? `<a class="btn btn-ghost btn-sm" href="#/l/${prevL.key}/0">${I.prev}${H('btn.prevLesson')}</a>` : '<span></span>'}
+        ${nextL ? `<a class="btn btn-ghost btn-sm" href="#/l/${nextL.key}/0">${H('btn.nextLesson')}${I.next}</a>` : ''}
+      </div></div>`;
+  return `<main class="fx" style="--cc:var(--c-${ch.key})">
+    <header class="fx-top">
+      <a class="fx-x" href="#/learn" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</a>
+      <div class="fx-title"><small>${H('lesson.of', { a: lesson.no })} · ${rubyHTML(raw('ch.' + ch.key, L()))}</small><b>${lessonTitleHTML(lesson, L())}</b></div>
+      ${steps}
+      <a class="fx-xp" href="#/hero" title="${esc(T('xp.title'))}"><b>Lv${h.lv}</b><span class="xp-track"><i style="width:${h.xp.need ? Math.round(h.xp.into / h.xp.need * 100) : 100}%"></i></span><small>${h.xp.xp.toLocaleString()} XP</small></a>
+    </header>
+    <div class="fx-body">
+      <section class="fx-left">
+        <div class="fx-tabs" role="tablist">
+          <button role="tab" class="${tab === 'q' ? 'on' : ''}" aria-selected="${tab === 'q'}" data-act="fxTab" data-t="q">${I.table}${H('fx.tabQ')}</button>
+          <button role="tab" class="${tab === 'p' ? 'on' : ''}" aria-selected="${tab === 'p'}" data-act="fxTab" data-t="p">${I.book}${H('lesson.point')}</button>
+        </div>
+        <div class="fx-pane">${tab === 'p' ? point : (prob.abs || prob.rank ? '' : wsProbHTML(prob) + (prob.idx === 0 && !st.done ? exLinkHTML(lesson) : ''))}</div>
+      </section>
+      <section class="fx-right" id="ws">${prob.abs || prob.rank ? workspaceHTML(prob) : (dataStart(prob), wsWorkHTML(prob))}</section>
     </div>
-    ${lesson.kind === 'join' ? shortSqlHTML(lesson) : ''}
-    <nav class="card plist" aria-label="${esc(T('lesson.problems'))}">
-      <div class="plist-title"><span>${H('lesson.problems')}</span><span>${st.count}/${probs.length}</span></div>
-      ${probs.map(p => `<a class="pitem st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}" href="#/l/${lesson.key}/${p.idx}" ${p.idx === prob.idx ? 'aria-current="page"' : ''}>
-        <span class="ck"></span><span class="pt"><b>${stageLabelH(p)}</b><span>${esc(p.stage === 'demo' ? T('stage.demoSub') : themeName(p, L()))}</span></span></a>`).join('')}
-      <a class="pl-all small" href="#/problems/all">${I.steps}${H('pl.open')}</a>
-      ${st.done ? `<div class="done-banner">✓ ${H(st.ex ? 'ex.doneBanner' : 'lesson.done')}</div>` : `<div class="rule">${H(probs.some(p => p.fmt) ? 'lesson.ruleAll' : lesson.kind === 'quiz' ? 'lesson.ruleQuiz' : stagesOf(lesson).includes('order') ? 'lesson.rule' : 'lesson.ruleNoOrder')}</div>`}
-    </nav>
-    ${st.done ? '' : exLinkHTML(lesson)}
-    ${PRACTICE && levelsOf(lesson.key).length > 1 ? `<a class="card drill-link" href="#/practice/${lesson.key}"><span class="drill-ic">🎚</span><span><b>${H('pr.btn')}</b><small class="muted">${H('pr.btnSub', { n: levelsOf(lesson.key).length })}</small></span>${I.next}</a>` : ''}
-    ${PRACTICE && S.engine.drillLessons().has(lesson.key) ? `<a class="card drill-link" href="#/drill/${lesson.key}"><span class="drill-ic">⇅</span><span><b>${H('drill.btn')}</b><small class="muted">${H('drill.count', { n: (S.progress.drill || {})[lesson.key] || 0 })}</small></span>${I.next}</a>` : ''}
-    <div class="lesson-nav">
-      ${prevL ? `<a class="btn btn-ghost btn-sm" href="#/l/${prevL.key}/0">${I.prev}${H('btn.prevLesson')}</a>` : '<span></span>'}
-      ${nextL ? `<a class="btn btn-ghost btn-sm" href="#/l/${nextL.key}/0">${H('btn.nextLesson')}${I.next}</a>` : ''}
-    </div>
-  </aside>`;
-
-  return `<main class="wrap">
-    <div class="crumbs"><a href="#/learn">${H('hm.learn')}</a><span>›</span><span>${rubyHTML(raw('ch.' + ch.key, L()))}</span><span>›</span><span>${lessonTitleHTML(lesson, L())}</span></div>
-    <div class="lesson-layout">${side}<div class="main" id="ws">${workspaceHTML(prob)}</div></div>
   </main>`;
 }
 
@@ -1989,6 +1989,10 @@ function workspaceHTML(prob) {
   if (prob.abs) return absHTML(prob);
   dataStart(prob);
   if (prob.rank) return rankWsHTML(prob);
+  return wsProbHTML(prob) + wsWorkHTML(prob);
+}
+/** the problem: what to do, its tables (and for a lesson's example, the steps) */
+function wsProbHTML(prob) {
   return `<section class="card prob">
       <div class="prob-top">
         <span class="tag st-${prob.stage}">${stageLabelH(prob)}</span>
@@ -2003,8 +2007,11 @@ function workspaceHTML(prob) {
       ${isAnalysis(LESSON_BY_KEY[prob.lesson]) ? toolsHTML(prob, L(), setCode(), formatKey(formatOf(LESSON_BY_KEY[prob.lesson]))) : ''}
     </section>
     ${isAnalysis(LESSON_BY_KEY[prob.lesson]) ? statCardHTML(LESSON_BY_KEY[prob.lesson], prob, L(), prob.stage === 'demo') : ''}
-    ${prob.stage === 'demo' ? `<div id="ws-steps">${stepsHTML(prob)}</div>` : ''}
-    ${solvedBoxHTML(prob)}
+    ${prob.stage === 'demo' ? `<div id="ws-steps">${stepsHTML(prob)}</div>` : ''}`;
+}
+/** answering: the answer you gave before, the answer area, what the check said, the results */
+function wsWorkHTML(prob) {
+  return `${solvedBoxHTML(prob)}
     <div id="ws-stage">${stageHTML(prob)}</div>
     <div id="ws-fb">${feedbackHTML(prob)}</div>
     <div id="ws-res">${isQuiz(prob) ? '' : resultsHTML(prob)}</div>`;
@@ -2061,9 +2068,12 @@ function solvedHTML() {
   return `<main class="wrap narrow"><h1 class="page-title">✓ ${H('mine.title')}</h1><p class="muted">${H('mine.sub')}</p>${blocks || `<section class="card empty"><p class="muted">${H('mine.none')}</p></section>`}</main>`;
 }
 
+/** is a table's data shown? On a phone's lesson page it starts folded, so the answer area is near the top (問題画面 v2, ADR 0023) */
+const phoneFx = () => S.route && S.route.view === 'lesson' && typeof matchMedia === 'function' && matchMedia('(max-width: 860px)').matches;
+const dataOpen = name => (S.hideData[name] === undefined ? !phoneFx() : !S.hideData[name]);
 function tableBlockHTML(name, prob) {
   const tbl = ALL_TABLES[name];
-  const open = !S.hideData[name];
+  const open = dataOpen(name);
   const qualify = prob.tables.length > 1;
   return `<div class="tbl">
     <div class="tbl-head">
@@ -2260,7 +2270,8 @@ const groupsOf = (task, prob) => {
   const gs = ORD_GROUPS.map(key => ({ key, items: task.chunks.filter(c => pieceGroup(c.text, ctx) === key) })).filter(g => g.items.length);
   return gs.length > 1 ? gs : null;
 };
-const chipBtn = c => `<button class="ord-chip" data-act="place" data-id="${c.id}"><code>${highlightSQL(c.text)}</code></button>`;
+const clCls = text => (clauseOf(text) ? ` cl-${clauseOf(text)}` : '');   // the clause's color (ADR 0021)
+const chipBtn = c => `<button class="ord-chip${clCls(c.text)}" data-act="place" data-id="${c.id}"><code>${highlightSQL(c.text)}</code></button>`;
 function orderHTML(prob) {
   const task = S.engine.orderTask(prob);
   if (!task) return writeHTML(prob);
@@ -2271,7 +2282,7 @@ function orderHTML(prob) {
   return `<section class="card editor-card order ${task.fine ? 'fine' : ''} ${rk ? 'rk-order' : ''}">
       <div class="ord-label">${H('order.answer')}</div>
       ${task.fixed ? `<div class="ord-fixed"><code>${highlightSQL(task.fixed)}</code></div>` : ''}
-      <ol class="ord-ans ${run && run.grade && run.grade.ok ? 'ok' : ''}" aria-live="polite">${placed.length ? placed.map((id, i) => `<li><button class="ord-chip placed" data-act="unplace" data-id="${id}" aria-label="${esc(T('order.remove'))}"><span class="ord-n">${i + 1}</span><code>${highlightSQL(byId[id].text)}</code>${I.x}</button></li>`).join('') : `<li class="ord-empty">${H('order.empty')}</li>`}</ol>
+      <ol class="ord-ans ${run && run.grade && run.grade.ok ? 'ok' : run && run.sql && S.justRan === prob.id ? 'bad' : ''}" aria-live="polite">${placed.length ? placed.map((id, i) => `<li><button class="ord-chip placed${clCls(byId[id].text)}" data-act="unplace" data-id="${id}" aria-label="${esc(T('order.remove'))}"><span class="ord-n">${i + 1}</span><code>${highlightSQL(byId[id].text)}</code>${I.x}</button></li>`).join('') : `<li class="ord-empty">${H('order.empty')}</li>`}</ol>
       <div class="ord-label">${H('order.pool')}</div>
       <div class="ord-pool ${grouped ? 'grouped' : ''}">${grouped ? grouped.map(g => `<div class="ord-grp"><small class="ord-grp-h">${H('order.g.' + g.key)}</small><div class="ord-grp-items">${g.items.filter(c => !placed.includes(c.id)).map(chipBtn).join('') || '<span class="muted small">—</span>'}</div></div>`).join('') : pool.map(chipBtn).join('') || `<span class="muted small">${H('order.allUsed')}</span>`}</div>
       ${rk ? '' : `${task.fine ? `<p class="ord-level">${H('order.fine')}</p>` : ''}<p class="muted small">${H('order.tip')} ${H('order.dragTip')}</p>`}
@@ -2286,7 +2297,8 @@ function orderHTML(prob) {
 function feedbackHTML(prob) {
   const run = S.runs[prob.id];
   if (!run) return '';
-  if (prob.qb) return qbFeedbackHTML(prob, run);   // the quiz battle: no hints either
+  if (prob.qb) return qbFeedbackHTML(prob, run);
+  if (run.dismissed && !(run.grade && run.grade.ok)) return '';   // 問題画面 v2: the sheet was closed to fix the answer   // the quiz battle: no hints either
   if (prob.rank) return run.grade && run.grade.ok ? `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('rk.ok')}</h3></div></div>`
     : prob.typed && run.error ? `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`
     : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('rk.miss')}</h3><p class="muted small">${H(prob.typed ? 'rk.missSubTyped' : 'rk.missSub')}</p></div></div>`;   // a rank test: no hints
@@ -2311,7 +2323,8 @@ function feedbackHTML(prob) {
     }
     else if (!isLast) next = `<a class="btn btn-ok fb-next" href="#/l/${prob.lesson}/${prob.idx + 1}">${H('btn.next')}${I.next}</a>`;
     else { const nl = LESSONS[LESSON_BY_KEY[prob.lesson].index + 1]; if (nl) next = `<a class="btn btn-ok fb-next" href="#/l/${nl.key}/0">${H('btn.nextLesson')}${I.next}</a>`; }
-    return `<div class="fb ok" role="status"><div class="fb-icon">${I.check}</div><div class="fb-body"><h3>${H('fb.correct')}</h3><p>${run.lessonDone ? bi('lesson.done') : bi('fb.correctSub')}</p>${altsHTML(prob, true, run.sql)}</div>${next}</div>`;
+    const fresh = S.okAt && Date.now() - S.okAt < 1500;   // only just answered: the little burst (not on every redraw)
+    return `<div class="fb ok ${fresh ? 'fresh' : ''}" role="status">${fresh ? '<span class="fb-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : ''}<div class="fb-icon">${I.check}</div><div class="fb-body"><h3>${H('fb.correct')}${S.combo >= 2 ? ` <span class="fb-combo">${I.bolt}${H('fb.combo', { n: S.combo })}</span>` : ''}${xpGainHTML(prob)}</h3><p>${run.lessonDone ? bi('lesson.done') : bi('fb.correctSub')}</p>${altsHTML(prob, true, run.sql)}</div>${next}</div>`;
   }
   const title = run.error && (prob.stage === 'write' || prob.stage === 'demo') ? T('fb.error') : T('fb.notYet');
   const raw = run.error && !(run.dx || []).length ? `<pre class="errmsg">${esc(run.error.message)}</pre>` : '';
@@ -2320,7 +2333,7 @@ function feedbackHTML(prob) {
   const skip = qn ? `<a class="btn ${qOnce() ? 'btn-primary' : 'btn-ghost btn-sm'} fb-next" href="#/quick/${qn.qn}">${qOnce() ? H('btn.next') + I.next : H('qk.other')}</a>` : S.route.view === 'quick' && qOnce() ? `<a class="btn btn-primary fb-next" href="#/quick/done">${H('qk.finish')}</a>` : S.route.view === 'session' ? `<button class="btn ${tested ? 'btn-primary' : 'btn-ghost btn-sm'} fb-next" data-act="sessionNext">${tested ? H('btn.next') + I.next : H('review.skip')}</button>` : '';
   const back = stepForMistake(prob, run.sql, run.dx);
   const backHTML = back && PRACTICE ? `<div class="bs-back"><span>🧱 ${H('bs.backTitle')}</span><span class="muted small">${bsName(back)}</span><a class="btn btn-ghost btn-sm" href="#/basics/${back}">${H('bs.backGo')}${I.next}</a></div>` : '';
-  return `<div class="fb bad" role="alert"><div class="fb-icon">?</div><div class="fb-body"><h3>${esc(title)}</h3><ul class="dx">${items}</ul>${raw}${backHTML}${S.route.view === 'quick' ? qRefHTML(prob) : ''}${run.error && !run.quiet && (run.dx || []).length ? `<details class="errraw"><summary>${H('fb.rawError')}</summary><pre class="errmsg">${esc(run.error.message)}</pre></details>` : ''}</div>${skip}</div>`;
+  return `<div class="fb bad" role="alert"><div class="fb-icon">?</div><div class="fb-body"><h3>${esc(title)}</h3><ul class="dx">${items}</ul>${raw}${backHTML}${S.route.view === 'quick' ? qRefHTML(prob) : ''}${run.error && !run.quiet && (run.dx || []).length ? `<details class="errraw"><summary>${H('fb.rawError')}</summary><pre class="errmsg">${esc(run.error.message)}</pre></details>` : ''}</div>${skip}${S.route.view === 'lesson' ? `<button class="btn btn-bad fb-next" data-act="fxDismiss">${H('fx.fix')}</button>` : ''}</div>`;
 }
 
 /* ---------- results ---------- */
@@ -2408,6 +2421,7 @@ function refresh(parts) {
   if (parts.includes('hints')) { const h = document.querySelector('#ws-stage .hints'); if (h) { const open = [...h.querySelectorAll('details')].map(d => d.open); h.outerHTML = hintsHTML(prob); document.querySelectorAll('#ws-stage .hints details').forEach((d, i) => { if (open[i] && !d.dataset.locked) d.open = true; }); } }
   if (parts.includes('fb')) put('ws-fb', feedbackHTML(prob));
   if (parts.includes('res') && !isQuiz(prob)) put('ws-res', resultsHTML(prob));
+  if (parts.includes('side') && S.route.view === 'lesson') { const o = document.querySelector('.fx-xp'), tmp = document.createElement('div'); tmp.innerHTML = lessonHTML(); const n = tmp.querySelector('.fx-xp'); if (o && n) o.replaceWith(n); }   // the XP in the top bar
   if (parts.includes('side')) { const side = document.querySelector('.plist'); if (side && S.route.view === 'lesson') { const tmp = document.createElement('div'); tmp.innerHTML = lessonHTML(); const n = tmp.querySelector('.plist'); if (n) side.replaceWith(n); } }
   if (parts.includes('side') && S.route.view === 'quick') { const tmp = document.createElement('div'); tmp.innerHTML = quickViewHTML(); ['.session-head', '.qk-dots'].forEach(sel => { const o = document.querySelector(sel), n = tmp.querySelector(sel); if (o && n) o.replaceWith(n); }); }
   if (parts.includes('side') && S.route.view === 'live') { const side = document.querySelector('.live-side'); if (side) { const tmp = document.createElement('div'); tmp.innerHTML = liveViewHTML(); const n = tmp.querySelector('.live-side'); if (n) side.replaceWith(n); } }   // the assignment's ticks and count
@@ -2435,8 +2449,15 @@ function evaluate(prob, sql, extra) {
   return record(prob, !!(run.grade && run.grade.ok), run, sql);
 }
 /** progress, streak, review and class log after a check */
+/** "+15 XP" on a right answer: the XP it gave (a problem solved again gives none) */
+function xpGainHTML(prob) {
+  const g = S.xpWas && S.xpWas.id === prob.id ? xpTotal(S.progress) - S.xpWas.xp : 0;
+  return g > 0 ? ` <span class="xp-gain">${H('xp.gain', { n: g })}</span>` : '';
+}
 function record(prob, ok, run, sql) {
+  S.xpWas = { id: prob.id, xp: xpTotal(S.progress) };   // for the "+15 XP" on the answer (ADR 0022)
   const empty = run.error && run.error.code === 'empty';
+  if (!empty) { S.combo = ok ? (S.combo || 0) + 1 : 0; S.justRan = prob.id; S.okAt = ok ? Date.now() : 0; }   // 正解の連続 and the moment of the answer (ADR 0021)
   const typo = !!((prob.typed || prob.stage === 'write') && run.error && !empty);   // the same rule in every test: an SQL that does not run is not an answer (fix it and run again)
   if (ok && !empty) dataSolved(prob);
   if (!empty && prob.quick) {   // the quick test: retry until right; the class log tells the teacher who has finished
@@ -2626,7 +2647,9 @@ const actions = {
   },
   tab(el) { S.tab = el.dataset.tab; refresh(['res']); },
   csv(el) { downloadCSV(el.dataset.t); },
-  toggleData(el) { const n = el.dataset.t; S.hideData[n] = !S.hideData[n]; if (!S.hideData[n]) S.dataPeek = true; saveDraft(); render(); },
+  fxTab(el) { S.fxTab = el.dataset.t === 'p' ? 'p' : 'q'; render(); },
+  fxDismiss() { const c = current(); if (c && S.runs[c.prob.id]) { S.runs[c.prob.id].dismissed = true; refresh(['fb']); } },
+  toggleData(el) { const n = el.dataset.t; S.hideData[n] = dataOpen(n); if (!S.hideData[n]) S.dataPeek = true; saveDraft(); render(); },
   stepStart() { S.step = 0; refresh(['steps']); },
   stepNext() { S.step++; refresh(['steps']); },
   stepPrev() { S.step = Math.max(0, S.step - 1); refresh(['steps']); },

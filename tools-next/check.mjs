@@ -880,6 +880,37 @@ console.log('15c. Shorter joins');
   console.log(`   rank tests: ${RK.RK_CHAPTERS.length} subjects × ${RK.RK_TIERS.length} tiers, problems until the time is up; most pieces ${JSON.stringify(Object.fromEntries(Object.entries(maxPieces).map(([k, v]) => [k, `${v.beginner}/${v.intermediate}`])))}`);
 }
 
+/* ---------- 32. one growth (段階4, ADR 0022): XP from everything, only ever growing, the same on every device ---------- */
+{
+  const X = await import('../js/xp.js'), HE = await import('../js/hero.js'), ST = await import('../js/store.js');
+  console.log('32. one growth: XP and Lv (ADR 0022)');
+  // the curve: Lv 1 at 0, each step 20 more; the top is 50
+  if (X.lvOf(0).lv !== 1 || X.lvOf(79).lv !== 1 || X.lvOf(80).lv !== 2 || X.lvOf(X.xpAt(10)).lv !== 10 || X.lvOf(X.xpAt(10) - 1).lv !== 9 || X.lvOf(1e9).lv !== 50 || X.lvOf(1e9).need !== 0 || X.xpAt(50) !== 27440) err('xp: the Lv curve is wrong');
+  // what gives XP, worked out from the record
+  const p = { solved: { a: 1, b: 2, c: 3 }, wrong: { c: 1 }, pat: { 'x|y': { n: 5, ng: 2 } }, lessons: { select: { done: 1, ex: 1 } },
+    rank: { 'basics-beginner': { best: 70, hist: [{ s: 70, r: 'B', pass: 0 }] } }, hr: { ok: ['h1'] }, pz: { ok: ['p1', 'p2'] } };
+  const parts = X.xpParts(p);
+  if (parts.solve !== 3 * 10 + 2 * 5 || parts.review !== 3 * 8 || parts.exempt !== 50 || parts.rank !== 50 || parts.quest !== 60 || parts.battle !== 0 || parts.test !== 0) err('xp: the parts are wrong ' + JSON.stringify(parts));
+  // the ledger: filled from the records (also from before XP), written once, the larger wins between devices
+  const q = { qbAch: { joined: ['b1', 'b2'], done: ['b1'] }, ckHist: [{ at: 5, code: 'k', n: 10, ok: 5 }], sk: { s1: { end: 1, res: { s: 80 } }, try: { end: 1, res: { s: 100 } } }, pp: { p1: { end: 1, res: { s: 50 } }, p2: { res: { s: 90 } } } };
+  if (!X.xpLedger(q) || X.xpLedger(q)) err('xp: the ledger is not filled once');
+  if (JSON.stringify(q.xpx) !== JSON.stringify({ 'qb:b1': 30, 'qb:b2': 30, 'ck:5': 30, 'sk:s1': 120, 'pp:p1': 75 })) err('xp: the ledger is wrong ' + JSON.stringify(q.xpx));
+  const b = { id: 'b1', mode: 'solo', result: { people: [{ nick: 'aki', pts: 456 }] } };
+  if (X.xpOfBattle(b, 'aki') !== 30 + 45 || X.xpOfBattle(b, 'ben') !== 30 || !X.xpAdd(q, 'qb:b1', 75) || X.xpAdd(q, 'qb:b1', 40) || q.xpx['qb:b1'] !== 75 || X.xpAdd(q, 'bad key', 9) || X.xpAdd(q, 'qb:<b>', 9)) err('xp: a battle\'s XP or the ledger rules are wrong');
+  // the record grows on every device: lists cut short do not take XP away; two devices merge to the larger
+  const before = X.xpTotal(q); q.qbAch.joined = []; q.ckHist = [];
+  if (X.xpTotal(q) !== before) err('xp: cutting a list takes XP away');
+  const m = ST.mergeProgress({ xpx: { 'qb:a': 30, 'qb:b': 80 } }, { xpx: { 'qb:b': 50, 'ck:1': 60 } });
+  if (JSON.stringify(m.xpx) !== JSON.stringify({ 'qb:a': 30, 'qb:b': 80, 'ck:1': 60 })) err('xp: two devices do not merge to the larger ' + JSON.stringify(m.xpx));
+  // the hero's Lv is the XP's; backgrounds open by Lv and only open ones are shown to the class
+  const rich = { solved: Object.fromEntries(Array.from({ length: 400 }, (_, i) => ['s' + i, 1])) };
+  const h = HE.heroOf(rich), pub = HE.heroPublic(Object.assign({ hero: { bg: 'night' } }, rich));
+  if (h.lv !== X.lvOf(6000).lv || pub.bg !== 'night' || HE.heroPublic({ hero: { bg: 'legend' } }).bg !== 'none' || HE.heroClean({ bg: '<x>' }).bg !== 'none') err('xp: the hero\'s Lv or the backgrounds are wrong (Lv' + h.lv + ', ' + pub.bg + ')');
+  if (HE.BACKS.some((x, i) => i && x[1] <= HE.BACKS[i - 1][1]) || HE.BACKS[0][0] !== 'none' || HE.BACKS[0][1] !== 1 || HE.BACKS.some(x => x[1] > X.LV_MAX)) err('xp: the backgrounds must open one by one up to Lv 50');
+  if (!HE.earnedIds(h).includes('b:night') || HE.earnedIds(HE.heroOf({})).some(id => id.startsWith('lv:'))) err('xp: the news of Lv and backgrounds is wrong');
+  console.log(`   Lv 1–${X.LV_MAX} (Lv 10 at ${X.xpAt(10)} XP, Lv 50 at ${X.xpAt(50)}), ${HE.BACKS.length} backgrounds; 400 problems = Lv ${h.lv}`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');
@@ -1111,14 +1142,14 @@ const QB_TODAY = await (async () => { const QB = await import('../js/battle.js')
   // attack: any bigger form beats every material of a smaller one; Lv = the forms won (0–24)
   if (!(HE.atkOf({ form: 2, mat: 1 }) > HE.atkOf({ form: 1, mat: 4 }) && HE.atkOf({ form: 3, mat: 1 }) > HE.atkOf({ form: 2, mat: 4 })) || HE.atkOf({ form: 0, mat: 0 }) !== 0) err('hero: attack does not grow with the form first');
   { const h = HE.heroOf({ rank: { 'basics-intermediate': rec({ s: 70, r: 'B', pass: 0 }), 'join-advanced': rec({ s: 150, r: 'SS', pass: 0 }) } });
-    if (h.lv !== 5 || h.atk !== 25 + 120 || HE.LV_TOP !== 24) err('hero: the level or the attack is wrong (' + h.lv + ', ' + h.atk + ')');
+    if (h.forms !== 5 || h.lv !== 3 || h.xp.xp !== 250 || h.atk !== 25 + 120 || HE.FORMS_TOP !== 24 || HE.LV_TOP !== 50) err('hero: the forms, the XP level or the attack is wrong (' + h.forms + ', Lv' + h.lv + ', ' + h.atk + ')');   // XP: 中級 100 + 上級 150 (ADR 0022)
     const tr = HE.trophiesOf(h), ti = HE.titlesOf(h).map(x => x.id);
     if (!['firstWeapon', 'firstMid', 'firstGreat', 'firstMythril', 'firstLegend'].every(id => tr.includes(id)) || tr.includes('allWeapons') || tr.includes('qbJoin')) err('hero: the weapon trophies are wrong (' + tr + ')');
     if (!ti.includes('use_join') || !ti.includes('mas_join') || ti.includes('use_basics') || ti.includes('lv3')) err('hero: the titles are wrong (' + ti + ')');
     if (new Set(HE.TROPHIES.map(x => x[0])).size !== HE.TROPHIES.length || HE.TROPHIES.some(x => !HE.TROPHY_GROUPS.includes(x[2]))) err('hero: a trophy is twice, or in no group');
     // the class sees 24 digits (w3) and, for apps before the two ways, the old 8 (w)
     const pub = HE.heroPublic({ rank: { 'basics-intermediate': rec({ s: 70, r: 'B', pass: 0 }), 'join-advanced': rec({ s: 150, r: 'SS', pass: 0 }) } });
-    if (pub.w3 !== '010' + '000'.repeat(6) + '004' || pub.w !== '20000004' || pub.lv !== 5 || pub.h !== 'join') err('hero: the public weapons are wrong (' + pub.w3 + ' ' + pub.w + ')');
+    if (pub.w3 !== '010' + '000'.repeat(6) + '004' || pub.w !== '20000004' || pub.lv !== 3 || pub.h !== 'join') err('hero: the public weapons are wrong (' + pub.w3 + ' ' + pub.w + ')');
     const back = HE.weaponsFromCode(pub.w3);
     if (key(back.join) !== '3:4:004' || key(back.basics) !== '2:1:010' || key(HE.weaponsFromCode('9').basics) !== '0:0:000') err('hero: the 24 digits do not come back'); }
   // battles: from the class log (taken part, the outcome seen on any device), and a finished battle seen here
@@ -1141,7 +1172,7 @@ const QB_TODAY = await (async () => { const QB = await import('../js/battle.js')
   if (!bad || bad.t !== 'novice' || bad.lv !== 0 || bad.w3 !== '0'.repeat(24) || bad.tr !== 0 || bad.h !== null || bad.at !== 0 || bad.a !== HE.AV_TEMPLATES.knight) err('hero: a classmate\'s data is not made safe');
   if (HE.heroClean('x') !== null || HE.heroClean(null) !== null || HE.heroClean([1]) !== null) err('hero: something that is not a hero is shown');
   const good = HE.heroClean({ a: HE.AV_TEMPLATES.mage, t: 'use_join', lv: 4, w: '1234', tr: 7, h: 'join', at: 5 });   // from an app before the two ways: w only
-  if (good.w3 !== '100110111113' + '0'.repeat(12) || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 24) err('hero: a good hero is changed');
+  if (good.w3 !== '100110111113' + '0'.repeat(12) || good.lv !== 4 || good.h !== 'join' || good.t !== 'use_join' || HE.heroClean({ lv: 99 }).lv !== 50) err('hero: a good hero is changed');
   if (HE.heroClean({ w: '1234', w3: '1'.repeat(24) }).w3 !== '1'.repeat(24)) err('hero: the 24 digits do not win over the old 8');
   // the look between devices: the newer one wins; a device never drawn on takes the class's drawing; the teacher's reset comes through
   const p1 = { hero: { a: '', t: 'novice', at: 0 } };
@@ -1747,6 +1778,50 @@ console.log('25. ADR: the code of every adopted decision is still there (docs/ad
   console.log(`   ${files.length} ADRs, ${n} checks`);
 }
 
+console.log('31. 画面を整理する: the five places, and the colors set in one place (ADR 0021)');
+{
+  const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8'), css = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+  const nav = st.slice(st.indexOf('function navItems()'), st.indexOf('\n}\n', st.indexOf('function navItems()')));
+  const keys = [...nav.matchAll(/\['([a-z]+)', (?:'#\/|groupHref|qbLive)/g)].map(m => m[1]);
+  if (keys.join() !== 'home,learn,tests,play,ref') err(`menu: the places are ${keys.join()} (want home, learn, tests, play, ref)`);
+  // a page that left the menu still belongs to one of the places (so the menu shows where you are)
+  const nv = st.slice(st.indexOf('function navOf(r)'), st.indexOf('\n}\n', st.indexOf('function navOf(r)')));
+  [['live', 'home'], ['explain', 'home'], ['hero', 'play'], ['mastery', 'learn'], ['py', 'learn'], ['quick', 'tests']].forEach(([v, place]) => { if (!new RegExp(`r\\.view === '${v}'[^\\n]*return '${place}'`).test(nv)) err(`menu: the page ${v} does not belong to ${place}`); });
+  if (!/groupOf\(r\.view\) === 'exam'\) return 'tests'/.test(nv)) err('menu: 試験対策 is not under テスト');
+  if (/data-mode-set|getMode\(\) === 'adv' \? 'adv'/.test(st)) err('look: the ふつう／冒険 switch is back');
+  // the colors: --bg and --accent are set only at the top (light), in the dark theme and in the night sky of the adventure look
+  const topEnd = css.indexOf('}', css.indexOf(':root {'));
+  const sets = [...css.matchAll(/--(?:bg|accent):/g)].map(m => { const open = css.lastIndexOf('{', m.index); return { at: m.index, sel: css.slice(css.lastIndexOf('}', open) + 1, open).replace(/\/\*[\s\S]*?\*\//g, '').trim() }; });
+  const bad = sets.filter(x => !(x.at < topEnd || /prefers-color-scheme: dark|\[data-theme="dark"\]|\[data-mode="adv"\]/.test(x.sel) || /prefers-color-scheme: dark/.test(css.slice(css.lastIndexOf('@media', x.at), x.at))));
+  if (bad.length) err(`look: the colors are set again later in css/app.css (${bad.map(x => x.sel.slice(0, 40)).join(' | ')}) — set them once at the top`);
+  const kf = [...css.matchAll(/@keyframes ([\w-]+)/g)].map(m => m[1]), dupKf = kf.filter((k, i) => kf.indexOf(k) !== i);
+  if (dupKf.length) err(`look: the animation ${[...new Set(dupKf)].join(', ')} is defined twice in css/app.css (the later one silently replaces the first)`);
+  // 段階3-2: the pieces of an ordering problem carry their clause's color, and every clause has one
+  const OG = await import('../js/ordgroup.js');
+  [['SELECT name', 'select'], ['FROM products', 'from'], ['WHERE price', 'where'], ['AND', 'where'], ['GROUP BY category', 'group'], ['HAVING COUNT(*) >= 2', 'group'], ['ORDER BY price DESC', 'order'], ['LIMIT 3', 'order'], ['>= 600', ''], ["'kitchen'", '']].forEach(([t, c]) => { if (OG.clauseOf(t) !== c) err(`answer: the piece "${t}" is colored ${OG.clauseOf(t) || 'none'} (want ${c || 'none'})`); });
+  OG.CLAUSES.forEach(c => { if (!css.includes(`.ord-chip.cl-${c} {`) && !css.includes(`.ord-chip.cl-${c} { --cl`)) err(`answer: the clause ${c} has no color in css/app.css`); });
+  // 問題画面 v2 (ADR 0023): the lesson page is the focused page, and a clause shows its colour on the keyword only (ユーザーの選択「案B」)
+  { const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8'), cssAll = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
+    if (!/<main class="fx"/.test(st) || !st.includes("classList.toggle('focus', r.view === 'lesson')")) err('problem page v2: the lesson page is not the focused page (fx)');
+    ['fx-top', 'fx-left', 'fx-right', 'fx-steps plist'].forEach(c => { if (!st.includes(c)) err(`problem page v2: no ${c} on the lesson page`); });
+    const chipRules = [...cssAll.matchAll(/\.ord-chip(?:\[class\*=" cl-"\]|\.cl-\w+)([^{]*)\{([^}]*)\}/g)].filter(m => /background|border-color|box-shadow/.test(m[2]) && !/\.tok-kw/.test(m[1]));
+    if (chipRules.length) err(`problem page v2: a clause colours a whole piece (want the keyword only): ${chipRules.map(m => m[0].slice(0, 60)).join(' | ')}`);
+    if (!/\.ord-chip\[class\*=" cl-"\] \.tok-kw \{ color: var\(--cl\)/.test(cssAll)) err('problem page v2: the keyword of a piece does not take its clause colour'); }
+  // the night sky: on the バトル／冒険 place only, set on every render
+  { const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8');
+    const calls = (st.match(/nightPage\(/g) || []).length, ok = st.includes("nightPage(navOf(S.route) === 'play')");
+    if (calls !== 1 || !ok) err(`night sky: want exactly one nightPage(navOf(S.route) === 'play') in student.js (found ${calls} call(s))`); }
+  // the teacher's class pages: three places, every page in exactly one of them
+  const tcs = fs.readFileSync(new URL('../js/teacher.js', import.meta.url), 'utf8');
+  const tabsAll = [...(tcs.match(/const CLASS_TABS = \[([\s\S]*?)\];/) || [, ''])[1].matchAll(/\['([a-z]+)', I\./g)].map(m => m[1]);
+  const groups = [...(tcs.match(/const CLASS_GROUPS = \[([\s\S]*?)\]\];/) || [, ''])[1].matchAll(/\['([a-z]+)', I\.\w+, '[\w.]+', \[([^\]]*)\]/g)].map(m => [m[1], [...m[2].matchAll(/'([a-z]+)'/g)].map(x => x[1])]);
+  const inG = groups.flatMap(g => g[1]);
+  if (groups.map(g => g[0]).join() !== 'lesson,work,data') err(`teacher: the places are ${groups.map(g => g[0]).join()} (want 授業・課題とテスト・分析)`);
+  tabsAll.forEach(k => { const n = inG.filter(x => x === k).length; if (n !== 1) err(`teacher: the page ${k} is in ${n} places (want 1)`); });
+  inG.forEach(k => { if (!tabsAll.includes(k)) err(`teacher: the place has an unknown page ${k}`); });
+  console.log(`   ${keys.length} places for students, ${groups.length} for the teacher (${tabsAll.length} pages), ${sets.length} color sets (light · dark · night sky)`);
+}
+
 console.log('30. 紙テストの問題を配信 (paper.js, ADR 0019)');
 {
   const PP = await import('../js/paper.js'), { ALL_TABLES } = await import('../js/datasets.js'), { mergeProgress } = await import('../js/store.js');
@@ -1804,7 +1879,7 @@ console.log('29. テストを1つに: every test in one shape (tests.js, the pag
   if (/Store\.set\(CHECK_HISTORY/.test(st)) err('tests: 確認テスト results are kept in this browser only (not in the record)');
   // the menu: one place for the tests, and no other menu item shows the name of a test (#111 had renamed 先生の説明 to 理解テスト)
   const items = [...st.matchAll(/\['([a-z]+)', [^\]]*?'((?:nav|hm|rk|ex|xt|ck|lv|sk|qk)\.[A-Za-z]+)'(?:, [^\]]*)?\]/g)].map(m => ({ k: m[1], key: m[2] }));
-  const nav = items.filter(x => ['home', 'hero', 'learn', 'tests', 'py', 'live', 'explain', 'review', 'ref', 'exam'].includes(x.k));
+  const nav = items.filter(x => ['home', 'hero', 'learn', 'tests', 'play', 'py', 'live', 'explain', 'review', 'ref', 'exam'].includes(x.k));
   if (!nav.some(x => x.k === 'tests' && x.key === 'nav.tests')) err('tests: the menu has no テスト');
   if (nav.some(x => x.k === 'rank')) err('tests: ランクテスト is a menu item of its own again (it is inside テスト)');
   const names = new Set(TT.TEST_KINDS.map(t => dict.ja[t.name]));
