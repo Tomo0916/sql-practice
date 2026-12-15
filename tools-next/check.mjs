@@ -1715,6 +1715,10 @@ console.log('31. 画面を整理する: the five places, and the colors set in o
   const OG = await import('../js/ordgroup.js');
   [['SELECT name', 'select'], ['FROM products', 'from'], ['WHERE price', 'where'], ['AND', 'where'], ['GROUP BY category', 'group'], ['HAVING COUNT(*) >= 2', 'group'], ['ORDER BY price DESC', 'order'], ['LIMIT 3', 'order'], ['>= 600', ''], ["'kitchen'", '']].forEach(([t, c]) => { if (OG.clauseOf(t) !== c) err(`answer: the piece "${t}" is colored ${OG.clauseOf(t) || 'none'} (want ${c || 'none'})`); });
   OG.CLAUSES.forEach(c => { if (!css.includes(`.ord-chip.cl-${c} {`) && !css.includes(`.ord-chip.cl-${c} { --cl`)) err(`answer: the clause ${c} has no color in css/app.css`); });
+  // the night sky: on the バトル／冒険 place only, set on every render
+  { const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8');
+    const calls = (st.match(/nightPage\(/g) || []).length, ok = st.includes("nightPage(navOf(S.route) === 'play')");
+    if (calls !== 1 || !ok) err(`night sky: want exactly one nightPage(navOf(S.route) === 'play') in student.js (found ${calls} call(s))`); }
   // the teacher's class pages: three places, every page in exactly one of them
   const tcs = fs.readFileSync(new URL('../js/teacher.js', import.meta.url), 'utf8');
   const tabsAll = [...(tcs.match(/const CLASS_TABS = \[([\s\S]*?)\];/) || [, ''])[1].matchAll(/\['([a-z]+)', I\./g)].map(m => m[1]);

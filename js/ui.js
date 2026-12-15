@@ -94,7 +94,7 @@ export const I = {
 export function applySettings(s, htmlLangCode) {
   const root = document.documentElement;
   root.dataset.userTheme = s.theme || 'auto';
-  const theme = getMode() === 'adv' ? 'dark' : root.dataset.userTheme;   // the adventure look is always dark
+  const theme = root.dataset.mode === 'adv' ? 'dark' : root.dataset.userTheme;   // the night sky (battle / adventure pages) is always dark
   if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
   root.dataset.size = s.size || 'm';
   root.lang = htmlLangCode;
@@ -426,6 +426,8 @@ const MODE = 'sqlp.mode';
 /* switched off with the adventure (features.js hero: false): the normal look only, and no switch */
 const PIX_FONT = 'https://fonts.googleapis.com/css2?family=DotGothic16&display=swap';
 export function getMode() { return 'normal'; }   // the switch is gone (ADR 0021); a stored 'adv' is no longer read
+/** 段階3-4 (ADR 0021): the night sky only on the battle and adventure pages; every other page is the bright everyday look. */
+export function nightPage(on) { const m = on ? 'adv' : 'normal'; if (document.documentElement.dataset.mode !== m) applyMode(m); }
 function applyMode(m) {
   const root = document.documentElement;
   root.dataset.mode = m;
