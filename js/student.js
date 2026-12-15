@@ -24,7 +24,7 @@ import { isQuestRow, questsFromRows, questRowsMissing } from './questlog.js';
 import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext, isAsRow } from './assign.js';
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
-import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap } from './hero-ui.js';
+import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap, xpBarHTML } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
 import { installTests, testsHTML, testsMore } from './tests-ui.js';
 import { ASG_KIND, resultHeadHTML } from './tests.js';
@@ -66,6 +66,7 @@ import { installSync, syncClass, syncSoon, syncFresh, syncOwner } from './sync.j
 import { exDone, exMark, isExRow } from './exempt.js';
 import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
 import { getMode, nightPage } from './ui.js';
+import { xpTotal, xpLedger } from './xp.js';
 import { raidSkin } from './raid.js';
 
 const S = {
@@ -264,6 +265,7 @@ startIconizer();
 function render() {
   shownHash = location.hash;   // the page on screen (also after a history.pushState)
   nightPage(navOf(S.route) === 'play');   // the night sky: battle and adventure only (ADR 0021)
+  if (S.progress && xpLedger(S.progress)) save();   // XP of battles and tests, also from before XP (ADR 0022)
   applySettings(S.settings, htmlLang(L()));
   if (S.asgRun && !location.hash.startsWith(S.asgRun.prefix)) S.asgRun = null;   // left the page of a sent item
   if (S.klass) asgSync();
@@ -478,7 +480,7 @@ function homeHTML() {
       <a class="card hm-card hm-map" href="#/learn" style="--cc:var(--c-${chL})"><h2>${H(heroOn() ? 'hm.map' : 'hm.learn')}<span class="home-more">${H('hm.open')} ${I.next}</span></h2>
         <div class="hm-region"><b>${heroOn() ? H('map.r.' + chL) : chName(chL)}</b><span class="muted small">${H('hm.lessonsOf', { a: chDone, b: chLs.length })}</span></div>
         <span class="hm-steps">${chLs.map(l => `<i class="${stateOf(l).done ? 'on' : ''}"></i>`).join('')}</span></a>
-      ${heroOn() ? `<a class="card hm-card hm-lv" href="#/hero"><span class="hm-lvb">Lv${heroOf(S.progress).lv}</span><span><b>${H('nav.hero')}</b><small>${H('hm.lvSub')}</small></span>${I.next}</a>` : ''}
+      ${heroOn() ? `<a class="card hm-card hm-lv" href="#/hero"><span class="hm-lvb">Lv${heroOf(S.progress).lv}</span><span><b>${H('nav.hero')}</b>${xpBarHTML(heroOf(S.progress).xp, 'hm-xp')}</span>${I.next}</a>` : ''}
       <section class="card hm-card hm-stats"><div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div><div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div><div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div></section>
     </div>
     ${PRACTICE ? `
@@ -2307,7 +2309,7 @@ function feedbackHTML(prob) {
     else if (!isLast) next = `<a class="btn btn-ok fb-next" href="#/l/${prob.lesson}/${prob.idx + 1}">${H('btn.next')}${I.next}</a>`;
     else { const nl = LESSONS[LESSON_BY_KEY[prob.lesson].index + 1]; if (nl) next = `<a class="btn btn-ok fb-next" href="#/l/${nl.key}/0">${H('btn.nextLesson')}${I.next}</a>`; }
     const fresh = S.okAt && Date.now() - S.okAt < 1500;   // only just answered: the little burst (not on every redraw)
-    return `<div class="fb ok ${fresh ? 'fresh' : ''}" role="status">${fresh ? '<span class="fb-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : ''}<div class="fb-icon">${I.check}</div><div class="fb-body"><h3>${H('fb.correct')}${S.combo >= 2 ? ` <span class="fb-combo">${I.bolt}${H('fb.combo', { n: S.combo })}</span>` : ''}</h3><p>${run.lessonDone ? bi('lesson.done') : bi('fb.correctSub')}</p>${altsHTML(prob, true, run.sql)}</div>${next}</div>`;
+    return `<div class="fb ok ${fresh ? 'fresh' : ''}" role="status">${fresh ? '<span class="fb-spark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>' : ''}<div class="fb-icon">${I.check}</div><div class="fb-body"><h3>${H('fb.correct')}${S.combo >= 2 ? ` <span class="fb-combo">${I.bolt}${H('fb.combo', { n: S.combo })}</span>` : ''}${xpGainHTML(prob)}</h3><p>${run.lessonDone ? bi('lesson.done') : bi('fb.correctSub')}</p>${altsHTML(prob, true, run.sql)}</div>${next}</div>`;
   }
   const title = run.error && (prob.stage === 'write' || prob.stage === 'demo') ? T('fb.error') : T('fb.notYet');
   const raw = run.error && !(run.dx || []).length ? `<pre class="errmsg">${esc(run.error.message)}</pre>` : '';
@@ -2431,7 +2433,13 @@ function evaluate(prob, sql, extra) {
   return record(prob, !!(run.grade && run.grade.ok), run, sql);
 }
 /** progress, streak, review and class log after a check */
+/** "+15 XP" on a right answer: the XP it gave (a problem solved again gives none) */
+function xpGainHTML(prob) {
+  const g = S.xpWas && S.xpWas.id === prob.id ? xpTotal(S.progress) - S.xpWas.xp : 0;
+  return g > 0 ? ` <span class="xp-gain">${H('xp.gain', { n: g })}</span>` : '';
+}
 function record(prob, ok, run, sql) {
+  S.xpWas = { id: prob.id, xp: xpTotal(S.progress) };   // for the "+15 XP" on the answer (ADR 0022)
   const empty = run.error && run.error.code === 'empty';
   if (!empty) { S.combo = ok ? (S.combo || 0) + 1 : 0; S.justRan = prob.id; S.okAt = ok ? Date.now() : 0; }   // 正解の連続 and the moment of the answer (ADR 0021)
   const typo = !!((prob.typed || prob.stage === 'write') && run.error && !empty);   // the same rule in every test: an SQL that does not run is not an answer (fix it and run again)

@@ -16,6 +16,7 @@ import { RK_CHAPTERS, RK_TIERS, rankKey, RK_RANKS } from './rank.js';
 import { HR_PROBLEMS, HR_AREAS } from './hr.js';
 import { PZ_LEVELS, pzCleared, pzReached } from './pz.js';
 import { LESSONS } from './lessons.js';
+import { lvOfProgress } from './xp.js';   // xp.js imports this file too: only functions cross at load time
 
 /* ---------- the avatar: 16 × 16 dots, a palette of 16 (0 = no colour), saved as 256 hex digits ---------- */
 export const AV = 16;
@@ -291,7 +292,10 @@ export function quests(progress) {
 }
 
 /* ---------- the whole hero, worked out from the progress ---------- */
-export const LV_TOP = RK_CHAPTERS.length * W_FORMS;   // 24: every form of every subject
+export const FORMS_TOP = RK_CHAPTERS.length * W_FORMS;   // 24: every form of every subject
+/* 段階4 (ADR 0022): the Lv is the XP's (xp.js, 1–50) — the weapons stay the rank tests' prizes */
+export const LV_TOP = 50;
+export const LV_MARKS = [10, 25, LV_TOP];   // bronze, silver, gold (trophies, the frame, titles)
 /** the regions of the lessons' map (map.js): a region is conquered when its lessons are all cleared and its boss
  *  (the subject's rank test, B or better in 初級) is beaten; the data-analysis region has no boss */
 export const MAP_CHAPTERS = ['basics', 'filter', 'sort', 'change', 'agg', 'func', 'sub', 'join', 'analysis'];
@@ -302,7 +306,7 @@ export const conqueredOf = (progress, w) => MAP_CHAPTERS.filter(ch => (KEYS_OF[c
  *   weapon:<ch>:<1–3>  that subject's weapon in this form or bigger (its tier passed)
  *   lv:<n>             reach level n
  *   avatar             draw your own avatar (not one of the ready-made ones) */
-export const HERO_GOAL_LVS = [4, 8, 12, 16, 20, 24];
+export const HERO_GOAL_LVS = [5, 10, 15, 20, 30, 40, 50];
 export const heroGoalRefs = () => [...MAP_CHAPTERS.map(ch => 'region:' + ch), ...RK_CHAPTERS.flatMap(ch => [1, 2, 3].map(f => `weapon:${ch}:${f}`)), ...HERO_GOAL_LVS.map(n => 'lv:' + n), 'avatar'];
 export function heroGoalParse(ref) {
   const s = String(ref || ''); let m;
@@ -326,14 +330,15 @@ export function heroGoal(ref, progress) {
 export const battlesOf = progress => { const a = progress.qbAch || {}, n = k => (Array.isArray(a[k]) ? a[k].length : 0); return { joined: n('joined'), top: n('top'), mvp: n('mvp') }; };
 export function heroOf(progress) {
   const w = weapons(progress.rank), q = quests(progress), bt = battlesOf(progress);
-  return { lv: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
+  const x = lvOfProgress(progress);
+  return { lv: x.lv, xp: x, forms: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
 }
 const ws = h => Object.values(h.w);
 /** trophies: [id, tier (1 bronze, 2 silver, 3 gold), group, earned?] — the groups: grow (Lv), weapon, quest, battle */
 export const TROPHY_GROUPS = ['grow', 'weapon', 'quest', 'battle'];
 export const TROPHIES = [
-  ['lv8', 1, 'grow', h => h.lv >= 8],
-  ['lv16', 2, 'grow', h => h.lv >= 16],
+  ['lv8', 1, 'grow', h => h.lv >= LV_MARKS[0]],   // the ids stay (what was seen); Lv 10 · 25 · 50
+  ['lv16', 2, 'grow', h => h.lv >= LV_MARKS[1]],
   ['lvMax', 3, 'grow', h => h.lv >= LV_TOP],
   ['map1', 1, 'grow', h => h.map >= 1],
   ['map4', 2, 'grow', h => h.map >= 4],
@@ -363,7 +368,7 @@ export const trophiesOf = h => TROPHIES.filter(([, , , ok]) => ok(h)).map(([id])
 /** titles the student can choose: { id, key, vars } — 'novice' always */
 export function titlesOf(h) {
   const out = [{ id: 'novice', key: 'hero.t.novice' }];
-  if (h.lv >= 8) out.push({ id: 'lv3', key: 'hero.t.lv3' });
+  if (h.lv >= LV_MARKS[0]) out.push({ id: 'lv3', key: 'hero.t.lv3' });
   if (h.lv >= LV_TOP) out.push({ id: 'lv6', key: 'hero.t.lv6' });
   RK_CHAPTERS.forEach(ch => { const w = h.w[ch];
     if (w.form >= 3) out.push({ id: 'use_' + ch, key: 'hero.t.user', vars: { x: SYNTAX_OF[ch] } });
@@ -389,13 +394,13 @@ export function earnedIds(h) {
   const tr = trophiesOf(h);
   return [...COLOR_NEED.map((n, i) => (n && tr.length >= n ? `c:${i}` : null)).filter(Boolean),
     ...RK_CHAPTERS.flatMap(ch => h.w[ch].mats.flatMap((m, f) => Array.from({ length: m }, (_, j) => `w:${ch}:${f + 1}:${j + 1}`))),
-    ...Array.from({ length: h.lv }, (_, i) => `lv:${i + 1}`), ...tr.map(id => 't:' + id)];
+    ...Array.from({ length: Math.max(0, h.lv - 1) }, (_, i) => `lv:${i + 2}`), ...BACKS.filter(b => b[1] > 1 && h.lv >= b[1]).map(b => 'b:' + b[0]), ...tr.map(id => 't:' + id)];
 }
 /** the part the class sees (members.hero): avatar, title, level, weapons (w3: 24 digits; w: the old 8 digits for older apps),
  *  trophies, the weapon in hand, and at = when the student last changed the look: the newer look wins between devices */
 export function heroPublic(progress) {
   const me = progress.hero || {}, h = heroOf(progress), titles = titlesOf(h).map(x => x.id);
-  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, w: RK_CHAPTERS.map(ch => legacyGrade(h.w[ch])).join(''), w3: weaponsCode(h.w),
+  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, bg: backOk(me.bg, h.lv) ? me.bg : 'none', w: RK_CHAPTERS.map(ch => legacyGrade(h.w[ch])).join(''), w3: weaponsCode(h.w),
     tr: trophiesOf(h).length, h: heldOf(h.w, me.h), at: num(me.at, 0, 9e15) };
 }
 const num = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
@@ -407,7 +412,7 @@ export function heroClean(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
   const old = typeof x.w === 'string' && /^[0-4]{1,8}$/.test(x.w) ? x.w.padEnd(8, '0') : '00000000';
   const w3 = typeof x.w3 === 'string' && /^[0-4]{24}$/.test(x.w3) ? x.w3 : [...old].map(g => LEGACY_MATS[+g]).join('');
-  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, LV_TOP), w3, tr: num(x.tr, 0, 999),
+  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, LV_TOP), bg: BACKS.some(b => b[0] === x.bg) ? x.bg : 'none', w3, tr: num(x.tr, 0, 999),
     h: RK_CHAPTERS.includes(x.h) ? x.h : null, at: num(x.at, 0, 9e15) };
 }
 export const heroPublicOk = x => !!heroClean(x);
@@ -419,8 +424,9 @@ export function heroAdopt(progress, srv) {
   const sAt = num(srv.at, 0, 9e15), mAt = num(me.at, 0, 9e15);
   if (!(sAt > mAt || (!avOk(me.a) && avOk(srv.a) && srv.a !== AV_TEMPLATES.knight))) return false;
   const a = avOk(srv.a) ? srv.a : '', t = typeof srv.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(srv.t) ? srv.t : me.t, h = RK_CHAPTERS.includes(srv.h) ? srv.h : me.h;
-  const changed = me.a !== a || me.t !== t || me.h !== h || mAt !== sAt;
-  Object.assign(me, { a, t, h, at: Math.max(sAt, mAt) });
+  const bg = BACKS.some(b => b[0] === srv.bg) ? srv.bg : me.bg;
+  const changed = me.a !== a || me.t !== t || me.h !== h || me.bg !== bg || mAt !== sAt;
+  Object.assign(me, { a, t, h, at: Math.max(sAt, mAt) }, bg ? { bg } : {});
   return changed;
 }
 
@@ -434,7 +440,7 @@ export function heldOf(w, want) {
   return best;
 }
 /** the frame by Lv: bronze from Lv 8, silver from 16, gold at the top (24) */
-const lvFrame = lv => (lv >= LV_TOP ? '#ffc61a' : lv >= 16 ? '#c9d1dc' : lv >= 8 ? '#c07a3e' : null);
+const lvFrame = lv => (lv >= LV_MARKS[2] ? '#ffc61a' : lv >= LV_MARKS[1] ? '#c9d1dc' : lv >= LV_MARKS[0] ? '#c07a3e' : null);
 const HEAD = {   // 8 × 4, drawn above the drawing
   crown: ['.y.y.y.y', '.yyyyyy.', '.yryyry.', '.yyyyyy.'],
   sagecrown: ['...p....', '.y.p.y..', '.yyyyy..', '.ypyyp..'],
@@ -443,9 +449,17 @@ const HEAD = {   // 8 × 4, drawn above the drawing
 };
 const HEAD_COL = { y: '#ffc61a', r: '#e23b3b', p: '#8a4fd1', a: '#9aa0a8', w: '#ffffff' };
 const headOf = t => (t === 'lv6' || t === 'pzKing' || t === 'champ') ? 'crown' : t === 'sage' ? 'sagecrown' : t === 'bossSlayer' ? 'helm' : (/^(use|mas)_/.test(t || '') || t === 'hrHunter' || t === 'mvp') ? 'band' : null;
+/** backgrounds behind the hero, opened by Lv (段階4, ADR 0022): [id, Lv, top colour, bottom colour] */
+export const BACKS = [['none', 1, null, null], ['sky', 3, '#bfe3ff', '#e9f6ff'], ['grass', 5, '#cdeec0', '#7cc36a'], ['sunset', 8, '#ffcf8a', '#f2785c'],
+  ['sea', 12, '#9fd8f0', '#2f7fbf'], ['forest', 16, '#a9d99b', '#2f6b3c'], ['night', 20, '#1a1f5c', '#05061a'], ['desert', 25, '#ffe8a8', '#d9a441'],
+  ['volcano', 30, '#ffb27a', '#7a1c12'], ['aurora', 35, '#6ee0c0', '#2b2a6e'], ['castle', 40, '#d7d0ff', '#6a5fc1'], ['legend', 50, '#fff1a8', '#c48a00']];
+export const backOk = (id, lv) => { const b = BACKS.find(x => x[0] === id); return !!b && lv >= b[1]; };
 /** the whole hero as an SVG: pub = heroPublic(…) or a classmate's members.hero */
 export function heroSVG(pub, size = 96, label = '', still = false) {
   const x = pub || {}, lv = +x.lv || 0, out = [];
+  { const b = backOk(x.bg, lv) && BACKS.find(y => y[0] === x.bg);   // the background (Lv)
+    if (b && b[2]) { out.push(`<rect x="0" y="0" width="24" height="14" fill="${b[2]}"/><rect x="0" y="14" width="24" height="10" fill="${b[3]}"/>`);
+      if (b[0] === 'night' || b[0] === 'aurora' || b[0] === 'legend') [[3, 3], [19, 2], [12, 5], [7, 9], [21, 8]].forEach(([sx, sy]) => out.push(`<rect x="${sx}" y="${sy}" width="1" height="1" fill="#fff"/>`)); } }
   const w = weaponsFromCode(typeof x.w3 === 'string' ? x.w3 : [...String(x.w || '').padEnd(8, '0').slice(0, 8)].map(g => LEGACY_MATS[+g] || '000').join(''));
   const legend = RK_CHAPTERS.filter(ch => w[ch].mats.some(m => m >= 4)).length;
   // sparkles (legendary weapons): more weapons, more sparkles

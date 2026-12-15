@@ -3,6 +3,7 @@
  * picking the kind of problem again and again until the time is up, and the results the teacher shows.
  * The rules and the problems: battle.js. The class log rows tell the teacher's page the points.
  * ========================================================= */
+import { xpAdd, xpOfBattle } from './xp.js';
 import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, highlightPy, problemHTML, themeHTML, pyDescHTML } from './ui.js';
 import { nowMs, fmtLeft } from './timer.js';
@@ -685,7 +686,7 @@ export function resultHTML(b, res, mine) {
 /** a finished battle this student took part in: what it gave (the adventure's trophies and titles), once, and into the class log */
 function achieve(b) {
   const r = (C.S.progress.qb || {})[b.id], row = qbAchieve(C.S.progress.qbAch = C.S.progress.qbAch || {}, b, myNick(), !!(r && r.joined));
-  if (row) { C.save(); log(row); }
+  if (row) { xpAdd(C.S.progress, 'qb:' + b.id, xpOfBattle(b, myNick())); C.save(); log(row); }   // XP: taking part and a tenth of the points (ADR 0022)
   if (b.mode === 'raid' && b.result && b.result.raid && Array.isArray(b.result.raid.mins) && joinedHere(b) && dexAdd(C.S.progress, b.result.raid.mins).length) C.save();   // the minions beaten
   if (b.mode === 'raid' && b.result && b.result.raid && b.result.raid.win && joinedHere(b)) {   // the boss beaten: into the monster book
     const d = C.S.progress.dexBoss = C.S.progress.dexBoss && typeof C.S.progress.dexBoss === 'object' ? C.S.progress.dexBoss : {}, s = raidSkin(b);
