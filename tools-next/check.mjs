@@ -1748,8 +1748,11 @@ console.log('31. 画面を整理する: the five places, and the colors set in o
   OG.CLAUSES.forEach(c => { if (!css.includes(`.ord-chip.cl-${c} {`) && !css.includes(`.ord-chip.cl-${c} { --cl`)) err(`answer: the clause ${c} has no color in css/app.css`); });
   // 問題画面 v2 (ADR 0023): the lesson page is the focused page, and a clause shows its colour on the keyword only (ユーザーの選択「案B」)
   { const st = fs.readFileSync(new URL('../js/student.js', import.meta.url), 'utf8'), cssAll = fs.readFileSync(new URL('../css/app.css', import.meta.url), 'utf8');
-    if (!/<main class="fx"/.test(st) || !st.includes("classList.toggle('focus', r.view === 'lesson')")) err('problem page v2: the lesson page is not the focused page (fx)');
+    if (!/<main class="fx"/.test(st) || !st.includes("classList.toggle('focus', !!S.fxOn)")) err('problem page v2: the problem pages are not the focused page (fx)');
     ['fx-top', 'fx-left', 'fx-right', 'fx-steps plist'].forEach(c => { if (!st.includes(c)) err(`problem page v2: no ${c} on the lesson page`); });
+    // every page that shows one problem to answer goes through the same shell (lessons, review, retries, the check test, the quick test, assignments)
+    ['lessonHTML', 'sessionHTML', 'retryHTML', 'checkHTML', 'quickViewHTML', 'liveViewHTML'].forEach(fn => { const i = st.indexOf(`function ${fn}(`), j = st.indexOf('\nfunction ', i + 10), body = i < 0 ? '' : st.slice(i, j);
+      if (!body.includes('fxPageHTML(')) err(`problem page v2: ${fn} does not use the v2 page (fxPageHTML)`); });
     const chipRules = [...cssAll.matchAll(/\.ord-chip(?:\[class\*=" cl-"\]|\.cl-\w+)([^{]*)\{([^}]*)\}/g)].filter(m => /background|border-color|box-shadow/.test(m[2]) && !/\.tok-kw/.test(m[1]));
     if (chipRules.length) err(`problem page v2: a clause colours a whole piece (want the keyword only): ${chipRules.map(m => m[0].slice(0, 60)).join(' | ')}`);
     if (!/\.ord-chip\[class\*=" cl-"\] \.tok-kw \{ color: var\(--cl\)/.test(cssAll)) err('problem page v2: the keyword of a piece does not take its clause colour'); }
