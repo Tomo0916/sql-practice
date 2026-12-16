@@ -3982,5 +3982,17 @@ export default {
   "kn.w.s.kwCase": "Vrai. Les mots-clés comme SELECT marchent en majuscules ou minuscules. On les écrit souvent en majuscules pour qu’ils se voient.",
   "kn.w.s.semicolon": "Vrai. `;` termine une instruction SQL : on peut en écrire plusieurs à la suite.",
   "kn.w.s.comment": "Vrai. `-- …` est une note pour les humains ; SQL l’ignore.",
-  "kn.w.s.commaLast": "Faux. Les virgules vont seulement entre les colonnes : `SELECT a, b FROM …`. Une virgule après la dernière donne une erreur."
+  "kn.w.s.commaLast": "Faux. Les virgules vont seulement entre les colonnes : `SELECT a, b FROM …`. Une virgule après la dernière donne une erreur.",
+  "pal.title": "Monstres compagnons",
+  "pal.lead": "Un boss vaincu par ta classe en combat de boss devient ton petit compagnon. En bataille, il aide un peu : ta première bonne réponse +{n} points.",
+  "pal.none": "Pas encore de compagnon. Gagne un combat de boss avec ta classe et le boss te rejoindra.",
+  "pal.with": "Avec toi",
+  "pal.choose": "Emmener",
+  "pal.off": "Personne",
+  "pal.got": "{name} est devenu ton compagnon !",
+  "pal.joins": "{name} combat avec toi : ta première bonne réponse +{n} points.",
+  "pal.change": "Changer",
+  "pal.noneBattle": "Gagne un combat de boss et le boss viendra t’aider : première bonne réponse +{n} points.",
+  "qb.bonus.pal": "Bonus compagnon",
+  "qb.bonusD.pal": "Les élèves venus avec un monstre compagnon : première bonne réponse +{n} points."
 };

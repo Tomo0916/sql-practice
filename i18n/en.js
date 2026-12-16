@@ -3983,5 +3983,17 @@ export default {
   "kn.w.s.kwCase": "True. Keywords like SELECT can be big or small letters. Many people write them in capitals so they stand out.",
   "kn.w.s.semicolon": "True. `;` ends one SQL statement, so you can write several in a row.",
   "kn.w.s.comment": "True. `-- …` is a note for people. SQL skips it.",
-  "kn.w.s.commaLast": "False. Commas go between columns only: `SELECT a, b FROM …`. A comma after the last column is an error."
+  "kn.w.s.commaLast": "False. Commas go between columns only: `SELECT a, b FROM …`. A comma after the last column is an error.",
+  "pal.title": "Companion monsters",
+  "pal.lead": "A boss your class beats in a Boss battle becomes your companion, small. In a battle it helps a little: your first right answer +{n} points.",
+  "pal.none": "No companion yet. Win a Boss battle with your class and its boss will join you.",
+  "pal.with": "With you",
+  "pal.choose": "Take along",
+  "pal.off": "Nobody",
+  "pal.got": "{name} became your companion!",
+  "pal.joins": "{name} joins you: your first right answer +{n} points.",
+  "pal.change": "Change",
+  "pal.noneBattle": "Win a Boss battle and its boss will come along to help: first right answer +{n} points.",
+  "qb.bonus.pal": "Companion bonus",
+  "qb.bonusD.pal": "Students who came with a companion monster: their first right answer +{n} points."
 };

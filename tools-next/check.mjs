@@ -921,6 +921,28 @@ console.log('15c. Shorter joins');
   console.log(`   ${K.KN_TOPICS.length} topics, ${Object.values(K.KN_MAKERS).flat().length} kinds of question, ${keys.size} texts × ${langs.length} languages (${n} questions checked)`);
 }
 
+/* ---------- 35. 仲間モンスター (段階4-3, ADR 0026): the bosses beaten come along; a small help in a battle, once ---------- */
+{
+  const HE = await import('../js/hero.js'), B = await import('../js/battle.js'), RD = await import('../js/raid.js');
+  console.log('35. companion monsters (ADR 0026)');
+  [...RD.RAID_SKINS.cpu, ...RD.RAID_SKINS.teacher].forEach(sk => { if (!HE.PAL_RE.test(sk)) err(`companions: the boss look ${sk} is not taken as a companion`); });
+  const p = { dexBoss: { 'c.filter.0': 100, dragon: 300, 't.cat': 200, '<x>': 400 }, hero: {} };
+  if (JSON.stringify(HE.palList(p)) !== JSON.stringify(['dragon', 't.cat', 'c.filter.0']) || HE.palOf(p) !== 'dragon') err('companions: the list or the default one (the latest beaten) is wrong');
+  p.hero.pal = 't.cat'; if (HE.palOf(p) !== 't.cat') err('companions: the chosen one is not taken');
+  p.hero.pal = 'none'; if (HE.palOf(p) !== null || HE.heroPublic(p).pal !== '') err('companions: “nobody” is not kept');
+  p.hero.pal = 'maou'; if (HE.palOf(p) !== 'dragon') err('companions: a boss not beaten cannot come along');
+  if (HE.palOf({}) !== null || HE.heroClean({ pal: '"><img>' }).pal !== '' || HE.heroClean({ pal: 'd.fire' }).pal !== 'd.fire') err('companions: the class copy of the companion is not checked');
+  // the join row says which companion; only a battle made with companions (b.pal) gives the help, once, on the first right answer
+  if (B.qbJoinRow('b1', 'dragon').reason !== 'join:pal:dragon' || B.qbJoinRow('b1', null).reason !== 'join' || B.qbJoinRow('b1', '<x>').reason !== 'join') err('companions: the join row is wrong');
+  const at = n => new Date(1e12 + n * 1000).toISOString(), row = (u, n, ok, t) => ({ user_id: u, problem_id: `qb:b1:${n}`, ok, reason: 'fill:where', created_at: at(t) });
+  const rows = [{ user_id: 'u1', problem_id: 'qb:b1:join', reason: 'join:pal:dragon', created_at: at(0) }, { user_id: 'u2', problem_id: 'qb:b1:join', reason: 'join', created_at: at(0) },
+    row('u1', 0, false, 1), row('u1', 0, true, 2), row('u1', 1, true, 3), row('u2', 0, true, 2), row('u2', 1, true, 3)];
+  const b0 = { id: 'b1', mode: 'solo', tier: 1, lessons: ['where'], bonus: { ch: false, streak: false, speed: false, last: false } }, b1 = Object.assign({}, b0, { pal: 1 });
+  const sum = (b, u) => B.qbAnswers(b, rows).filter(x => x.user === u).reduce((t, x) => t + x.pts, 0);
+  if (sum(b1, 'u1') - sum(b0, 'u1') !== B.QB_PAL_PTS || sum(b1, 'u2') !== sum(b0, 'u2') || B.qbAnswers(b1, rows).filter(x => x.pal).length !== 1) err('companions: the help is not +' + B.QB_PAL_PTS + ' once for the student who came with one');
+  console.log(`   ${HE.palList({ dexBoss: Object.fromEntries([...RD.RAID_SKINS.cpu, ...RD.RAID_SKINS.teacher].map((k, i) => [k, i + 1])) }).length} bosses can come along; +${B.QB_PAL_PTS} once in a battle`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');

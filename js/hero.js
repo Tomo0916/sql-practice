@@ -328,10 +328,20 @@ export function heroGoal(ref, progress) {
 }
 /** the battles taken part in (progress.qbAch, from the class log): how many, won (1st), MVP */
 export const battlesOf = progress => { const a = progress.qbAch || {}, n = k => (Array.isArray(a[k]) ? a[k].length : 0); return { joined: n('joined'), top: n('top'), mvp: n('mvp') }; };
+/* ---------- 段階4-3 仲間モンスター (ADR 0026): a boss beaten in a ボス戦 comes along, small ---------- */
+export const PAL_RE = /^(dragon|maou|d\.[a-z]+|c\.[a-z]+\.\d|t\.[a-z]+)$/;   // a boss look (raid.js RAID_SKINS)
+/** the bosses beaten (progress.dexBoss), the latest first */
+export const palList = progress => Object.entries((progress && progress.dexBoss) || {}).filter(([s, at]) => PAL_RE.test(s) && Number.isFinite(+at)).sort((a, b) => b[1] - a[1]).map(([s]) => s);
+/** the one that comes along: the one chosen (progress.hero.pal), 'none' for nobody, else the latest beaten */
+export function palOf(progress) {
+  const l = palList(progress), me = (progress && progress.hero) || {};
+  if (me.pal === 'none') return null;
+  return l.includes(me.pal) ? me.pal : l[0] || null;
+}
 export function heroOf(progress) {
   const w = weapons(progress.rank), q = quests(progress), bt = battlesOf(progress);
   const x = lvOfProgress(progress);
-  return { lv: x.lv, xp: x, forms: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
+  return { lv: x.lv, xp: x, pals: palList(progress), pal: palOf(progress), forms: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
 }
 const ws = h => Object.values(h.w);
 /** trophies: [id, tier (1 bronze, 2 silver, 3 gold), group, earned?] — the groups: grow (Lv), weapon, quest, battle */
@@ -394,14 +404,14 @@ export function earnedIds(h) {
   const tr = trophiesOf(h);
   return [...COLOR_NEED.map((n, i) => (n && tr.length >= n ? `c:${i}` : null)).filter(Boolean),
     ...RK_CHAPTERS.flatMap(ch => h.w[ch].mats.flatMap((m, f) => Array.from({ length: m }, (_, j) => `w:${ch}:${f + 1}:${j + 1}`))),
-    ...Array.from({ length: Math.max(0, h.lv - 1) }, (_, i) => `lv:${i + 2}`), ...BACKS.filter(b => b[1] > 1 && h.lv >= b[1]).map(b => 'b:' + b[0]), ...tr.map(id => 't:' + id)];
+    ...Array.from({ length: Math.max(0, h.lv - 1) }, (_, i) => `lv:${i + 2}`), ...BACKS.filter(b => b[1] > 1 && h.lv >= b[1]).map(b => 'b:' + b[0]), ...(h.pals || []).map(s => 'p:' + s), ...tr.map(id => 't:' + id)];
 }
 /** the part the class sees (members.hero): avatar, title, level, weapons (w3: 24 digits; w: the old 8 digits for older apps),
  *  trophies, the weapon in hand, and at = when the student last changed the look: the newer look wins between devices */
 export function heroPublic(progress) {
   const me = progress.hero || {}, h = heroOf(progress), titles = titlesOf(h).map(x => x.id);
   return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, bg: backOk(me.bg, h.lv) ? me.bg : 'none', w: RK_CHAPTERS.map(ch => legacyGrade(h.w[ch])).join(''), w3: weaponsCode(h.w),
-    tr: trophiesOf(h).length, h: heldOf(h.w, me.h), at: num(me.at, 0, 9e15) };
+    tr: trophiesOf(h).length, h: heldOf(h.w, me.h), pal: h.pal || '', at: num(me.at, 0, 9e15) };
 }
 const num = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
 /** someone's members.hero, made safe to show: every field checked and turned into what it should be (numbers are numbers,
@@ -413,7 +423,7 @@ export function heroClean(x) {
   const old = typeof x.w === 'string' && /^[0-4]{1,8}$/.test(x.w) ? x.w.padEnd(8, '0') : '00000000';
   const w3 = typeof x.w3 === 'string' && /^[0-4]{24}$/.test(x.w3) ? x.w3 : [...old].map(g => LEGACY_MATS[+g]).join('');
   return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, LV_TOP), bg: BACKS.some(b => b[0] === x.bg) ? x.bg : 'none', w3, tr: num(x.tr, 0, 999),
-    h: RK_CHAPTERS.includes(x.h) ? x.h : null, at: num(x.at, 0, 9e15) };
+    h: RK_CHAPTERS.includes(x.h) ? x.h : null, pal: typeof x.pal === 'string' && PAL_RE.test(x.pal) ? x.pal : '', at: num(x.at, 0, 9e15) };
 }
 export const heroPublicOk = x => !!heroClean(x);
 /** the look saved in the class (srv = members.hero) onto this device, when it is newer than this device's: another device,

@@ -25,7 +25,7 @@ import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLa
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
 import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap, xpBarHTML } from './hero-ui.js';
-import { heroSVG, heroPublic, heroOf, heroGoal } from './hero.js';
+import { heroSVG, heroPublic, heroOf, heroGoal, palOf } from './hero.js';
 import { installTests, testsHTML, testsMore } from './tests-ui.js';
 import { ASG_KIND, resultHeadHTML } from './tests.js';
 import { installRank, rkStart, rkNext, rkStopTick, rkTicking, rankHTML, rkScope } from './rank-ui.js';
@@ -70,7 +70,7 @@ import { xpTotal, xpLedger } from './xp.js';
 import { msCount, msChoose, msState, MS_XP, MS_ALL_XP } from './mission.js';
 import { installKnow, knowHTML } from './know-ui.js';
 import { topicsOfLesson } from './know.js';
-import { raidSkin } from './raid.js';
+import { raidSkin, raidSVG, raidSkinKey } from './raid.js';
 
 const S = {
   settings: loadSettings(null),
@@ -471,7 +471,7 @@ function homeHTML() {
   const fromT = S.klass ? asgTodo().filter(it => !ASG_KIND[it.type]) : [];
   const go = it => (it.act ? `<button class="btn btn-primary btn-go" data-act="${it.act}" data-id="${esc(it.id || '')}">${H('hm.start')}${I.next}</button>` : `<a class="btn btn-primary btn-go" href="${it.href}">${H('hm.start')}${I.next}</a>`);
   return `<main class="wrap home2">
-    <header class="hm-hello">${heroOn() ? `<span class="hm-av" aria-hidden="true">${heroSVG(heroPublic(S.progress), 52)}</span>` : ''}
+    <header class="hm-hello">${heroOn() ? `<span class="hm-av" aria-hidden="true">${heroSVG(heroPublic(S.progress), 52)}${palOf(S.progress) ? `<a class="hm-pal" href="#/hero" title="${esc(T(raidSkinKey(palOf(S.progress))))}">${raidSVG(palOf(S.progress), 30)}</a>` : ''}</span>` : ''}
       <div><h1>${nick ? H('hm.hello', { n: nick }) : H('hm.welcome')}</h1><p class="muted">${fromT.length + testsTodo() ? H('hm.fromN', { n: fromT.length + testsTodo() }) : H('hm.subNone')}</p></div></header>
     <section class="card hm-today">
       <span class="hm-label">${H('hm.today')}</span>
