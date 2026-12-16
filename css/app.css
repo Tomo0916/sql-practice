@@ -3189,3 +3189,60 @@ button.fx-x { border: 0; background: none; padding: 0; cursor: pointer; }
 .hm-ms.all { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 6%, var(--surface)); }
 .ms-allok { color: var(--ok); font-weight: 700; margin: 0; } .hm-ms p { margin: 0; }
 @media (max-width: 560px) { .hm-ms li a { grid-template-columns: 24px minmax(0, 1fr) auto; } .hm-ms li .ms-bar { grid-column: 2 / 4; grid-row: 2; } .hm-ms li small { display: none; } }
+/* ---------- SQLの知識 (ADR 0025): the topics, a round on the 問題画面 v2 look, the result ---------- */
+.kn-list .page-head { margin-bottom: 14px; }
+.kn-topic, .kn-mixcard { padding: 16px 18px; }
+.kn-mixcard { display: flex; align-items: center; gap: 14px; text-decoration: none; color: var(--ink); margin-bottom: 14px; }
+.kn-mixcard > span:first-child svg { width: 28px; height: 28px; color: var(--accent); }
+.kn-mixcard > div { flex: 1; } .kn-mixcard p { margin: 2px 0 0; }
+.kn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.kn-topic { display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: var(--ink); }
+.kn-topic:hover, .kn-mixcard:hover { border-color: var(--accent); }
+.kn-topic b { font-family: var(--display); font-size: 1.02rem; } .kn-topic p { margin: 0; flex: 1; }
+.kn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .kn-ls { margin-left: auto; }
+.kn-topic .btn { align-self: flex-start; margin-top: 4px; }
+.kn-tags { display: flex; gap: 6px; } .tag.ghost { background: transparent; border: 1px solid var(--line); }
+.kn-q { font-family: var(--display); font-size: 1.3rem; line-height: 1.6; margin: 0; font-weight: 800; }
+.kn-q code, .kn-res-list code { font-family: var(--mono, monospace); background: var(--bg); padding: 0 6px; border-radius: 6px; font-size: .9em; }
+.kn-sql { margin: 0; padding: 14px 16px; background: var(--bg); border-radius: 12px; font-size: 1rem; white-space: pre-wrap; overflow-x: auto; }
+.kn-slot { display: inline-block; min-width: 1.4em; height: 1.4em; vertical-align: middle; border: 2px dashed var(--accent); border-radius: 6px; text-align: center; line-height: 1.2em; margin: 0 1px; color: var(--ink); }
+.kn-slot.ok { border: 2px solid var(--ok); background: var(--ok-soft); } .kn-slot.bad { border: 2px solid var(--bad); background: var(--bad-soft); }
+.kn-card { display: flex; flex-direction: column; gap: 14px; }
+.kn-opts { display: grid; gap: 10px; }
+.kn-opts.tf, .kn-opts.mark { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.kn-opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; background: var(--surface); font: inherit; font-weight: 700; color: var(--ink); text-align: left; cursor: pointer; }
+.kn-opts.tf .kn-opt, .kn-opts.mark .kn-opt { justify-content: center; font-size: 1.1rem; }
+.kn-opts.mark .kn-opt code { font-size: 2rem; line-height: 1; }
+.kn-opt code { font-size: 1rem; white-space: pre-wrap; }
+.kn-letter { flex: none; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--bg); color: var(--ink-3); font-size: .85rem; }
+.kn-opt:hover:not(:disabled) { border-color: var(--accent); }
+.kn-opt.on, .kn-tok.on { border-color: var(--accent); background: var(--accent-soft); }
+.kn-opt.on .kn-letter { background: var(--accent); color: #fff; }
+.kn-opt.right, .kn-tok.right { border-color: var(--ok); background: var(--ok-soft); }
+.kn-opt.wrong, .kn-tok.wrong { border-color: var(--bad); background: var(--bad-soft); }
+.kn-opt.off { opacity: .55; } .kn-opt:disabled, .kn-tok:disabled { cursor: default; }
+.kn-spot { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px; background: var(--bg); border-radius: 14px; }
+.kn-tok { min-height: 46px; padding: 0 12px; border-radius: 10px; border: 2px solid var(--line); border-bottom-width: 4px; background: var(--surface); font-family: var(--mono, monospace); font-size: 1rem; font-weight: 700; cursor: pointer; }
+.kn-tok:hover:not(:disabled) { border-color: var(--accent); }
+.kn-card > .actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+.fx-right .kn-card > .actions { position: sticky; bottom: 0; z-index: 3; margin: 0 -18px -18px; padding: 12px 18px; background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 16px 16px; }
+.fx-right:has(#ws-fb .fb) .kn-card > .actions { visibility: hidden; }
+@media (max-width: 860px) {
+  .fx-right .kn-card > .actions { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; border-radius: 0; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(0,0,0,.06); }
+  .kn-q { font-size: 1.12rem; }
+}
+.fx-step.kn-chip { border-style: dashed; }
+@media (max-width: 860px) { .fx-step.kn-chip { background: transparent; border: 2px dashed var(--line); } }
+.kn-result { max-width: 760px; }
+.kn-res { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 28px 22px; }
+.kn-res-ic svg { width: 48px; height: 48px; color: var(--ok); }
+.kn-res h1 { margin: 0; font-family: var(--display); }
+.kn-res-list { list-style: none; margin: 0; padding: 0; width: 100%; display: grid; gap: 8px; text-align: left; }
+.kn-res-list li { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); }
+.kn-res-list li > span svg { width: 18px; height: 18px; } .kn-res-list li.ok > span { color: var(--ok); } .kn-res-list li.bad > span { color: var(--bad); }
+.kn-res-list li div { display: flex; flex-direction: column; gap: 2px; } .kn-res-list small { color: var(--ink-3); }
+.kn-res-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+/* on a problem's page the check and its answer are at the bottom: the "you got …!" note goes to the top right instead (ADR 0023) */
+body.focus .rpg-msg.soft { inset: 70px 16px auto auto; place-items: start end; }
+@media (max-width: 760px) { body.focus .rpg-msg.soft { inset: 62px 8px auto 8px; } }
+.kn-res-sql { display: block; font-size: .85rem; color: var(--ink-2, var(--ink)); white-space: pre-wrap; }

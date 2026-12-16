@@ -894,6 +894,33 @@ console.log('15c. Shorter joins');
   console.log(`   ${Object.keys(M.MS_KINDS).length} kinds, ${M.MS_XP} XP each, ${M.MS_ALL_XP} XP for all three`);
 }
 
+/* ---------- 34. SQLの知識 (ADR 0025): every question can be answered, says one thing right, and has its words in every language ---------- */
+{
+  const K = await import('../js/know.js'), LS = await import('../js/lessons.js');
+  console.log('34. SQL knowledge questions (ADR 0025)');
+  const langs = ['en', 'ja', 'easy', 'vi', 'zh', 'fr', 'id', 'ne', 'bn', 'si', 'my'];
+  const dict = {}; for (const l of langs) dict[l] = (await import(`../i18n/${l}.js`)).default;
+  const keys = new Set(), fmts = new Set(), lessonKeys = new Set(LS.LESSONS.map(l => l.key));
+  K.KN_TOPICS.forEach(([tp, ls]) => { if (!K.KN_MAKERS[tp] || !K.KN_MAKERS[tp].length) err(`knowledge: the topic ${tp} has no questions`); ls.forEach(k => { if (!lessonKeys.has(k)) err(`knowledge: the topic ${tp} names an unknown lesson ${k}`); }); keys.add('kn.t.' + tp); keys.add('kn.d.' + tp); });
+  let n = 0;
+  for (let s = 0; s < 150; s++) for (const [tp] of K.KN_TOPICS.concat([['all']])) {
+    const qs = K.knSet(tp === 'all' ? K.KN_TOPICS.map(x => x[0]) : [tp], `chk${s}${tp}`);
+    if (qs.length !== K.KN_PER_SET) err(`knowledge: a round of ${tp} has ${qs.length} questions`);
+    qs.forEach(q => { n++; fmts.add(q.fmt); keys.add(q.key); keys.add(q.why); q.opts.forEach(o => { if (o.k) keys.add(o.k); });
+      if (!(q.ans >= 0 && q.ans < q.opts.length)) err(`knowledge: ${q.key} has no right answer`);
+      const labels = q.opts.map(o => o.c !== undefined ? 'c:' + o.c : 'k:' + o.k);
+      if (q.fmt !== 'spot' && new Set(labels).size !== labels.length) err(`knowledge: ${q.key} has the same answer twice: ${labels.join(' | ')}`);
+      if (q.fmt === 'mark' && !/□[^□]+□/.test(q.sql)) err(`knowledge: ${q.key} has no □ … □ in its SQL`);
+      if (q.key === 'kn.q.quoteWhere' && !/= '[^']+'$/.test(q.opts[q.ans].c)) err('knowledge: the right WHERE for a text value must quote the value');
+      if (q.key === 'kn.q.isNull' && !/IS NULL$/.test(q.opts[q.ans].c)) err('knowledge: the right NULL test must be IS NULL');
+      if (q.key === 'kn.q.between' && !(q.v.x >= q.v.a && q.v.x <= q.v.b && q.ans === 0)) err('knowledge: BETWEEN takes both ends');
+      if (q.fmt === 'spot' && !/^(Intermediate|[A-Z][^ ]*|'[^']+'|WHERE .*|= NULL)$/.test(q.opts[q.ans].c) && !/^WHERE|^'/.test(q.opts[q.ans].c)) err(`knowledge: the wrong piece of ${q.why} looks odd: ${q.opts[q.ans].c}`); });
+  }
+  K.KN_FMTS.forEach(f => { if (!fmts.has(f)) err(`knowledge: no question of the form ${f}`); });
+  for (const k of keys) for (const l of langs) if (!dict[l][k]) err(`knowledge: no ${l} text for ${k}`);
+  console.log(`   ${K.KN_TOPICS.length} topics, ${Object.values(K.KN_MAKERS).flat().length} kinds of question, ${keys.size} texts × ${langs.length} languages (${n} questions checked)`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');
