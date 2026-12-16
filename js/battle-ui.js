@@ -11,7 +11,7 @@ import { today } from './store.js';
 import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbProblem2, qbProblemAgain, qbCards, qbPtsRange, QB_SHORT, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbProblem2, qbProblemAgain, qbCards, qbPtsRange, QB_SHORT, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, QB_PAL_PTS, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET , raidGim, raidWeak, raidSeal, raidHero, raidAtkAt, raidNextAtk, RAID_GIM } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
@@ -19,7 +19,7 @@ import { PD_BY_KEY, pdTables, pdSame } from './pandas.js';
 import { pyRun, pyWarm, pyState, onPyState } from './pyrun.js';
 import { pyBattleHTML, pyTablesHTML } from './py-ui.js';
 import { classHeroMap } from './hero-ui.js';
-import { avatarSVG } from './hero.js';
+import { avatarSVG, palOf } from './hero.js';
 import { monSVG, monKey, dexAdd } from './monsters.js';
 
 /** from student.js: { S, render, save, backend, toast, workspaceHTML } */
@@ -402,8 +402,14 @@ function sideHTML(prob) {
 const joinedHere = b => { const r = (C.S.progress.qb || {})[b.id]; return !!(r && r.joined) || ((C.S.progress.qbAch || {}).joined || []).includes(b.id); };
 function join() {
   const b = qbOf(C.S.klass); if (!b || qbPhase(b) === 'done' || joinedHere(b)) return;
-  const r = rec(b); r.joined = true; C.save(); log(qbJoinRow(b.id));
+  const r = rec(b); r.joined = true; C.save(); log(qbJoinRow(b.id, b.pal ? palOf(C.S.progress) : null));
   C.toast(T('qb.joined')); C.render(); window.scrollTo(0, 0);
+}
+/** 仲間モンスター (ADR 0026): who comes along, and its help */
+function palNoteHTML() {
+  const pal = palOf(C.S.progress);
+  return pal ? `<p class="qb-pal">${raidSVG(pal, 40)}<span>${H('pal.joins', { name: T(raidSkinKey(pal)), n: QB_PAL_PTS })} <a href="#/hero">${H('pal.change')}</a></span></p>`
+    : `<p class="qb-pal none muted small">${H('pal.noneBattle', { n: QB_PAL_PTS })}</p>`;
 }
 /** not in the battle yet: what it is, and the button (nobody is in it without saying so) */
 function joinHTML(b, ph) {
@@ -411,6 +417,7 @@ function joinHTML(b, ph) {
       <p class="qb-you">${H(ph === 'ready' ? 'qb.joinLead' : 'qb.joinLate')}</p>
       ${b.mode === 'raid' ? raidWaitHTML(b) : ''}
       <div class="row-btns"><button type="button" class="btn btn-primary btn-lg" data-qb-join>${I.users}${H('qb.joinBtn')}</button></div>
+      ${b.pal ? palNoteHTML() : ''}
       <p class="muted small">${H('qb.joinNote')}</p>
       ${rulesHTML(b)}${bonusRules(b)}</section>`;
 }
