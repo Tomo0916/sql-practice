@@ -6,7 +6,8 @@ import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
 import { MON_FAMS, MON_IDS, monSVG, monKey, monStars, dexHas, dexCount } from './monsters.js';
 import { RAID_SKINS, raidSVG, raidSkinKey } from './raid.js';
-import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt, BACKS, backOk } from './hero.js';
+import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt, BACKS, backOk, palList, palOf } from './hero.js';
+import { QB_PAL_PTS } from './battle.js';
 import { xpParts, XP } from './xp.js';
 
 let C = null;   // { S, render, save, backend, toast }
@@ -37,6 +38,14 @@ export function xpBarHTML(x, cls = '') {
     <small>${x.need ? H('xp.next', { n: x.need - x.into }) : H('hero.lvTop')} · ${H('xp.total', { n: x.xp.toLocaleString() })}</small></div>`;
 }
 const XP_SRC = [['solve', 'book'], ['review', 'repeat'], ['mission', 'fire'], ['know', 'book'], ['rank', 'sword'], ['test', 'medal'], ['battle', 'trophy'], ['exempt', 'check'], ['quest', 'target']];
+/** 仲間モンスター (ADR 0026): the bosses beaten come along; one at a time, chosen here */
+function palHTML() {
+  const p = C.S.progress, l = palList(p), cur = palOf(p);
+  const body = !l.length ? `<p class="muted">${H('pal.none')}</p>`
+    : `<div class="pal-grid">${l.map(s => `<button type="button" class="pal-card ${s === cur ? 'on' : ''}" data-hero-do="pal" data-pal="${esc(s)}" aria-pressed="${s === cur}">${raidSVG(s, 56, esc(T(raidSkinKey(s))))}<b>${H(raidSkinKey(s))}</b><small>${s === cur ? H('pal.with') : H('pal.choose')}</small></button>`).join('')}
+      <button type="button" class="pal-card none ${cur ? '' : 'on'}" data-hero-do="pal" data-pal="none" aria-pressed="${!cur}"><span class="pal-none">${I.x}</span><b>${H('pal.off')}</b></button></div>`;
+  return win(`${H('pal.title')} <small>${l.length}</small>`, `<p class="muted small">${H('pal.lead', { n: QB_PAL_PTS })}</p>${body}`);
+}
 function growHTML() {
   const p = xpParts(C.S.progress), max = Math.max(1, ...Object.values(p));
   const rows = XP_SRC.map(([k, icn]) => `<li><span>${ic(icn)} ${H('xp.src.' + k)}</span><span class="xp-src-bar"><i style="width:${Math.round(p[k] / max * 100)}%"></i></span><b>${p[k].toLocaleString()}</b></li>`).join('');
@@ -81,7 +90,7 @@ export function heroHTML() {
       return `<h3 class="hero-trg">${H('hero.grp.' + g)} <small>${list.filter(([id]) => tr.includes(id)).length} / ${list.length}</small></h3><ul class="hero-tr">${list.map(([id, tier]) => { const ok = tr.includes(id);
       return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
   return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
-    <div class="hero-grid">${status}${growHTML()}</div>${quest}${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
+    <div class="hero-grid">${status}${growHTML()}</div>${palHTML()}${quest}${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
 }
 
 /* ---------- the monster book (モンスター図鑑, #/hero/dex): the monsters of the things sent to the class, met when done ---------- */
@@ -295,14 +304,15 @@ export function heroNews() {
     const [k, a, b] = id.split(':');
     if (k === 'w') { const m = +id.split(':')[3]; return `${weaponSVG(WEAPON_OF[a], +b, m, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b, m) })}`; }
     if (k === 'lv') return `${ic('up')} ${H('hero.gotLv', { who: myName(), n: a })}`;
+    if (k === 'p') return `<span class="hero-pal-ic">${raidSVG(a, 28)}</span> ${H('pal.got', { name: T(raidSkinKey(a)) })}`;
     if (k === 'b') return `<span class="hero-sw" style="background:linear-gradient(${(BACKS.find(x => x[0] === a) || [])[2]} 58%, ${(BACKS.find(x => x[0] === a) || [])[3]} 58%)"></span> ${H('hero.gotBack', { what: T('hero.bg.' + a) })}`;
     if (k === 'c') return `<span class="hero-sw" style="background:${avCss((+a).toString(36))}"></span> ${H('hero.gotColor')}`;
     return `${cupHTML((TROPHIES.find(x => x[0] === a) || [])[1] || 1)} ${H('hero.gotTrophy', { what: T(`hero.tr.${a}.n`) })}`;
   };
   // the best of each weapon only (an S also gives B and A), the last level and the last colour
-  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), lastB = fresh.filter(id => id.startsWith('b:')).pop(), best = {};
+  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), lastB = fresh.filter(id => id.startsWith('b:')).pop(), lastP = fresh.filter(id => id.startsWith('p:'))[0], best = {};
   fresh.forEach(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id); if (m) { const v = +m[2] * 10 + +m[3]; if (!best[m[1]] || v > best[m[1]]) best[m[1]] = v; } });
-  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : id.startsWith('b:') ? id === lastB : true; });
+  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : id.startsWith('b:') ? id === lastB : id.startsWith('p:') ? id === lastP : true; });
   const adv = getMode() === 'adv', here = C.S.route.view === 'hero' && !C.S.route.sub;
   return `<div class="rpg-msg ${adv ? '' : 'soft'}" ${adv ? 'role="dialog" aria-modal="true"' : 'role="status"'} aria-label="${esc(T('nav.hero'))}" data-hero-news><div class="rpg-win">${heroSVG(heroPublic(C.S.progress), adv ? 84 : 56)}<div>${shown.map(id => `<p>${line(id)}</p>`).join('')}</div>
     <div class="row-btns">${here ? '' : `<a class="btn btn-ghost btn-sm" href="#/hero" data-hero-do="newsOk">${H('hero.see')}</a>`}<button type="button" class="btn btn-primary btn-sm" data-hero-do="newsOk" autofocus>${adv ? '▼ ' : ''}${H('hero.ok')}</button></div></div></div>`;
@@ -398,6 +408,7 @@ if (typeof document !== 'undefined') {
     if (d === 'boxUse') { const x = boxOf()[+b.dataset.i]; if (!x) return; const me = rec(); me.a = x.a; me.at = Date.now(); C.save(); heroSync(); if (ed.cells) { ed.cells = avCells(x.a).slice(); draftDel(); ed.fromDraft = false; } C.toast && C.toast(T('hero.saved')); return C.render(); }
     if (d === 'boxDel') { const box = boxOf(), x = box[+b.dataset.i]; if (!x || !confirm(T('hero.boxDelConfirm'))) return; box.splice(+b.dataset.i, 1); C.save(); return C.render(); }
     if (d === 'cancel') { if (dirty() && !confirm(T('hero.cancelConfirm'))) { e.preventDefault(); return; } resetEd(); draftDel(); return; }
+    if (d === 'pal') { const me = rec(); me.pal = b.dataset.pal === 'none' ? 'none' : b.dataset.pal; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'bg') { const me = rec(); me.bg = b.dataset.bg; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'newsOk') { closeNews(); if (b.tagName !== 'A') e.preventDefault(); }
   });

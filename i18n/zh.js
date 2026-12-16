@@ -3982,5 +3982,17 @@ export default {
   "kn.w.s.kwCase": "对。SELECT 等关键字大写小写都能运行。为了醒目常用大写。",
   "kn.w.s.semicolon": "对。`;` 结束一条 SQL 语句，所以可以连续写多条。",
   "kn.w.s.comment": "对。`-- …` 是写给人看的备注，SQL 会跳过。",
-  "kn.w.s.commaLast": "错。逗号只放在列与列之间：`SELECT a, b FROM …`。最后一列后的逗号会出错。"
+  "kn.w.s.commaLast": "错。逗号只放在列与列之间：`SELECT a, b FROM …`。最后一列后的逗号会出错。",
+  "pal.title": "伙伴怪兽",
+  "pal.lead": "班级在 Boss 战中打败的 Boss 会变小成为你的伙伴。在对战中它会帮一点小忙：第一次答对 +{n} 分。",
+  "pal.none": "还没有伙伴。和班级一起赢下 Boss 战，那个 Boss 就会成为伙伴。",
+  "pal.with": "正在同行",
+  "pal.choose": "带上",
+  "pal.off": "不带",
+  "pal.got": "{name}成为了你的伙伴！",
+  "pal.joins": "{name}和你一起战斗：第一次答对 +{n} 分。",
+  "pal.change": "更换",
+  "pal.noneBattle": "赢下 Boss 战，那个 Boss 会成为伙伴来帮忙：第一次答对 +{n} 分。",
+  "qb.bonus.pal": "伙伴奖励",
+  "qb.bonusD.pal": "带着伙伴怪兽参加的人：第一次答对 +{n} 分。"
 };

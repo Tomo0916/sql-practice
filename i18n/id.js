@@ -3982,5 +3982,17 @@ export default {
   "kn.w.s.kwCase": "Benar. Kata kunci seperti SELECT boleh huruf besar atau kecil. Banyak yang memakai kapital agar menonjol.",
   "kn.w.s.semicolon": "Benar. `;` mengakhiri satu pernyataan SQL, jadi bisa menulis beberapa berturut-turut.",
   "kn.w.s.comment": "Benar. `-- …` adalah catatan untuk manusia; SQL melewatinya.",
-  "kn.w.s.commaLast": "Salah. Koma hanya di antara kolom: `SELECT a, b FROM …`. Koma setelah kolom terakhir membuat error."
+  "kn.w.s.commaLast": "Salah. Koma hanya di antara kolom: `SELECT a, b FROM …`. Koma setelah kolom terakhir membuat error.",
+  "pal.title": "Monster teman",
+  "pal.lead": "Bos yang dikalahkan kelasmu di battle bos menjadi teman kecilmu. Di battle ia sedikit membantu: jawaban benar pertama +{n} poin.",
+  "pal.none": "Belum ada teman. Menangkan battle bos bersama kelas, bos itu akan bergabung.",
+  "pal.with": "Bersamamu",
+  "pal.choose": "Bawa",
+  "pal.off": "Tidak ada",
+  "pal.got": "{name} menjadi temanmu!",
+  "pal.joins": "{name} ikut bertarung: jawaban benar pertama +{n} poin.",
+  "pal.change": "Ganti",
+  "pal.noneBattle": "Menangkan battle bos, bosnya akan ikut membantu: jawaban benar pertama +{n} poin.",
+  "qb.bonus.pal": "Bonus teman",
+  "qb.bonusD.pal": "Siswa yang datang dengan monster teman: jawaban benar pertama +{n} poin."
 };

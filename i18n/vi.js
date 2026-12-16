@@ -3982,5 +3982,17 @@ export default {
   "kn.w.s.kwCase": "Đúng. Từ khóa như SELECT viết hoa hay thường đều chạy. Nhiều người viết hoa cho dễ thấy.",
   "kn.w.s.semicolon": "Đúng. `;` kết thúc một câu SQL, nên có thể viết nhiều câu liền nhau.",
   "kn.w.s.comment": "Đúng. `-- …` là ghi chú cho người đọc; SQL bỏ qua nó.",
-  "kn.w.s.commaLast": "Sai. Dấu phẩy chỉ ở giữa các cột: `SELECT a, b FROM …`. Dấu phẩy sau cột cuối gây lỗi."
+  "kn.w.s.commaLast": "Sai. Dấu phẩy chỉ ở giữa các cột: `SELECT a, b FROM …`. Dấu phẩy sau cột cuối gây lỗi.",
+  "pal.title": "Quái vật đồng hành",
+  "pal.lead": "Boss mà lớp bạn thắng trong trận đánh boss sẽ thành bạn đồng hành nhỏ. Trong trận đấu nó giúp một chút: câu đúng đầu tiên +{n} điểm.",
+  "pal.none": "Chưa có bạn đồng hành. Thắng một trận đánh boss cùng lớp, boss đó sẽ đi cùng bạn.",
+  "pal.with": "Đang đi cùng",
+  "pal.choose": "Dẫn theo",
+  "pal.off": "Không dẫn ai",
+  "pal.got": "{name} đã thành bạn đồng hành!",
+  "pal.joins": "{name} chiến đấu cùng bạn: câu đúng đầu tiên +{n} điểm.",
+  "pal.change": "Đổi",
+  "pal.noneBattle": "Thắng trận đánh boss, boss đó sẽ đi cùng và giúp: câu đúng đầu tiên +{n} điểm.",
+  "qb.bonus.pal": "Thưởng đồng hành",
+  "qb.bonusD.pal": "Học viên đi cùng quái vật đồng hành: câu đúng đầu tiên +{n} điểm."
 };
