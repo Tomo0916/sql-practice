@@ -341,7 +341,7 @@ export function palOf(progress) {
 export function heroOf(progress) {
   const w = weapons(progress.rank), q = quests(progress), bt = battlesOf(progress);
   const x = lvOfProgress(progress);
-  return { lv: x.lv, xp: x, pals: palList(progress), pal: palOf(progress), forms: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
+  return { lv: x.lv, xp: x, sky: skyIdsOf(progress), pals: palList(progress), pal: palOf(progress), forms: RK_CHAPTERS.reduce((n, ch) => n + w[ch].form, 0), w, q, bt, atk: RK_CHAPTERS.reduce((n, ch) => n + atkOf(w[ch]), 0), map: conqueredOf(progress, w) };
 }
 const ws = h => Object.values(h.w);
 /** trophies: [id, tier (1 bronze, 2 silver, 3 gold), group, earned?] — the groups: grow (Lv), weapon, quest, battle */
@@ -380,6 +380,7 @@ export function titlesOf(h) {
   const out = [{ id: 'novice', key: 'hero.t.novice' }];
   if (h.lv >= LV_MARKS[0]) out.push({ id: 'lv3', key: 'hero.t.lv3' });
   if (h.lv >= LV_TOP) out.push({ id: 'lv6', key: 'hero.t.lv6' });
+  STAR_TITLES.forEach(t => { if ((h.sky || []).includes('t.' + t)) out.push({ id: 's_' + t, key: 'hero.t.' + t }); });   // 星座盤
   RK_CHAPTERS.forEach(ch => { const w = h.w[ch];
     if (w.form >= 3) out.push({ id: 'use_' + ch, key: 'hero.t.user', vars: { x: SYNTAX_OF[ch] } });
     if (w.mats[2] >= 3) out.push({ id: 'mas_' + ch, key: 'hero.t.master', vars: { x: SYNTAX_OF[ch] } }); });
@@ -410,7 +411,7 @@ export function earnedIds(h) {
  *  trophies, the weapon in hand, and at = when the student last changed the look: the newer look wins between devices */
 export function heroPublic(progress) {
   const me = progress.hero || {}, h = heroOf(progress), titles = titlesOf(h).map(x => x.id);
-  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, bg: backOk(me.bg, h.lv) ? me.bg : 'none', w: RK_CHAPTERS.map(ch => legacyGrade(h.w[ch])).join(''), w3: weaponsCode(h.w),
+  return { a: avOk(me.a) ? me.a : AV_TEMPLATES.knight, t: titles.includes(me.t) ? me.t : 'novice', lv: h.lv, bg: backOk(me.bg, h.lv, h.sky) ? me.bg : 'none', au: me.au && auraOk(me.au, h.sky) ? me.au : '', w: RK_CHAPTERS.map(ch => legacyGrade(h.w[ch])).join(''), w3: weaponsCode(h.w),
     tr: trophiesOf(h).length, h: heldOf(h.w, me.h), pal: h.pal || '', at: num(me.at, 0, 9e15) };
 }
 const num = (v, lo, hi) => { const n = Math.floor(Number(v)); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo; };
@@ -422,7 +423,7 @@ export function heroClean(x) {
   if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
   const old = typeof x.w === 'string' && /^[0-4]{1,8}$/.test(x.w) ? x.w.padEnd(8, '0') : '00000000';
   const w3 = typeof x.w3 === 'string' && /^[0-4]{24}$/.test(x.w3) ? x.w3 : [...old].map(g => LEGACY_MATS[+g]).join('');
-  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, LV_TOP), bg: BACKS.some(b => b[0] === x.bg) ? x.bg : 'none', w3, tr: num(x.tr, 0, 999),
+  return { a: avOk(x.a) ? x.a : AV_TEMPLATES.knight, t: typeof x.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(x.t) ? x.t : 'novice', lv: num(x.lv, 0, LV_TOP), bg: ALL_BACKS.some(b => b[0] === x.bg) ? x.bg : 'none', au: auraOk(x.au) ? x.au : '', w3, tr: num(x.tr, 0, 999),
     h: RK_CHAPTERS.includes(x.h) ? x.h : null, pal: typeof x.pal === 'string' && PAL_RE.test(x.pal) ? x.pal : '', at: num(x.at, 0, 9e15) };
 }
 export const heroPublicOk = x => !!heroClean(x);
@@ -434,9 +435,9 @@ export function heroAdopt(progress, srv) {
   const sAt = num(srv.at, 0, 9e15), mAt = num(me.at, 0, 9e15);
   if (!(sAt > mAt || (!avOk(me.a) && avOk(srv.a) && srv.a !== AV_TEMPLATES.knight))) return false;
   const a = avOk(srv.a) ? srv.a : '', t = typeof srv.t === 'string' && /^[a-zA-Z0-9_]{1,40}$/.test(srv.t) ? srv.t : me.t, h = RK_CHAPTERS.includes(srv.h) ? srv.h : me.h;
-  const bg = BACKS.some(b => b[0] === srv.bg) ? srv.bg : me.bg;
-  const changed = me.a !== a || me.t !== t || me.h !== h || me.bg !== bg || mAt !== sAt;
-  Object.assign(me, { a, t, h, at: Math.max(sAt, mAt) }, bg ? { bg } : {});
+  const bg = ALL_BACKS.some(b => b[0] === srv.bg) ? srv.bg : me.bg, au = auraOk(srv.au) ? srv.au : me.au;
+  const changed = me.a !== a || me.t !== t || me.h !== h || me.bg !== bg || me.au !== au || mAt !== sAt;
+  Object.assign(me, { a, t, h, at: Math.max(sAt, mAt) }, bg ? { bg } : {}, au ? { au } : {});
   return changed;
 }
 
@@ -463,13 +464,25 @@ const headOf = t => (t === 'lv6' || t === 'pzKing' || t === 'champ') ? 'crown' :
 export const BACKS = [['none', 1, null, null], ['sky', 3, '#bfe3ff', '#e9f6ff'], ['grass', 5, '#cdeec0', '#7cc36a'], ['sunset', 8, '#ffcf8a', '#f2785c'],
   ['sea', 12, '#9fd8f0', '#2f7fbf'], ['forest', 16, '#a9d99b', '#2f6b3c'], ['night', 20, '#1a1f5c', '#05061a'], ['desert', 25, '#ffe8a8', '#d9a441'],
   ['volcano', 30, '#ffb27a', '#7a1c12'], ['aurora', 35, '#6ee0c0', '#2b2a6e'], ['castle', 40, '#d7d0ff', '#6a5fc1'], ['legend', 50, '#fff1a8', '#c48a00']];
-export const backOk = (id, lv) => { const b = BACKS.find(x => x[0] === id); return !!b && lv >= b[1]; };
+/* 星座盤 (ADR 0027): looks opened with ★ — backgrounds, auras, titles (sky.js has the board) */
+export const STAR_BACKS = [['dawn', '#ffd6e7', '#ffb38a'], ['sakura', '#ffe4ef', '#f7a8c4'], ['galaxy', '#2a1b5e', '#6a3fb5'], ['rainbow', '#ffd1dc', '#a0e7ff'], ['space', '#0b1030', '#1f2a6b'], ['constel', '#101a40', '#3a4fa0']];
+export const AURAS = [['glow', '#ffe27a'], ['bubble', '#8fd3ff'], ['fire', '#ff7a3d'], ['ice', '#bdf3ff'], ['thunder', '#ffd23f'], ['leaf', '#7fdc8a'], ['stardust', '#d9c2ff']];
+export const STAR_TITLES = ['stargazer', 'traveler', 'skylord'];
+export const ALL_BACKS = [...BACKS, ...STAR_BACKS.map(([id, a, b]) => [id, 999, a, b, 'star'])];
+/** the stars opened on the board (the centre always): ids like 'bg.galaxy', 'au.fire', 't.traveler' */
+export const skyIdsOf = progress => ['t.stargazer', ...Object.keys((progress && progress.sky) || {}).filter(k => /^(bg|au|t)\.[a-z]+$/.test(k))];
+/** may this background be shown? by Lv, or (a star background) opened on the board; sky undefined: a classmate's (already checked by their app) */
+export const backOk = (id, lv, sky) => { const b = ALL_BACKS.find(x => x[0] === id); if (!b) return false; if (b[4] === 'star') return sky === undefined || sky.includes('bg.' + id); return lv >= b[1]; };
+const auraOk = (id, sky) => AURAS.some(a => a[0] === id) && (sky === undefined || sky.includes('au.' + id));
 /** the whole hero as an SVG: pub = heroPublic(…) or a classmate's members.hero */
 export function heroSVG(pub, size = 96, label = '', still = false) {
   const x = pub || {}, lv = +x.lv || 0, out = [];
-  { const b = backOk(x.bg, lv) && BACKS.find(y => y[0] === x.bg);   // the background (Lv)
+  { const b = backOk(x.bg, lv) && ALL_BACKS.find(y => y[0] === x.bg);   // the background (Lv, or a star of the board)
     if (b && b[2]) { out.push(`<rect x="0" y="0" width="24" height="14" fill="${b[2]}"/><rect x="0" y="14" width="24" height="10" fill="${b[3]}"/>`);
-      if (b[0] === 'night' || b[0] === 'aurora' || b[0] === 'legend') [[3, 3], [19, 2], [12, 5], [7, 9], [21, 8]].forEach(([sx, sy]) => out.push(`<rect x="${sx}" y="${sy}" width="1" height="1" fill="#fff"/>`)); } }
+      if (['night', 'aurora', 'legend', 'galaxy', 'space', 'constel'].includes(b[0])) [[3, 3], [19, 2], [12, 5], [7, 9], [21, 8]].forEach(([sx, sy]) => out.push(`<rect x="${sx}" y="${sy}" width="1" height="1" fill="#fff"/>`));
+      if (b[0] === 'constel') out.push('<path d="M3 3.5L7 9.5L12 5.5L19 2.5L21 8.5" stroke="#fff" stroke-width=".25" fill="none" opacity=".6"/>'); } }
+  { const a = auraOk(x.au) && AURAS.find(y => y[0] === x.au);   // the aura (a star of the board)
+    if (a) out.push(`<circle cx="12" cy="14" r="10.5" fill="${a[1]}" opacity=".28"/><circle cx="12" cy="14" r="8" fill="${a[1]}" opacity=".22"/>${[[3, 8], [20, 9], [5, 19], [19, 18], [12, 3]].map(([sx, sy]) => `<rect x="${sx}" y="${sy}" width="1" height="1" fill="${a[1]}"/>`).join('')}`); }
   const w = weaponsFromCode(typeof x.w3 === 'string' ? x.w3 : [...String(x.w || '').padEnd(8, '0').slice(0, 8)].map(g => LEGACY_MATS[+g] || '000').join(''));
   const legend = RK_CHAPTERS.filter(ch => w[ch].mats.some(m => m >= 4)).length;
   // sparkles (legendary weapons): more weapons, more sparkles
