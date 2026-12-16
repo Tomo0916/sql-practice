@@ -3824,5 +3824,18 @@ export default {
   "hero.tr.lvMax.d": "Đạt cấp 50",
   "fx.close": "Đóng bài học",
   "fx.tabQ": "Đề bài và dữ liệu",
-  "fx.fix": "Sửa lại"
+  "fx.fix": "Sửa lại",
+  "ms.title": "Nhiệm vụ hôm nay",
+  "ms.streak": "Nhiệm vụ: {n} ngày liên tiếp",
+  "ms.streakTip": "Số ngày liên tiếp hoàn thành cả 3 nhiệm vụ",
+  "ms.k.solve": "Giải đúng {n} bài mới",
+  "ms.k.clean": "Đúng {n} bài mà không sai lần nào",
+  "ms.k.review": "Đúng {n} bài khi ôn tập",
+  "ms.k.write": "Giải đúng {n} bài “Tự viết”",
+  "ms.allBonus": "Cả 3: +{n} XP và thêm 1 ngày liên tiếp",
+  "ms.allDone": "Hoàn thành hôm nay! +{n} XP. Hẹn mai nhé",
+  "ms.doneOne": "Hoàn thành nhiệm vụ: {what}",
+  "ms.doneAll": "Đã hoàn thành mọi nhiệm vụ hôm nay!",
+  "xp.src.mission": "Nhiệm vụ hằng ngày",
+  "xp.how.mission": "Nhiệm vụ hằng ngày: mỗi cái {a} XP, đủ 3 cái thêm {b} XP"
 };

@@ -864,6 +864,36 @@ console.log('15c. Shorter joins');
   console.log(`   Lv 1–${X.LV_MAX} (Lv 10 at ${X.xpAt(10)} XP, Lv 50 at ${X.xpAt(50)}), ${HE.BACKS.length} backgrounds; 400 problems = Lv ${h.lv}`);
 }
 
+/* ---------- 33. 毎日のミッション (段階4-2, ADR 0024): three a day, learning counts, XP once, the streak, two devices ---------- */
+{
+  const M = await import('../js/mission.js'), X = await import('../js/xp.js'), ST = await import('../js/store.js');
+  console.log('33. daily missions (ADR 0024)');
+  const D = 86400000, d = ST.today(), p = {};
+  if (M.msState(p, d) !== null) err('missions: there are missions before they are chosen');
+  M.msChoose(p, 1, d);
+  if (JSON.stringify(p.ms.ks) !== JSON.stringify([['solve', 3], ['clean', 2], ['write', 1]])) err('missions: few reviews due should give solve · clean · write ' + JSON.stringify(p.ms.ks));
+  const q = {}; M.msChoose(q, 4, d); M.msChoose(q, 99, d);
+  if (JSON.stringify(q.ms.ks[2]) !== JSON.stringify(['review', 4])) err('missions: reviews due should give review (as many as are due, up to 5), chosen once a day ' + JSON.stringify(q.ms.ks));
+  // learning moves the counts; opening does not
+  M.msCount(p, 's', 3, d); M.msCount(p, 'c', 1, d); M.msCount(p, 'x', 9, d);
+  let st = M.msState(p, d);
+  if (!st.list[0].done || st.list[1].done || st.list[1].have !== 1 || st.all || p.days[d].x) err('missions: the counts are wrong ' + JSON.stringify(st));
+  // the XP: once for each mission, and the bonus for all three
+  X.xpLedger(p); const x1 = X.xpParts(p).mission;
+  M.msCount(p, 'c', 5, d); M.msCount(p, 'w', 1, d); X.xpLedger(p); X.xpLedger(p);
+  st = M.msState(p, d);
+  if (x1 !== M.MS_XP || X.xpParts(p).mission !== 3 * M.MS_XP + M.MS_ALL_XP || !st.all || st.list[1].have !== 2) err('missions: the XP is wrong (' + x1 + ', ' + X.xpParts(p).mission + ')');
+  // the streak: days in a row with all three (today not done yet: up to yesterday)
+  const r = { xpx: { [`ms:${d - D}:all`]: 50, [`ms:${d - 2 * D}:all`]: 50, [`ms:${d - 4 * D}:all`]: 50 } };
+  if (M.msStreak(r, d) !== 2 || M.msStreak(Object.assign({}, r, { xpx: Object.assign({ [`ms:${d}:all`]: 50 }, r.xpx) }), d) !== 3 || M.msStreak({}, d) !== 0) err('missions: the streak is wrong');
+  // old days go; two devices: each count the larger, the newer day's missions
+  const o = { days: { [d - 20 * D]: { s: 1 } } }; M.msCount(o, 's', 1, d);
+  if (o.days[d - 20 * D]) err('missions: days older than two weeks are not dropped');
+  const m = ST.mergeProgress({ days: { [d]: { s: 2, c: 1 } }, ms: { d: d - D, ks: [] } }, { days: { [d]: { s: 1, c: 3, w: 1 } }, ms: { d, ks: [['solve', 3]] } });
+  if (JSON.stringify(m.days[d]) !== JSON.stringify({ s: 2, c: 3, w: 1 }) || m.ms.d !== d) err('missions: two devices do not merge ' + JSON.stringify(m.days));
+  console.log(`   ${Object.keys(M.MS_KINDS).length} kinds, ${M.MS_XP} XP each, ${M.MS_ALL_XP} XP for all three`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');

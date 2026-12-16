@@ -3825,5 +3825,18 @@ export default {
   "hero.tr.lvMax.d": "レベル 50 になる",
   "fx.close": "レッスンを閉じる",
   "fx.tabQ": "問題とデータ",
-  "fx.fix": "直してみる"
+  "fx.fix": "直してみる",
+  "ms.title": "今日のミッション",
+  "ms.streak": "ミッション {n}日連続",
+  "ms.streakTip": "3つのミッションを全部できた日が何日続いているか",
+  "ms.k.solve": "新しい問題に {n} 問正解",
+  "ms.k.clean": "一度もまちがえずに {n} 問正解",
+  "ms.k.review": "復習で {n} 問正解",
+  "ms.k.write": "「書いてみよう」の問題に {n} 問正解",
+  "ms.allBonus": "3つ全部で +{n} XP と連続日数 +1",
+  "ms.allDone": "今日のミッション達成！ +{n} XP。また明日",
+  "ms.doneOne": "ミッション達成：{what}",
+  "ms.doneAll": "今日のミッションを全部達成！",
+  "xp.src.mission": "毎日のミッション",
+  "xp.how.mission": "毎日のミッション：1つ {a} XP、3つ全部で さらに {b} XP"
 };

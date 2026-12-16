@@ -67,6 +67,7 @@ import { exDone, exMark, isExRow } from './exempt.js';
 import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_ID } from './monsters.js';
 import { getMode, nightPage } from './ui.js';
 import { xpTotal, xpLedger } from './xp.js';
+import { msCount, msChoose, msState, MS_XP, MS_ALL_XP } from './mission.js';
 import { raidSkin } from './raid.js';
 
 const S = {
@@ -473,6 +474,7 @@ function homeHTML() {
       ${go(first)}
       ${after.length ? `<div class="hm-after"><span class="muted small">${H('hm.after')}</span>${after.map((it, i) => (it.act ? `<button type="button" class="hm-next" data-act="${it.act}" data-id="${esc(it.id || '')}">` : `<a class="hm-next" href="${it.href}">`) + `<i>${i + 2}</i><span>${it.title}</span>${I.next}` + (it.act ? '</button>' : '</a>')).join('')}</div>` : ''}
     </section>
+    ${missionsHTML()}
     ${classBox ? `<section class="card dash-join">${classBox}</section>` : ''}
     ${S.pinNeeded ? `<section class="card mixcard pincard"><div><span class="drill-ic">🔢</span><div><b>${H('pin.setTitle')}</b><p class="muted">${H('pin.setSub')}</p></div></div><button class="btn btn-ok" data-act="setPin">${H('pin.setNow')}</button></section>` : ''}
     ${taskCard}
@@ -2501,6 +2503,24 @@ function evaluate(prob, sql, extra) {
 }
 /** progress, streak, review and class log after a check */
 /** "+15 XP" on a right answer: the XP it gave (a problem solved again gives none) */
+/** a mission done just now: a short note (the XP comes in the ledger at the next render) */
+function msToast(was) {
+  const now = msState(S.progress); if (!was || !now) return;
+  now.list.forEach((x, i) => { if (x.done && !(was.list[i] || {}).done) toast(`${T('ms.doneOne', { what: T('ms.k.' + x.k, { n: x.need }) })} +${MS_XP} XP`); });
+  if (now.all && !was.all) setTimeout(() => toast(`${T('ms.doneAll')} +${MS_ALL_XP} XP`), 1600);
+}
+/** 毎日のミッション (ADR 0024): today's three, on the home */
+function missionsHTML() {
+  { const was = S.progress.ms && S.progress.ms.d; msChoose(S.progress, reviewCount()); if (was !== S.progress.ms.d) save(); }
+  const st = msState(S.progress); if (!st) return '';
+  const href = { solve: S.progress.last && LESSON_BY_KEY[S.progress.last.key] ? `#/l/${S.progress.last.key}/${S.progress.last.idx || 0}` : '#/learn', clean: '#/learn', review: '#/review', write: '#/learn' };
+  return `<section class="card hm-card hm-ms ${st.all ? 'all' : ''}">
+    <h2>${I.target}${H('ms.title')}${st.streak ? `<span class="hm-ms-streak" title="${esc(T('ms.streakTip'))}">${I.fire}${H('ms.streak', { n: st.streak })}</span>` : ''}</h2>
+    <ul>${st.list.map(x => `<li class="${x.done ? 'done' : ''}"><a href="${href[x.k]}"><span class="ms-ck">${x.done ? I.check : ''}</span><span class="ms-what">${H('ms.k.' + x.k, { n: x.need })}</span>
+      <span class="ms-bar"><i style="width:${Math.round(x.have / x.need * 100)}%"></i></span><b>${x.have}/${x.need}</b><small>+${MS_XP} XP</small></a></li>`).join('')}</ul>
+    <p class="small ${st.all ? 'ms-allok' : 'muted'}">${st.all ? H('ms.allDone', { n: MS_ALL_XP }) : H('ms.allBonus', { n: MS_ALL_XP })}</p>
+  </section>`;
+}
 function xpGainHTML(prob) {
   const g = S.xpWas && S.xpWas.id === prob.id ? xpTotal(S.progress) - S.xpWas.xp : 0;
   return g > 0 ? ` <span class="xp-gain">${H('xp.gain', { n: g })}</span>` : '';
@@ -2535,6 +2555,10 @@ function record(prob, ok, run, sql) {
     if (ok) {
       const lesson = LESSON_BY_KEY[prob.lesson];
       const extra = prob.kind === 'review' || prob.kind === 'drill';   // not one of the lesson's own problems
+      { const fresh = !solvedEver(prob.id), msWas = msState(S.progress);   // 毎日のミッション (ADR 0024): today's counts
+        if (fresh) { msCount(S.progress, 's'); if (!S.progress.wrong[prob.id]) msCount(S.progress, 'c'); if (prob.stage === 'write') msCount(S.progress, 'w'); }
+        if (S.route.view === 'session' && S.session && S.session.kind === 'review' && S.session.done[prob.id] === undefined) msCount(S.progress, 'r');
+        xpLedger(S.progress); msToast(msWas); }
       if (!solvedEver(prob.id)) {
         const before = !extra && ownStateOf(lesson).done;
         S.progress.solved[prob.id] = Date.now();

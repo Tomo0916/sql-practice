@@ -3824,5 +3824,18 @@ export default {
   "hero.tr.lvMax.d": "Mencapai level 50",
   "fx.close": "Tutup pelajaran",
   "fx.tabQ": "Soal & data",
-  "fx.fix": "Perbaiki"
+  "fx.fix": "Perbaiki",
+  "ms.title": "Misi hari ini",
+  "ms.streak": "Misi: {n} hari berturut-turut",
+  "ms.streakTip": "Hari berturut-turut dengan ketiga misi selesai",
+  "ms.k.solve": "Jawab benar {n} soal baru",
+  "ms.k.clean": "Benar {n} soal tanpa salah sekali pun",
+  "ms.k.review": "Benar {n} soal saat mengulang",
+  "ms.k.write": "Jawab benar {n} soal “Tulis sendiri”",
+  "ms.allBonus": "Ketiganya: +{n} XP dan +1 hari beruntun",
+  "ms.allDone": "Semua selesai hari ini! +{n} XP. Sampai besok",
+  "ms.doneOne": "Misi selesai: {what}",
+  "ms.doneAll": "Semua misi hari ini selesai!",
+  "xp.src.mission": "Misi harian",
+  "xp.how.mission": "Misi harian: {a} XP per misi, +{b} XP jika ketiganya"
 };
