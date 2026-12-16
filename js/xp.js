@@ -7,11 +7,12 @@
  *    with no wrong answer before), review answers right (progress.pat n − ng), lessons passed by the
  *    理解テスト (lessons[k].ex), the rank tests passed (the weapon forms: 初級 50 · 中級 100 · 上級 150),
  *    HackerRank and paiza problems solved;
- *  - a ledger for things whose lists are cut short (battles, 確認テスト, 実力テスト, 紙テスト):
+ *  - a ledger for things whose lists are cut short (battles, 確認テスト, 実力テスト, 紙テスト, 毎日のミッション):
  *    progress.xpx = { "<kind>:<id>": xp }. A key is written once; between devices the larger value wins.
  *    xpLedger() fills it from the records that are there (also the old ones: nobody starts from 0).
  * ========================================================= */
 import { weapons, LV_TOP } from './hero.js';
+import { msLedgerEntries } from './mission.js';
 import { RK_CHAPTERS } from './rank.js';
 
 export const XP = { solve: 10, clean: 5, review: 8, exempt: 50, tier: [50, 100, 150], quest: 20, battle: 30, check: 60, skill: 150, paper: 150 };
@@ -38,16 +39,16 @@ export function xpParts(p) {
   const w = weapons(p.rank || {}), rank = RK_CHAPTERS.reduce((t, ch) => t + w[ch].mats.reduce((s, m, i) => s + (m > 0 ? XP.tier[i] : 0), 0), 0);
   const quest = (((p.hr || {}).ok || []).length + ((p.pz || {}).ok || []).length) * XP.quest;
   const led = p.xpx && typeof p.xpx === 'object' ? p.xpx : {};
-  let battle = 0, test = 0;
-  Object.entries(led).forEach(([k, v]) => { if (k.startsWith('qb:')) battle += n0(v); else test += n0(v); });
-  return { solve, review, exempt, rank, quest, battle, test };
+  let battle = 0, test = 0, mission = 0;
+  Object.entries(led).forEach(([k, v]) => { if (k.startsWith('qb:')) battle += n0(v); else if (k.startsWith('ms:')) mission += n0(v); else test += n0(v); });
+  return { solve, review, exempt, rank, quest, battle, test, mission };
 }
 export const xpTotal = p => Object.values(xpParts(p)).reduce((a, b) => a + b, 0);
 export const lvOfProgress = p => lvOf(xpTotal(p));
 
 /** one ledger entry: kept if larger (a battle seen again with its points). true if it changed */
 export function xpAdd(p, key, xp) {
-  if (!p || !/^(qb|ck|sk|pp):[\w.:-]{1,60}$/.test(key)) return false;
+  if (!p || !/^(qb|ck|sk|pp|ms):[\w.:-]{1,60}$/.test(key)) return false;
   const v = Math.min(5000, n0(xp)); p.xpx = p.xpx && typeof p.xpx === 'object' ? p.xpx : {};
   if (n0(p.xpx[key]) >= v) return false;
   p.xpx[key] = v; return true;
@@ -67,6 +68,7 @@ export function xpLedger(p) {
   (Array.isArray(p.ckHist) ? p.ckHist : []).forEach(x => { if (x && x.at && x.n > 0) add('ck:' + x.at, Math.round(XP.check * Math.min(x.n, n0(x.ok)) / x.n)); });
   Object.entries(p.sk || {}).forEach(([id, st]) => { if (id !== 'try' && st && st.res && st.end) add('sk:' + id, Math.round(XP.skill * Math.min(100, n0(st.res.s)) / 100)); });
   Object.entries(p.pp || {}).forEach(([id, st]) => { if (st && st.res && st.end) add('pp:' + id, Math.round(XP.paper * Math.min(100, n0(st.res.s)) / 100)); });
+  msLedgerEntries(p).forEach(([k, v]) => add(k, v));   // 毎日のミッション (ADR 0024)
   return ch;
 }
 export { mergeXpx } from './store.js';   // between two devices: every key, the larger value

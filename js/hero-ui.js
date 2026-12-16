@@ -36,7 +36,7 @@ export function xpBarHTML(x, cls = '') {
   return `<div class="xp-bar ${cls}"><span class="xp-track" role="progressbar" aria-valuemin="0" aria-valuemax="${x.need || x.into}" aria-valuenow="${x.into}" aria-label="XP"><i style="width:${pct}%"></i></span>
     <small>${x.need ? H('xp.next', { n: x.need - x.into }) : H('hero.lvTop')} · ${H('xp.total', { n: x.xp.toLocaleString() })}</small></div>`;
 }
-const XP_SRC = [['solve', 'book'], ['review', 'repeat'], ['rank', 'sword'], ['test', 'medal'], ['battle', 'trophy'], ['exempt', 'check'], ['quest', 'target']];
+const XP_SRC = [['solve', 'book'], ['review', 'repeat'], ['mission', 'fire'], ['rank', 'sword'], ['test', 'medal'], ['battle', 'trophy'], ['exempt', 'check'], ['quest', 'target']];
 function growHTML() {
   const p = xpParts(C.S.progress), max = Math.max(1, ...Object.values(p));
   const rows = XP_SRC.map(([k, icn]) => `<li><span>${ic(icn)} ${H('xp.src.' + k)}</span><span class="xp-src-bar"><i style="width:${Math.round(p[k] / max * 100)}%"></i></span><b>${p[k].toLocaleString()}</b></li>`).join('');
@@ -44,7 +44,7 @@ function growHTML() {
     <details class="xp-how"><summary>${H('xp.how')}</summary><ul class="small">
       <li>${H('xp.how.solve', { a: XP.solve, b: XP.clean })}</li><li>${H('xp.how.review', { a: XP.review })}</li>
       <li>${H('xp.how.rank', { a: XP.tier[0], b: XP.tier[1], c: XP.tier[2] })}</li><li>${H('xp.how.test', { a: XP.check, b: XP.skill })}</li>
-      <li>${H('xp.how.battle', { a: XP.battle })}</li><li>${H('xp.how.exempt', { a: XP.exempt, b: XP.quest })}</li></ul></details>`);
+      <li>${H('xp.how.battle', { a: XP.battle })}</li><li>${H('xp.how.mission', { a: 20, b: 50 })}</li><li>${H('xp.how.exempt', { a: XP.exempt, b: XP.quest })}</li></ul></details>`);
 }
 function backsHTML(lv, cur) {
   const on = backOk(cur, lv) ? cur : 'none';

@@ -3824,5 +3824,18 @@ export default {
   "hero.tr.lvMax.d": "Atteindre le niveau 50",
   "fx.close": "Fermer la leçon",
   "fx.tabQ": "Problème et données",
-  "fx.fix": "Corriger"
+  "fx.fix": "Corriger",
+  "ms.title": "Missions du jour",
+  "ms.streak": "Missions : {n} jours d’affilée",
+  "ms.streakTip": "Jours d’affilée avec les trois missions faites",
+  "ms.k.solve": "Réussir {n} nouveaux problèmes",
+  "ms.k.clean": "Réussir {n} problèmes sans erreur",
+  "ms.k.review": "Réussir {n} problèmes en révision",
+  "ms.k.write": "Réussir {n} problème « À vous »",
+  "ms.allBonus": "Les trois : +{n} XP et un jour de série",
+  "ms.allDone": "Tout est fait ! +{n} XP. À demain",
+  "ms.doneOne": "Mission accomplie : {what}",
+  "ms.doneAll": "Toutes les missions du jour sont faites !",
+  "xp.src.mission": "Missions du jour",
+  "xp.how.mission": "Missions du jour : {a} XP chacune, {b} XP de plus pour les trois"
 };

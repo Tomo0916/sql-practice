@@ -3825,5 +3825,18 @@ export default {
   "hero.tr.lvMax.d": "Reach level 50",
   "fx.close": "Close the lesson",
   "fx.tabQ": "Problem & data",
-  "fx.fix": "Fix it"
+  "fx.fix": "Fix it",
+  "ms.title": "Today's missions",
+  "ms.streak": "Missions: {n} days in a row",
+  "ms.streakTip": "Days in a row with all three missions done",
+  "ms.k.solve": "Solve {n} new problems",
+  "ms.k.clean": "Get {n} right with no wrong answer first",
+  "ms.k.review": "Get {n} right in review",
+  "ms.k.write": "Solve {n} “Write it” problem",
+  "ms.allBonus": "All three: +{n} XP and a day for your streak",
+  "ms.allDone": "All done today! +{n} XP. See you tomorrow",
+  "ms.doneOne": "Mission done: {what}",
+  "ms.doneAll": "All of today's missions done!",
+  "xp.src.mission": "Daily missions",
+  "xp.how.mission": "Daily missions: {a} XP each, {b} XP more for all three"
 };

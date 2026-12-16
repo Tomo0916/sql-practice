@@ -3824,5 +3824,18 @@ export default {
   "hero.tr.lvMax.d": "达到 50 级",
   "fx.close": "关闭课程",
   "fx.tabQ": "题目与数据",
-  "fx.fix": "改一改"
+  "fx.fix": "改一改",
+  "ms.title": "今日任务",
+  "ms.streak": "任务连续 {n} 天",
+  "ms.streakTip": "连续完成全部 3 个任务的天数",
+  "ms.k.solve": "答对 {n} 道新题",
+  "ms.k.clean": "一次不错答对 {n} 题",
+  "ms.k.review": "复习中答对 {n} 题",
+  "ms.k.write": "答对 {n} 道“自己写”题",
+  "ms.allBonus": "全部 3 个：+{n} XP，连续天数 +1",
+  "ms.allDone": "今日任务全部完成！+{n} XP，明天见",
+  "ms.doneOne": "任务完成：{what}",
+  "ms.doneAll": "今日任务全部完成！",
+  "xp.src.mission": "每日任务",
+  "xp.how.mission": "每日任务：每个 {a} XP，全部 3 个再加 {b} XP"
 };
