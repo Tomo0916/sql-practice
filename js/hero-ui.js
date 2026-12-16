@@ -6,7 +6,9 @@ import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
 import { MON_FAMS, MON_IDS, monSVG, monKey, monStars, dexHas, dexCount } from './monsters.js';
 import { RAID_SKINS, raidSVG, raidSkinKey } from './raid.js';
-import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt, BACKS, backOk } from './hero.js';
+import { AV, PALETTE, AV_TEMPLATES, AV_EMPTY, SPECIAL, SPECIAL_NEED, avCss, avCells, avEncode, avToCSV, avFromCSV, specialName, avOk, avatarSVG, heroSVG, avFill, WEAPON_OF, SYNTAX_OF, weaponSVG, weaponNext, weaponsFromCode, atkOf, MAT_RANKS, LV_TOP, heroOf, TROPHIES, TROPHY_GROUPS, trophiesOf, titlesOf, titleKey, earnedIds, heroPublic, heroClean, heroAdopt, BACKS, ALL_BACKS, AURAS, backOk, skyIdsOf, palList, palOf } from './hero.js';
+import { SKY_NODES, SKY_EDGES, skyNode, skyOpened, starsOf, skyWhyNot, skyOpen, rewardOf } from './sky.js';
+import { QB_PAL_PTS } from './battle.js';
 import { xpParts, XP } from './xp.js';
 
 let C = null;   // { S, render, save, backend, toast }
@@ -36,7 +38,15 @@ export function xpBarHTML(x, cls = '') {
   return `<div class="xp-bar ${cls}"><span class="xp-track" role="progressbar" aria-valuemin="0" aria-valuemax="${x.need || x.into}" aria-valuenow="${x.into}" aria-label="XP"><i style="width:${pct}%"></i></span>
     <small>${x.need ? H('xp.next', { n: x.need - x.into }) : H('hero.lvTop')} · ${H('xp.total', { n: x.xp.toLocaleString() })}</small></div>`;
 }
-const XP_SRC = [['solve', 'book'], ['review', 'repeat'], ['rank', 'sword'], ['test', 'medal'], ['battle', 'trophy'], ['exempt', 'check'], ['quest', 'target']];
+const XP_SRC = [['solve', 'book'], ['review', 'repeat'], ['mission', 'fire'], ['know', 'book'], ['rank', 'sword'], ['test', 'medal'], ['battle', 'trophy'], ['exempt', 'check'], ['quest', 'target']];
+/** 仲間モンスター (ADR 0026): the bosses beaten come along; one at a time, chosen here */
+function palHTML() {
+  const p = C.S.progress, l = palList(p), cur = palOf(p);
+  const body = !l.length ? `<p class="muted">${H('pal.none')}</p>`
+    : `<div class="pal-grid">${l.map(s => `<button type="button" class="pal-card ${s === cur ? 'on' : ''}" data-hero-do="pal" data-pal="${esc(s)}" aria-pressed="${s === cur}">${raidSVG(s, 56, esc(T(raidSkinKey(s))))}<b>${H(raidSkinKey(s))}</b><small>${s === cur ? H('pal.with') : H('pal.choose')}</small></button>`).join('')}
+      <button type="button" class="pal-card none ${cur ? '' : 'on'}" data-hero-do="pal" data-pal="none" aria-pressed="${!cur}"><span class="pal-none">${I.x}</span><b>${H('pal.off')}</b></button></div>`;
+  return win(`${H('pal.title')} <small>${l.length}</small>`, `<p class="muted small">${H('pal.lead', { n: QB_PAL_PTS })}</p>${body}`);
+}
 function growHTML() {
   const p = xpParts(C.S.progress), max = Math.max(1, ...Object.values(p));
   const rows = XP_SRC.map(([k, icn]) => `<li><span>${ic(icn)} ${H('xp.src.' + k)}</span><span class="xp-src-bar"><i style="width:${Math.round(p[k] / max * 100)}%"></i></span><b>${p[k].toLocaleString()}</b></li>`).join('');
@@ -44,12 +54,59 @@ function growHTML() {
     <details class="xp-how"><summary>${H('xp.how')}</summary><ul class="small">
       <li>${H('xp.how.solve', { a: XP.solve, b: XP.clean })}</li><li>${H('xp.how.review', { a: XP.review })}</li>
       <li>${H('xp.how.rank', { a: XP.tier[0], b: XP.tier[1], c: XP.tier[2] })}</li><li>${H('xp.how.test', { a: XP.check, b: XP.skill })}</li>
-      <li>${H('xp.how.battle', { a: XP.battle })}</li><li>${H('xp.how.exempt', { a: XP.exempt, b: XP.quest })}</li></ul></details>`);
+      <li>${H('xp.how.battle', { a: XP.battle })}</li><li>${H('xp.how.mission', { a: 20, b: 50 })}</li><li>${H('xp.how.know', { a: 5 })}</li><li>${H('xp.how.exempt', { a: XP.exempt, b: XP.quest })}</li></ul></details>`);
 }
 function backsHTML(lv, cur) {
-  const on = backOk(cur, lv) ? cur : 'none';
-  return `<div class="hero-backs"><b class="small">${H('hero.back')}</b><div>${BACKS.map(([id, need, a, b]) => { const ok = lv >= need;
-    return `<button type="button" class="hb ${id === on ? 'on' : ''}" ${ok ? `data-hero-do="bg" data-bg="${id}"` : 'disabled'} aria-pressed="${id === on}" title="${esc(T('hero.bg.' + id))}${ok ? '' : ' · ' + esc(T('hero.bgLock', { n: need }))}" style="${a ? `background:linear-gradient(${a} 58%, ${b} 58%)` : ''}">${ok ? '' : `<small>Lv${need}</small>`}<span class="vh">${H('hero.bg.' + id)}</span></button>`; }).join('')}</div></div>`;
+  const sky = skyIdsOf(C.S.progress), on = backOk(cur, lv, sky) ? cur : 'none';
+  const btn = ([id, need, a, b, star]) => { const ok = star ? sky.includes('bg.' + id) : lv >= need;
+    return `<button type="button" class="hb ${id === on ? 'on' : ''} ${star ? 'star' : ''}" ${ok ? `data-hero-do="bg" data-bg="${id}"` : 'disabled'} aria-pressed="${id === on}" title="${esc(T('hero.bg.' + id))}${ok ? '' : ' · ' + esc(star ? T('sky.fromBoard') : T('hero.bgLock', { n: need }))}" style="${a ? `background:linear-gradient(${a} 58%, ${b} 58%)` : ''}">${ok ? '' : star ? `<small>${I.star || '★'}</small>` : `<small>Lv${need}</small>`}<span class="vh">${H('hero.bg.' + id)}</span></button>`; };
+  const au = auraOf(C.S.progress), auras = AURAS.filter(([id]) => sky.includes('au.' + id));
+  return `<div class="hero-backs"><b class="small">${H('hero.back')}</b><div>${ALL_BACKS.map(btn).join('')}</div></div>
+    <div class="hero-backs hero-auras"><b class="small">${H('hero.aura')}</b><div>
+      <button type="button" class="hb au ${au ? '' : 'on'}" data-hero-do="au" data-au="" aria-pressed="${!au}" title="${esc(T('hero.au.none'))}"><span class="vh">${H('hero.au.none')}</span></button>
+      ${auras.map(([id, c]) => `<button type="button" class="hb au ${id === au ? 'on' : ''}" data-hero-do="au" data-au="${id}" aria-pressed="${id === au}" title="${esc(T('hero.au.' + id))}" style="background:radial-gradient(circle, ${c} 0 30%, transparent 70%)"><span class="vh">${H('hero.au.' + id)}</span></button>`).join('')}
+      <a class="hb more" href="#/hero/sky" title="${esc(T('sky.title'))}">${I.star || '★'}</a></div></div>`;
+}
+const auraOf = p => { const me = p.hero || {}; return me.au && skyIdsOf(p).includes('au.' + me.au) ? me.au : ''; };
+
+/* ---------- 星座盤 (ADR 0027): open stars with ★ for new looks ---------- */
+const REWARD_ICON = (id, size = 6) => { const r = rewardOf(id);
+  if (r.k === 'bg') { const b = ALL_BACKS.find(x => x[0] === r.v) || []; return `<rect x="${-size / 2}" y="${-size / 2}" width="${size}" height="${size}" rx="1.2" fill="${b[2] || '#fff'}"/><rect x="${-size / 2}" y="0" width="${size}" height="${size / 2}" rx=".6" fill="${b[3] || '#ccc'}"/>`; }
+  if (r.k === 'au') { const a = AURAS.find(x => x[0] === r.v) || []; return `<circle r="${size / 2}" fill="${a[1] || '#fff'}" opacity=".55"/><circle r="${size / 4}" fill="${a[1] || '#fff'}"/>`; }
+  const k = size / 2; return `<path d="M0 ${-k} L${k * .3} ${-k * .3} L${k} ${-k * .3} L${k * .45} ${k * .15} L${k * .65} ${k} L0 ${k * .5} L${-k * .65} ${k} L${-k * .45} ${k * .15} L${-k} ${-k * .3} L${-k * .3} ${-k * .3}Z" fill="#ffd23f"/>`; };
+const rewardName = id => { const r = rewardOf(id); return T(r.k === 'bg' ? 'hero.bg.' + r.v : r.k === 'au' ? 'hero.au.' + r.v : 'hero.t.' + r.v); };
+export function skyHTML() {
+  const p = C.S.progress, st = starsOf(p), op = skyOpened(p), sel = skyNode(C.S.skySel) ? C.S.skySel : null;
+  const lines = SKY_EDGES.map(([a, b]) => { const A = skyNode(a).xy, B = skyNode(b).xy, lit = op.has(a) && op.has(b), half = op.has(a) || op.has(b);
+    return `<line x1="${A[0]}" y1="${A[1]}" x2="${B[0]}" y2="${B[1]}" class="sky-ln ${lit ? 'lit' : half ? 'half' : ''}"/>`; }).join('');
+  const nodes = SKY_NODES.map(n => { const why = skyWhyNot(p, n.id), cls = why === 'open' ? 'open' : !why ? 'can' : why;
+    return `<g class="sky-n ${cls} ${n.id === sel ? 'sel' : ''}" transform="translate(${n.xy[0]} ${n.xy[1]})" data-hero-do="skySel" data-id="${n.id}" role="button" tabindex="0" aria-label="${esc(rewardName(n.id))}">
+      <circle class="sky-halo" r="${n.ring === 0 ? 6.5 : 5.2}"/><circle class="sky-dot" r="${n.ring === 0 ? 5 : 4}"/><g class="sky-ic">${REWARD_ICON(n.id, n.ring === 0 ? 5 : 4)}</g>
+      ${cls === 'open' ? '' : `<text y="8.6" class="sky-cost">${'★' + n.cost}</text>`}</g>`; }).join('');
+  let panel = `<p class="muted">${H('sky.pick')}</p>`;
+  if (sel) {
+    const n = skyNode(sel), why = skyWhyNot(p, sel), r = rewardOf(sel), me = p.hero || {};
+    const prev = Object.assign({}, heroPublic(p), r.k === 'bg' ? { bg: r.v } : r.k === 'au' ? { au: r.v } : {});
+    const need = n.need ? (n.need.lv ? T('sky.need.lv', { n: n.need.lv }) : n.need.lessons ? T('sky.need.lessons', { n: n.need.lessons }) : T('sky.need.bosses', { n: n.need.bosses })) : '';
+    const using = r.k === 'bg' ? me.bg === r.v : r.k === 'au' ? me.au === r.v : me.t === 's_' + r.v;
+    panel = `<div class="sky-sel"><span class="sky-prev">${r.k === 't' ? `<span class="sky-ttl">${H('hero.t.' + r.v)}</span>` : heroSVG(prev, 96)}</span>
+      <div><small class="muted">${H('sky.k.' + r.k)}</small><h2>${esc(rewardName(sel))}</h2>
+      ${why === 'open' ? `<p class="ok-txt">${I.check} ${H('sky.opened')}</p>${using ? `<p class="muted small">${H('sky.using')}</p>` : `<button class="btn btn-primary" data-hero-do="skyUse" data-id="${sel}">${H('sky.use')}</button>`}`
+        : why === '' ? `<button class="btn btn-primary btn-lg" data-hero-do="skyOpen" data-id="${sel}">${H('sky.open', { n: n.cost })}</button>`
+        : `<p class="muted">${why === 'far' ? H('sky.far') : why === 'locked' ? esc(need) : H('sky.short', { n: n.cost - st.left })}</p>`}
+      ${need && why !== 'open' && why !== 'locked' ? `<p class="muted small">${I.lock || ''} ${esc(need)}</p>` : ''}</div></div>`;
+  }
+  return `<div class="hero-page sky-page"><header class="page-head"><p class="small"><a href="#/hero">← ${H('hero.title')}</a></p>
+      <h1>${H('sky.title')}</h1><p class="muted">${H('sky.lead')}</p></header>
+    <div class="sky-wrap">
+      <section class="rpg-win sky-board"><div class="sky-left"><b>★ ${st.left}</b><small>${H('sky.left')}</small></div>
+        <svg viewBox="-4 -4 108 112" class="sky-svg" role="group" aria-label="${esc(T('sky.title'))}">${lines}${nodes}</svg></section>
+      <aside class="sky-side">
+        <section class="rpg-win">${panel}</section>
+        <section class="rpg-win sky-how"><h2 class="rpg-h">${H('sky.how')}</h2><ul>
+          <li><span>${H('sky.src.lv')}</span><b>★ ${st.lv}</b></li><li><span>${H('sky.src.lesson')}</span><b>★ ${st.lessons}</b></li><li><span>${H('sky.src.mission')}</span><b>★ ${st.missions}</b></li>
+          <li class="sum"><span>${H('sky.spent')}</span><b>−★ ${st.spent}</b></li></ul></section>
+      </aside></div></div>`;
 }
 
 /* ---------- the status page ---------- */
@@ -62,6 +119,7 @@ export function heroHTML() {
         <p class="hero-title">〈${esc(titleName(cur))}〉</p>
         <p class="hero-lv">Lv <b>${h.lv}</b> <small>/ ${LV_TOP}</small><span class="hero-atk">${ic('sword')} ${H('hero.atk')} <b>${h.atk}</b></span></p>
         ${xpBarHTML(h.xp)}
+        <p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/sky">★ ${H('sky.title')} · ${H('sky.leftN', { n: starsOf(C.S.progress).left })}</a></p>
         <label class="fld hero-tsel"><span>${H('hero.titleSel')}</span><select data-hero-title>${titles.map(x => `<option value="${x.id}" ${x.id === cur ? 'selected' : ''}>${esc(T(x.key, x.vars))}</option>`).join('')}</select></label>
         <p class="muted small">${H('hero.titleTip', { n: titles.length })}</p></div></div>
       <p class="muted small hero-look">${ic('sparkle')} ${H('hero.lookTip')}</p>${backsHTML(h.lv, me.bg)}`);
@@ -81,7 +139,7 @@ export function heroHTML() {
       return `<h3 class="hero-trg">${H('hero.grp.' + g)} <small>${list.filter(([id]) => tr.includes(id)).length} / ${list.length}</small></h3><ul class="hero-tr">${list.map(([id, tier]) => { const ok = tr.includes(id);
       return `<li class="${ok ? 'on' : ''} t${tier}" title="${esc(T(`hero.tr.${id}.d`))}">${ok ? cupHTML(tier) : `<span class="cup" aria-hidden="true">${I.lock}</span>`}<b>${ok ? H(`hero.tr.${id}.n`) : H('hero.locked')}</b><small>${H(`hero.tr.${id}.d`)}</small></li>`; }).join('')}</ul>`; }).join(''));
   return `<div class="hero-page"><header class="page-head"><h1>${ic('sword')} ${H('hero.title')}</h1><p class="muted">${H('hero.lead')}</p><p class="small"><a class="btn btn-ghost btn-sm" href="#/hero/dex">${monSVG('basics.0.2', 18)} ${H('mon.dex')} ${dexCount(C.S.progress)} / ${MON_IDS.length}</a></p></header>
-    <div class="hero-grid">${status}${growHTML()}</div>${quest}${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
+    <div class="hero-grid">${status}${growHTML()}</div>${palHTML()}${quest}${boxHTML("page")}${equip}${shelf}${partyHTML()}</div>`;   // the weapons get the whole width: two ways up each
 }
 
 /* ---------- the monster book (モンスター図鑑, #/hero/dex): the monsters of the things sent to the class, met when done ---------- */
@@ -295,14 +353,15 @@ export function heroNews() {
     const [k, a, b] = id.split(':');
     if (k === 'w') { const m = +id.split(':')[3]; return `${weaponSVG(WEAPON_OF[a], +b, m, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b, m) })}`; }
     if (k === 'lv') return `${ic('up')} ${H('hero.gotLv', { who: myName(), n: a })}`;
+    if (k === 'p') return `<span class="hero-pal-ic">${raidSVG(a, 28)}</span> ${H('pal.got', { name: T(raidSkinKey(a)) })}`;
     if (k === 'b') return `<span class="hero-sw" style="background:linear-gradient(${(BACKS.find(x => x[0] === a) || [])[2]} 58%, ${(BACKS.find(x => x[0] === a) || [])[3]} 58%)"></span> ${H('hero.gotBack', { what: T('hero.bg.' + a) })}`;
     if (k === 'c') return `<span class="hero-sw" style="background:${avCss((+a).toString(36))}"></span> ${H('hero.gotColor')}`;
     return `${cupHTML((TROPHIES.find(x => x[0] === a) || [])[1] || 1)} ${H('hero.gotTrophy', { what: T(`hero.tr.${a}.n`) })}`;
   };
   // the best of each weapon only (an S also gives B and A), the last level and the last colour
-  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), lastB = fresh.filter(id => id.startsWith('b:')).pop(), best = {};
+  const lastC = fresh.filter(id => id.startsWith('c:')).pop(), lastB = fresh.filter(id => id.startsWith('b:')).pop(), lastP = fresh.filter(id => id.startsWith('p:'))[0], best = {};
   fresh.forEach(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id); if (m) { const v = +m[2] * 10 + +m[3]; if (!best[m[1]] || v > best[m[1]]) best[m[1]] = v; } });
-  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : id.startsWith('b:') ? id === lastB : true; });
+  const shown = fresh.filter(id => { const m = /^w:([a-z]+):(\d):(\d)$/.exec(id), l = /^lv:(\d+)$/.exec(id); return m ? best[m[1]] === +m[2] * 10 + +m[3] : l ? !fresh.includes(`lv:${+l[1] + 1}`) : id.startsWith('c:') ? id === lastC : id.startsWith('b:') ? id === lastB : id.startsWith('p:') ? id === lastP : true; });
   const adv = getMode() === 'adv', here = C.S.route.view === 'hero' && !C.S.route.sub;
   return `<div class="rpg-msg ${adv ? '' : 'soft'}" ${adv ? 'role="dialog" aria-modal="true"' : 'role="status"'} aria-label="${esc(T('nav.hero'))}" data-hero-news><div class="rpg-win">${heroSVG(heroPublic(C.S.progress), adv ? 84 : 56)}<div>${shown.map(id => `<p>${line(id)}</p>`).join('')}</div>
     <div class="row-btns">${here ? '' : `<a class="btn btn-ghost btn-sm" href="#/hero" data-hero-do="newsOk">${H('hero.see')}</a>`}<button type="button" class="btn btn-primary btn-sm" data-hero-do="newsOk" autofocus>${adv ? '▼ ' : ''}${H('hero.ok')}</button></div></div></div>`;
@@ -377,6 +436,7 @@ if (typeof document !== 'undefined') {
     const i = f.indexOf(document.activeElement);
     if (i < 0 || (!e.shiftKey && i === f.length - 1) || (e.shiftKey && i === 0)) { e.preventDefault(); f[i < 0 || !e.shiftKey ? 0 : f.length - 1].focus(); }
   });
+  document.addEventListener('keydown', e => { const g = e.target.closest && e.target.closest('g[data-hero-do][role="button"]'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); } });   // a star of the board by keyboard
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('[data-hero-c], [data-hero-tool], [data-hero-do], [data-hero-tpl], [data-hero-hold]'); if (!b || !C) return;
     if (b.dataset.heroHold) { const me = rec(); me.h = b.dataset.heroHold; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
@@ -398,6 +458,11 @@ if (typeof document !== 'undefined') {
     if (d === 'boxUse') { const x = boxOf()[+b.dataset.i]; if (!x) return; const me = rec(); me.a = x.a; me.at = Date.now(); C.save(); heroSync(); if (ed.cells) { ed.cells = avCells(x.a).slice(); draftDel(); ed.fromDraft = false; } C.toast && C.toast(T('hero.saved')); return C.render(); }
     if (d === 'boxDel') { const box = boxOf(), x = box[+b.dataset.i]; if (!x || !confirm(T('hero.boxDelConfirm'))) return; box.splice(+b.dataset.i, 1); C.save(); return C.render(); }
     if (d === 'cancel') { if (dirty() && !confirm(T('hero.cancelConfirm'))) { e.preventDefault(); return; } resetEd(); draftDel(); return; }
+    if (d === 'skySel') { C.S.skySel = b.dataset.id; return C.render(); }
+    if (d === 'skyOpen') { const id = b.dataset.id; if (skyOpen(C.S.progress, id)) { const r = rewardOf(id), me = rec(); if (r.k === 'bg') me.bg = r.v; else if (r.k === 'au') me.au = r.v; else me.t = 's_' + r.v; me.at = Date.now(); C.save(); heroSync(); C.toast(T('sky.got', { what: rewardName(id) })); } return C.render(); }
+    if (d === 'skyUse') { const r = rewardOf(b.dataset.id), me = rec(); if (r.k === 'bg') me.bg = r.v; else if (r.k === 'au') me.au = r.v; else me.t = 's_' + r.v; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
+    if (d === 'au') { const me = rec(); me.au = b.dataset.au || ''; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
+    if (d === 'pal') { const me = rec(); me.pal = b.dataset.pal === 'none' ? 'none' : b.dataset.pal; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'bg') { const me = rec(); me.bg = b.dataset.bg; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'newsOk') { closeNews(); if (b.tagName !== 'A') e.preventDefault(); }
   });

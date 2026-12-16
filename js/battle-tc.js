@@ -700,7 +700,7 @@ function act(what, el) {
     const lessons = chosenOf(d);
     if (!lessons.length || !nicks().length) return;
     const id = d.nid || qbNewId(); d.nid = qbNewId(); keepDraft(c, d);   // the id the おまかせ preview used: the same boss comes
-    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, split: d.mode === 'team' ? d.split : undefined, sec: d.sec, lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1 },
+    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, split: d.mode === 'team' ? d.split : undefined, sec: d.sec, lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1, pal: 1 },
       d.tplay === 'on' ? { tplay: true, tp: [] } : {}, { bonus: d.bonus },
       d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [], skin: d.skin === 'auto' ? raidAutoSkin(d.boss, lessons, id) : d.skin, balance: d.balance, gim: d.gim !== 'off' } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
     return;
@@ -730,7 +730,7 @@ function act(what, el) {
   }
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
-  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1 },
+  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1, pal: 1 },
       b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [], skin: d.skin === 'auto' ? raidAutoSkin(b.boss, b.lessons, id) : d.skin, balance: d.balance, gim: d.gim !== 'off' } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }

@@ -268,10 +268,10 @@ export function qbPoints(b, x) {
 }
 /** the bonuses in words (H: the screen's words, chName: a chapter's name) */
 export function qbBonusRulesHTML(b, H, chName) {
-  const bo = qbBonusOf(b), on = QB_BONUS_KEYS.filter(k => bo[k] && !(k === 'ch' && b && b.tier)); if (!on.length) return '';   // with difficulties the points already go by the lesson
+  const bo = qbBonusOf(b), on = QB_BONUS_KEYS.filter(k => bo[k] && !(k === 'ch' && b && b.tier)); if (!on.length && !(b && b.pal)) return '';   // with difficulties the points already go by the lesson
   const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const muls = Object.entries(bo.chMul).filter(([, v]) => v !== 1).map(([ch, v]) => `${e(chName(ch))} ×${v}`).join(' · ');
-  return `<ul class="qb-bonus-rules">${on.map(k => `<li><b>${H('qb.bonus.' + k)}</b> ${H('qb.bonusD.' + k)}${k === 'ch' && muls ? ` <small class="muted">${muls}</small>` : ''}</li>`).join('')}</ul>`;
+  return `<ul class="qb-bonus-rules">${on.map(k => `<li><b>${H('qb.bonus.' + k)}</b> ${H('qb.bonusD.' + k)}${k === 'ch' && muls ? ` <small class="muted">${muls}</small>` : ''}</li>`).join('')}${b && b.pal ? `<li><b>${H('qb.bonus.pal')}</b> ${H('qb.bonusD.pal', { n: QB_PAL_PTS })}</li>` : ''}</ul>`;
 }
 /** is it the last minute (the points × 2)? */
 export const qbLastMinute = (b, now) => !!(qbBonusOf(b).last && b.end && now >= lastFrom(b) && now < b.end);
@@ -285,7 +285,7 @@ const lastWas = b => (Array.isArray(b.lastWas) ? b.lastWas.filter(t => Number.is
  * run of right answers and the points: [{ user, n, type, lesson, ok, skip, ms, at, streak, pts }]. The teacher's answers too (先生も解く).
  */
 export function qbAnswers(b, rows) {
-  const pre = `qb:${b.id}:`, seen = new Set(), run = new Map(), out = [];
+  const pre = `qb:${b.id}:`, seen = new Set(), run = new Map(), out = [], pals = qbPals(b, rows), palDone = new Set();
   [...(rows || []).filter(a => a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)).map(qbParse).filter(Boolean),
     ...qbTp(b).map(x => ({ user: QB_TEACHER, n: x.n, type: x.type, lesson: x.lesson || '', ok: !!x.ok, skip: false, ms: Number.isFinite(x.ms) ? x.ms : null, at: x.at }))]
     .sort((x, y) => x.at - y.at).forEach(x => {
@@ -293,7 +293,8 @@ export function qbAnswers(b, rows) {
       if (!x.ok) { run.set(x.user, 0); out.push(Object.assign({}, x, { streak: 0, pts: 0 })); return; }
       if (seen.has(`${x.user}|${x.n}|ok-done`)) return; seen.add(`${x.user}|${x.n}|ok-done`);
       const streak = (run.get(x.user) || 0) + 1; run.set(x.user, streak);
-      out.push(Object.assign({}, x, { streak, pts: qbPoints(b, Object.assign({}, x, { streak })).pts }));
+      const pal = pals.has(x.user) && !palDone.has(x.user); if (pal) palDone.add(x.user);   // the companion helps once: the first right answer
+      out.push(Object.assign({}, x, { streak, pts: qbPoints(b, Object.assign({}, x, { streak })).pts + (pal ? QB_PAL_PTS : 0) }, pal ? { pal: true } : {}));
     });
   return out;
 }
@@ -340,7 +341,15 @@ export function qbTeacherPts(b) {
 /* ---------- the class log ---------- */
 export const isQbRow = a => /^qb:/.test((a && a.problem_id) || '');
 /** a student opened the battle (taking part, with or without points) */
-export const qbJoinRow = bid => ({ problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason: 'join', sql: null });
+/** 参加する (the companion that comes along, 仲間モンスター ADR 0026, in the reason) */
+export const qbJoinRow = (bid, pal) => ({ problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason: typeof pal === 'string' && /^[a-z0-9.]{1,24}$/.test(pal) ? `join:pal:${pal}` : 'join', sql: null });
+export const QB_PAL_PTS = 10;   // a companion's help: the first right answer of a student who came with one (a battle with b.pal)
+/** the students who came with a companion: user → its look */
+export function qbPals(b, rows) {
+  const out = new Map(); if (!b || !b.pal) return out;
+  (rows || []).forEach(a => { const m = a && a.problem_id === `qb:${b.id}:join` && /^join:pal:([a-z0-9.]{1,24})$/.exec(String(a.reason || '')); if (m && !out.has(a.user_id)) out.set(a.user_id, m[1]); });
+  return out;
+}
 /** Python is ready on this student's device (a battle with Python): the teacher counts them before the start */
 export const qbPyRow = bid => ({ problem_id: `qb:${bid}:py`, lesson: 'battle', stage: 'review', ok: true, reason: 'py', sql: null });
 /** an answer: ok, the kind, the lesson and the time it took (ms, from the problem shown) in reason ("write:where:23450"), the SQL */

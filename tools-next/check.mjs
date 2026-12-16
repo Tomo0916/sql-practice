@@ -911,6 +911,113 @@ console.log('15c. Shorter joins');
   console.log(`   Lv 1–${X.LV_MAX} (Lv 10 at ${X.xpAt(10)} XP, Lv 50 at ${X.xpAt(50)}), ${HE.BACKS.length} backgrounds; 400 problems = Lv ${h.lv}`);
 }
 
+/* ---------- 33. 毎日のミッション (段階4-2, ADR 0024): three a day, learning counts, XP once, the streak, two devices ---------- */
+{
+  const M = await import('../js/mission.js'), X = await import('../js/xp.js'), ST = await import('../js/store.js');
+  console.log('33. daily missions (ADR 0024)');
+  const D = 86400000, d = ST.today(), p = {};
+  if (M.msState(p, d) !== null) err('missions: there are missions before they are chosen');
+  M.msChoose(p, 1, d);
+  if (JSON.stringify(p.ms.ks) !== JSON.stringify([['solve', 3], ['clean', 2], ['write', 1]])) err('missions: few reviews due should give solve · clean · write ' + JSON.stringify(p.ms.ks));
+  const q = {}; M.msChoose(q, 4, d); M.msChoose(q, 99, d);
+  if (JSON.stringify(q.ms.ks[2]) !== JSON.stringify(['review', 4])) err('missions: reviews due should give review (as many as are due, up to 5), chosen once a day ' + JSON.stringify(q.ms.ks));
+  // learning moves the counts; opening does not
+  M.msCount(p, 's', 3, d); M.msCount(p, 'c', 1, d); M.msCount(p, 'x', 9, d);
+  let st = M.msState(p, d);
+  if (!st.list[0].done || st.list[1].done || st.list[1].have !== 1 || st.all || p.days[d].x) err('missions: the counts are wrong ' + JSON.stringify(st));
+  // the XP: once for each mission, and the bonus for all three
+  X.xpLedger(p); const x1 = X.xpParts(p).mission;
+  M.msCount(p, 'c', 5, d); M.msCount(p, 'w', 1, d); X.xpLedger(p); X.xpLedger(p);
+  st = M.msState(p, d);
+  if (x1 !== M.MS_XP || X.xpParts(p).mission !== 3 * M.MS_XP + M.MS_ALL_XP || !st.all || st.list[1].have !== 2) err('missions: the XP is wrong (' + x1 + ', ' + X.xpParts(p).mission + ')');
+  // the streak: days in a row with all three (today not done yet: up to yesterday)
+  const r = { xpx: { [`ms:${d - D}:all`]: 50, [`ms:${d - 2 * D}:all`]: 50, [`ms:${d - 4 * D}:all`]: 50 } };
+  if (M.msStreak(r, d) !== 2 || M.msStreak(Object.assign({}, r, { xpx: Object.assign({ [`ms:${d}:all`]: 50 }, r.xpx) }), d) !== 3 || M.msStreak({}, d) !== 0) err('missions: the streak is wrong');
+  // old days go; two devices: each count the larger, the newer day's missions
+  const o = { days: { [d - 20 * D]: { s: 1 } } }; M.msCount(o, 's', 1, d);
+  if (o.days[d - 20 * D]) err('missions: days older than two weeks are not dropped');
+  const m = ST.mergeProgress({ days: { [d]: { s: 2, c: 1 } }, ms: { d: d - D, ks: [] } }, { days: { [d]: { s: 1, c: 3, w: 1 } }, ms: { d, ks: [['solve', 3]] } });
+  if (JSON.stringify(m.days[d]) !== JSON.stringify({ s: 2, c: 3, w: 1 }) || m.ms.d !== d) err('missions: two devices do not merge ' + JSON.stringify(m.days));
+  console.log(`   ${Object.keys(M.MS_KINDS).length} kinds, ${M.MS_XP} XP each, ${M.MS_ALL_XP} XP for all three`);
+}
+
+/* ---------- 34. SQLの知識 (ADR 0025): every question can be answered, says one thing right, and has its words in every language ---------- */
+{
+  const K = await import('../js/know.js'), LS = await import('../js/lessons.js');
+  console.log('34. SQL knowledge questions (ADR 0025)');
+  const langs = ['en', 'ja', 'easy', 'vi', 'zh', 'fr', 'id', 'ne', 'bn', 'si', 'my'];
+  const dict = {}; for (const l of langs) dict[l] = (await import(`../i18n/${l}.js`)).default;
+  const keys = new Set(), fmts = new Set(), lessonKeys = new Set(LS.LESSONS.map(l => l.key));
+  K.KN_TOPICS.forEach(([tp, ls]) => { if (!K.KN_MAKERS[tp] || !K.KN_MAKERS[tp].length) err(`knowledge: the topic ${tp} has no questions`); ls.forEach(k => { if (!lessonKeys.has(k)) err(`knowledge: the topic ${tp} names an unknown lesson ${k}`); }); keys.add('kn.t.' + tp); keys.add('kn.d.' + tp); });
+  let n = 0;
+  for (let s = 0; s < 150; s++) for (const [tp] of K.KN_TOPICS.concat([['all']])) {
+    const qs = K.knSet(tp === 'all' ? K.KN_TOPICS.map(x => x[0]) : [tp], `chk${s}${tp}`);
+    if (qs.length !== K.KN_PER_SET) err(`knowledge: a round of ${tp} has ${qs.length} questions`);
+    qs.forEach(q => { n++; fmts.add(q.fmt); keys.add(q.key); keys.add(q.why); q.opts.forEach(o => { if (o.k) keys.add(o.k); });
+      if (!(q.ans >= 0 && q.ans < q.opts.length)) err(`knowledge: ${q.key} has no right answer`);
+      const labels = q.opts.map(o => o.c !== undefined ? 'c:' + o.c : 'k:' + o.k);
+      if (q.fmt !== 'spot' && new Set(labels).size !== labels.length) err(`knowledge: ${q.key} has the same answer twice: ${labels.join(' | ')}`);
+      if (q.fmt === 'mark' && !/□[^□]+□/.test(q.sql)) err(`knowledge: ${q.key} has no □ … □ in its SQL`);
+      if (q.key === 'kn.q.quoteWhere' && !/= '[^']+'$/.test(q.opts[q.ans].c)) err('knowledge: the right WHERE for a text value must quote the value');
+      if (q.key === 'kn.q.isNull' && !/IS NULL$/.test(q.opts[q.ans].c)) err('knowledge: the right NULL test must be IS NULL');
+      if (q.key === 'kn.q.between' && !(q.v.x >= q.v.a && q.v.x <= q.v.b && q.ans === 0)) err('knowledge: BETWEEN takes both ends');
+      if (q.fmt === 'spot' && !/^(Intermediate|[A-Z][^ ]*|'[^']+'|WHERE .*|= NULL)$/.test(q.opts[q.ans].c) && !/^WHERE|^'/.test(q.opts[q.ans].c)) err(`knowledge: the wrong piece of ${q.why} looks odd: ${q.opts[q.ans].c}`); });
+  }
+  K.KN_FMTS.forEach(f => { if (!fmts.has(f)) err(`knowledge: no question of the form ${f}`); });
+  for (const k of keys) for (const l of langs) if (!dict[l][k]) err(`knowledge: no ${l} text for ${k}`);
+  console.log(`   ${K.KN_TOPICS.length} topics, ${Object.values(K.KN_MAKERS).flat().length} kinds of question, ${keys.size} texts × ${langs.length} languages (${n} questions checked)`);
+}
+
+/* ---------- 35. 仲間モンスター (段階4-3, ADR 0026): the bosses beaten come along; a small help in a battle, once ---------- */
+{
+  const HE = await import('../js/hero.js'), B = await import('../js/battle.js'), RD = await import('../js/raid.js');
+  console.log('35. companion monsters (ADR 0026)');
+  [...RD.RAID_SKINS.cpu, ...RD.RAID_SKINS.teacher].forEach(sk => { if (!HE.PAL_RE.test(sk)) err(`companions: the boss look ${sk} is not taken as a companion`); });
+  const p = { dexBoss: { 'c.filter.0': 100, dragon: 300, 't.cat': 200, '<x>': 400 }, hero: {} };
+  if (JSON.stringify(HE.palList(p)) !== JSON.stringify(['dragon', 't.cat', 'c.filter.0']) || HE.palOf(p) !== 'dragon') err('companions: the list or the default one (the latest beaten) is wrong');
+  p.hero.pal = 't.cat'; if (HE.palOf(p) !== 't.cat') err('companions: the chosen one is not taken');
+  p.hero.pal = 'none'; if (HE.palOf(p) !== null || HE.heroPublic(p).pal !== '') err('companions: “nobody” is not kept');
+  p.hero.pal = 'maou'; if (HE.palOf(p) !== 'dragon') err('companions: a boss not beaten cannot come along');
+  if (HE.palOf({}) !== null || HE.heroClean({ pal: '"><img>' }).pal !== '' || HE.heroClean({ pal: 'd.fire' }).pal !== 'd.fire') err('companions: the class copy of the companion is not checked');
+  // the join row says which companion; only a battle made with companions (b.pal) gives the help, once, on the first right answer
+  if (B.qbJoinRow('b1', 'dragon').reason !== 'join:pal:dragon' || B.qbJoinRow('b1', null).reason !== 'join' || B.qbJoinRow('b1', '<x>').reason !== 'join') err('companions: the join row is wrong');
+  const at = n => new Date(1e12 + n * 1000).toISOString(), row = (u, n, ok, t) => ({ user_id: u, problem_id: `qb:b1:${n}`, ok, reason: 'fill:where', created_at: at(t) });
+  const rows = [{ user_id: 'u1', problem_id: 'qb:b1:join', reason: 'join:pal:dragon', created_at: at(0) }, { user_id: 'u2', problem_id: 'qb:b1:join', reason: 'join', created_at: at(0) },
+    row('u1', 0, false, 1), row('u1', 0, true, 2), row('u1', 1, true, 3), row('u2', 0, true, 2), row('u2', 1, true, 3)];
+  const b0 = { id: 'b1', mode: 'solo', tier: 1, lessons: ['where'], bonus: { ch: false, streak: false, speed: false, last: false } }, b1 = Object.assign({}, b0, { pal: 1 });
+  const sum = (b, u) => B.qbAnswers(b, rows).filter(x => x.user === u).reduce((t, x) => t + x.pts, 0);
+  if (sum(b1, 'u1') - sum(b0, 'u1') !== B.QB_PAL_PTS || sum(b1, 'u2') !== sum(b0, 'u2') || B.qbAnswers(b1, rows).filter(x => x.pal).length !== 1) err('companions: the help is not +' + B.QB_PAL_PTS + ' once for the student who came with one');
+  console.log(`   ${HE.palList({ dexBoss: Object.fromEntries([...RD.RAID_SKINS.cpu, ...RD.RAID_SKINS.teacher].map((k, i) => [k, i + 1])) }).length} bosses can come along; +${B.QB_PAL_PTS} once in a battle`);
+}
+
+/* ---------- 36. 星座盤 (段階4-4, ADR 0027): ★ from learning, stars opened only next to lit ones, the looks they give ---------- */
+{
+  const SK = await import('../js/sky.js'), HE = await import('../js/hero.js'), ST = await import('../js/store.js');
+  console.log('36. star board (ADR 0027)');
+  const ids = SK.SKY_NODES.map(n => n.id);
+  if (new Set(ids).size !== ids.length || SK.SKY_NODES[0].id !== SK.SKY_START) err('star board: the stars are not unique or the centre is not first');
+  // every star can be reached from the centre; every star gives a look that exists
+  const seen = new Set([SK.SKY_START]), todo = [SK.SKY_START]; while (todo.length) SK.neighbours(todo.pop()).forEach(x => { if (!seen.has(x)) { seen.add(x); todo.push(x); } });
+  if (seen.size !== ids.length) err('star board: some stars cannot be reached: ' + ids.filter(x => !seen.has(x)).join(','));
+  ids.forEach(id => { const r = SK.rewardOf(id); const ok = r.k === 'bg' ? HE.STAR_BACKS.some(b => b[0] === r.v) : r.k === 'au' ? HE.AURAS.some(a => a[0] === r.v) : r.k === 't' && HE.STAR_TITLES.includes(r.v); if (!ok) err('star board: the star ' + id + ' gives nothing'); });
+  if (SK.SKY_EDGES.some(([a, b]) => !SK.skyNode(a) || !SK.skyNode(b))) err('star board: a line goes to no star');
+  // ★: Lv − 1, lessons cleared, days with all missions; spent by the stars opened
+  const p = { solved: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['z' + i, 1])), lessons: { a: { done: 1 }, b: { done: 1 }, c: {} }, xpx: { 'ms:1:all': 50, 'ms:2:glow': 20 } };
+  const s0 = SK.starsOf(p);
+  if (s0.lessons !== 2 || s0.missions !== 1 || s0.total !== s0.lv + 3 || s0.left !== s0.total) err('star board: the ★ are wrong ' + JSON.stringify(s0));
+  if (SK.skyWhyNot(p, 'au.fire') !== 'far' || SK.skyOpen(p, 'au.fire')) err('star board: a star far from the lit ones was opened');
+  if (!SK.skyOpen(p, 'au.glow') || SK.starsOf(p).left !== s0.total - 1 || SK.skyWhyNot(p, 'au.glow') !== 'open' || SK.skyOpen(p, 'au.glow')) err('star board: opening a star next to the centre is wrong');
+  if (SK.skyWhyNot({ lessons: {} }, 'au.glow') !== 'short') err('star board: a star was openable without ★');
+  const lk = { solved: Object.fromEntries(Array.from({ length: 900 }, (_, i) => ['z' + i, 1])), sky: Object.fromEntries(SK.SKY_NODES.filter(n => n.ring && n.ring < 3).map(n => [n.id, 1])) };
+  if (SK.skyWhyNot(lk, 't.skylord') !== 'locked') err('star board: a locked star was not locked (no bosses beaten)');
+  // the looks: shown only when opened (the class copy is checked), the titles come with the stars
+  const q = { sky: { 'au.glow': 1, 'bg.galaxy': 1 }, hero: { au: 'glow', bg: 'galaxy' } }, pub = HE.heroPublic(q);
+  if (pub.au !== 'glow' || pub.bg !== 'galaxy' || HE.heroPublic({ hero: { au: 'fire', bg: 'space' } }).au !== '' || HE.heroPublic({ hero: { au: 'fire', bg: 'space' } }).bg !== 'none') err('star board: looks not opened are shown');
+  if (HE.heroClean({ au: '<x>' }).au !== '' || HE.heroClean({ au: 'ice', bg: 'sakura' }).bg !== 'sakura' || !HE.titlesOf(HE.heroOf({ sky: { 't.traveler': 1 } })).some(t => t.id === 's_traveler')) err('star board: the class copy or the titles are wrong');
+  if (JSON.stringify(ST.mergeProgress({ sky: { 'au.glow': 5 } }, { sky: { 'au.glow': 3, 'bg.dawn': 4 } }).sky) !== JSON.stringify({ 'au.glow': 3, 'bg.dawn': 4 })) err('star board: two devices do not merge the stars');
+  console.log(`   ${ids.length} stars, ${SK.SKY_EDGES.length} lines, ★ to open them all: ${SK.SKY_NODES.reduce((t, n) => t + n.cost, 0)}`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');

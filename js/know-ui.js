@@ -1,0 +1,134 @@
+/* =========================================================
+ * know-ui.js — the 「SQLの知識」 pages (ADR 0025): #/know (the topics) and #/know/<topic | l:<lesson> | all> (a round of
+ * 5 questions on the 問題画面 v2 look: the question on the left, the answers on the right, the check at the bottom).
+ * The questions come from know.js. A round: 5 XP for each right first answer, written once in the XP ledger (kn:<seed>).
+ * ========================================================= */
+import { t, th, esc } from './i18n.js';
+import { I, highlightSQL } from './ui.js';
+import { LESSONS } from './lessons.js';
+const LESSON_BY_KEY = Object.fromEntries(LESSONS.map(l => [l.key, l]));
+import { KN_TOPICS, KN_PER_SET, KN_XP, knSet, knRecord, topicsOfLesson } from './know.js';
+import { xpAdd } from './xp.js';
+
+let C = null;   // { S, render, save, toast, heroBarHTML }
+export function installKnow(ctx) {
+  C = ctx;
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-kn]'); if (!b || !C) return;
+    const K = C.S.know; const d = b.dataset.kn;
+    if (d === 'pick' && K && !K.checked) { K.pick = +b.dataset.i; return C.render(); }
+    if (d === 'check' && K && !K.checked && K.pick !== null) { check(); return C.render(); }
+    if (d === 'next' && K) { if (K.i + 1 >= K.items.length) finish(); else Object.assign(K, { i: K.i + 1, pick: null, checked: false }); return C.render(); }
+    if (d === 'again' && K) { C.S.know = null; return C.render(); }
+  });
+  document.addEventListener('keydown', e => {   // Enter: check, then next
+    const K = C && C.S.know; if (!K || K.done || e.key !== 'Enter' || !document.querySelector('.kn-page')) return;
+    if (e.target.closest('input, textarea, [contenteditable]')) return;
+    e.preventDefault(); const b = document.querySelector(K.checked ? '[data-kn="next"]' : '[data-kn="check"]'); if (b) b.click();
+  });
+}
+const L = () => C.S.settings.lang;
+const T = (k, v) => t(k, L(), v);
+const code = s => s.replace(/`([^`]+)`/g, '<code>$1</code>');   // `SQL` in a text → code
+const H = (k, v) => `<span class="tx">${code(th(k, L(), v && Object.fromEntries(Object.entries(v).map(([a, b]) => [a, esc(b)]))))}</span>`;
+
+/* ---------- a round ---------- */
+function topicsOf(key) {
+  if (key === 'all') return KN_TOPICS.map(x => x[0]);
+  if (key.startsWith('l:')) return topicsOfLesson(key.slice(2));
+  return KN_TOPICS.some(x => x[0] === key) ? [key] : [];
+}
+function start(key) {
+  const topics = topicsOf(key); if (!topics.length) return null;
+  const seed = `${key}|${Date.now().toString(36)}`;
+  return (C.S.know = { key, seed, topics, items: knSet(topics, seed), i: 0, pick: null, checked: false, res: [], done: false });
+}
+function check() {
+  const K = C.S.know, q = K.items[K.i];
+  K.checked = true; K.res[K.i] = K.pick === q.ans;
+}
+function finish() {
+  const K = C.S.know; K.done = true;
+  const right = K.res.filter(Boolean).length, p = C.S.progress;
+  K.xp = right * KN_XP;
+  [...new Set(K.items.map(q => q.topic))].forEach(tp => { const idx = K.items.map((q, i) => (q.topic === tp ? i : -1)).filter(i => i >= 0); knRecord(p, tp, idx.filter(i => K.res[i]).length, idx.length); });   // each topic: its own questions
+  if (K.xp) xpAdd(p, 'kn:' + K.seed.replace(/[^\w.:-]/g, '_').slice(0, 56), K.xp);
+  C.save();
+}
+
+const FMT_TAG = { choice: 'kn.fmt.choice', tf: 'kn.fmt.tf', mark: 'kn.fmt.mark', spot: 'kn.fmt.spot' };
+function sqlHTML(q, K) {
+  if (!q.sql) return '';
+  if (q.fmt === 'mark') {   // the □ around the value, filled in after the check
+    const fill = K.checked ? (q.opts[K.pick].c || '') : '';
+    return `<pre class="kn-sql"><code>${highlightSQL(q.sql).replace(/□/g, `<span class="kn-slot ${K.checked ? (K.res[K.i] ? 'ok' : 'bad') : ''}">${esc(fill) || '&nbsp;'}</span>`)}</code></pre>`;
+  }
+  return `<pre class="kn-sql"><code>${highlightSQL(q.sql)}</code></pre>`;
+}
+function optLabel(o) { return o.c !== undefined ? `<code>${highlightSQL(o.c)}</code>` : H(o.k, o.v); }
+function answersHTML(q, K) {
+  const st = i => (!K.checked ? (K.pick === i ? 'on' : '') : i === q.ans ? 'right' : i === K.pick ? 'wrong' : 'off');
+  if (q.fmt === 'spot') return `<div class="kn-spot" role="group" aria-label="${esc(T('kn.q.spot'))}">${q.opts.map((o, i) => `<button class="kn-tok ${st(i)}" data-kn="pick" data-i="${i}" ${K.checked ? 'disabled' : ''}>${highlightSQL(o.c)}</button>`).join('')}</div>`;
+  return `<div class="kn-opts ${q.fmt === 'tf' ? 'tf' : ''} ${q.fmt === 'mark' ? 'mark' : ''}">${q.opts.map((o, i) => `<button class="kn-opt ${st(i)}" data-kn="pick" data-i="${i}" aria-pressed="${K.pick === i}" ${K.checked ? 'disabled' : ''}>
+      ${q.fmt === 'choice' ? `<span class="kn-letter">${'ABCD'[i]}</span>` : ''}${optLabel(o)}</button>`).join('')}</div>`;
+}
+
+/** the page: the topics, or a round */
+export function knowHTML(key) {
+  const S = C.S;
+  if (!key) return listHTML();
+  let K = S.know;
+  if (!K || K.key !== key) K = start(key);
+  if (!K) return listHTML();
+  if (K.done) return resultHTML(K);
+  S.fxOn = true;
+  const q = K.items[K.i], back = key.startsWith('l:') ? `#/l/${key.slice(2)}/0` : '#/know';
+  const lesson = key.startsWith('l:') ? LESSON_BY_KEY[key.slice(2)] : null;
+  const steps = K.items.map((x, j) => `<span class="fx-step ${j === K.i ? 'on' : ''} ${K.res[j] === true ? 'solved' : K.res[j] === false ? 'missed' : ''}"><span class="fx-ck">${K.res[j] === true ? I.check : ''}</span><span class="fx-sl">${j + 1}</span></span>`).join('');
+  const fb = !K.checked ? '' : `<div class="fb ${K.res[K.i] ? 'ok' : 'bad'}" role="status"><div class="fb-icon">${K.res[K.i] ? I.check : '!'}</div>
+      <div class="fb-body"><h3>${H(K.res[K.i] ? 'kn.ok' : 'kn.bad')}${K.res[K.i] ? ` <span class="xp-gain">+${KN_XP} XP</span>` : ''}</h3><p>${H(q.why, q.wv)}</p></div>
+      <button class="btn ${K.res[K.i] ? 'btn-ok' : 'btn-primary'} fb-next" data-kn="next">${H(K.i + 1 >= K.items.length ? 'kn.finish' : 'kn.next')}${I.next}</button></div>`;
+  return `<main class="fx kn-page" style="--cc:var(--accent)">
+    <header class="fx-top"><a class="fx-x" href="${back}" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</a>
+      <div class="fx-title"><small>${lesson ? `${H('lesson.of', { a: lesson.no })}` : H('kn.title')}</small><b>${lesson ? H('kn.lessonQuiz') : key === 'all' ? H('kn.mix') : H('kn.t.' + key)}</b></div>
+      <nav class="fx-steps plist">${steps}</nav>
+      ${C.xpTopHTML ? C.xpTopHTML() : ''}
+    </header>
+    <div class="fx-body">
+      <section class="fx-left"><div class="fx-pane">
+        <div class="kn-tags"><span class="tag">${H(FMT_TAG[q.fmt])}</span><span class="tag ghost">${H('kn.t.' + q.topic)}</span></div>
+        <h1 class="kn-q">${H(q.key, q.v)}</h1>
+        ${q.fmt !== 'spot' ? sqlHTML(q, K) : ''}
+      </div></section>
+      <section class="fx-right" id="ws">
+        <div class="card kn-card">${answersHTML(q, K)}
+          <div class="actions"><span class="hint-key">${H('kn.enter')}</span><button class="btn btn-primary btn-run" data-kn="check" ${K.pick === null ? 'disabled' : ''}>${I.check}${H('kn.check')}</button></div>
+        </div>
+        <div id="ws-fb">${fb}</div>
+      </section>
+    </div>
+  </main>`;
+}
+function resultHTML(K) {
+  const right = K.res.filter(Boolean).length, back = K.key.startsWith('l:') ? `#/l/${K.key.slice(2)}/0` : '#/know';
+  return `<main class="wrap kn-result"><section class="card kn-res">
+      <span class="kn-res-ic">${right === K.items.length ? I.trophy : I.check}</span>
+      <h1>${H('kn.result', { a: right, b: K.items.length })}</h1>
+      ${K.xp ? `<p class="kn-res-xp"><span class="xp-gain">+${K.xp} XP</span></p>` : ''}
+      <ol class="kn-res-list">${K.items.map((q, i) => `<li class="${K.res[i] ? 'ok' : 'bad'}"><span>${K.res[i] ? I.check : I.x}</span><div><b>${H(q.key, q.v)}</b>${q.sql || q.fmt === 'spot' ? `<code class="kn-res-sql">${esc(q.fmt === 'spot' ? q.opts.map(o => o.c).join(' ') : q.sql)}</code>` : ''}<small>${H(q.why, q.wv)}</small></div></li>`).join('')}</ol>
+      <div class="kn-res-btns"><button class="btn btn-primary" data-kn="again">${I.repeat}${H('kn.again')}</button><a class="btn btn-ghost" href="${back}">${H(K.key.startsWith('l:') ? 'kn.backLesson' : 'kn.back')}</a></div>
+    </section></main>`;
+}
+function listHTML() {
+  const rec = C.S.progress.kn || {};
+  const card = ([tp, ls]) => { const r = rec[tp];
+    return `<a class="card kn-topic" href="#/know/${tp}"><b>${H('kn.t.' + tp)}</b><p class="muted small">${H('kn.d.' + tp)}</p>
+      <span class="kn-meta">${r ? `<span class="tag ${r.best >= 100 ? 'ok' : ''}">${H('kn.best', { n: r.best })}</span><span class="muted small">${H('kn.rounds', { n: r.n })}</span>` : `<span class="muted small">${H('kn.new')}</span>`}
+      <span class="kn-ls muted small">${ls.filter(k => LESSON_BY_KEY[k]).map(k => `L${LESSON_BY_KEY[k].no}`).join(' · ')}</span></span>
+      <span class="btn btn-primary btn-sm">${H('kn.start', { n: KN_PER_SET })}${I.next}</span></a>`; };
+  return `<main class="wrap kn-list">
+    <header class="page-head"><h1>${I.book} ${H('kn.title')}</h1><p class="muted">${H('kn.lead')}</p></header>
+    <a class="card kn-mixcard" href="#/know/all"><span>${I.repeat}</span><div><b>${H('kn.mix')}</b><p class="muted small">${H('kn.mixSub')}</p></div><span class="btn btn-primary">${H('kn.start', { n: KN_PER_SET })}${I.next}</span></a>
+    <div class="kn-grid">${KN_TOPICS.map(card).join('')}</div>
+  </main>`;
+}
