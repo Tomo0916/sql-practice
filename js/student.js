@@ -68,6 +68,8 @@ import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_I
 import { getMode, nightPage } from './ui.js';
 import { xpTotal, xpLedger } from './xp.js';
 import { msCount, msChoose, msState, MS_XP, MS_ALL_XP } from './mission.js';
+import { installKnow, knowHTML } from './know-ui.js';
+import { topicsOfLesson } from './know.js';
 import { raidSkin } from './raid.js';
 
 const S = {
@@ -182,6 +184,7 @@ function parseRoute() {
   if (h[0] === 'words') return { view: 'words' };
   if (h[0] === 'solved') return { view: 'solved' };
   if (h[0] === 'mastery') return { view: 'mastery' };
+  if (h[0] === 'know') return { view: 'know', key: h.slice(1).join('/') };   // SQLの知識 (ADR 0025)
   if (h[0] === 'problems') return { view: 'problems', f: ['miss', 'all', 'battle'].includes(h[1]) ? h[1] : null };   // 問題リスト
   if (h[0] === 'retry') return { view: 'session', kind: 'retry' };   // やり直し (from 問題リスト)
   if (h[0] === 'clauses') return { view: 'clauses', set: CQ_SETS.includes(h[1]) ? h[1] : null };
@@ -277,6 +280,7 @@ function render() {
   const r = S.route;
   if (!(r.view === 'session' && r.kind === 'paper')) ppTables(null);   // a paper test's own tables only on its page
   let body; S.fxOn = false;
+  if (r.view !== 'know') S.know = null;   // a knowledge round lasts while its page is open
   if (r.view === 'lesson') body = lessonHTML();
   else if (r.view === 'session') body = sessionHTML();
   else if (r.view === 'tests') body = testsHTML();
@@ -285,6 +289,7 @@ function render() {
   else if (r.view === 'quick') body = quickViewHTML();
   else if (r.view === 'solved') body = solvedHTML();
   else if (r.view === 'mastery') body = masteryHTML();
+  else if (r.view === 'know') body = knowHTML(r.key);
   else if (r.view === 'problems') body = problemsHTML();
   else if (r.view === 'clauses') body = clausesHTML();
   else if (r.view === 'lecture') body = lectureHTML();
@@ -321,7 +326,7 @@ function render() {
 /** which menu item a page belongs to */
 const TEST_VIEWS = ['rank', 'exempt', 'skill', 'paper', 'check', 'level'];
 /** the page's key among the tabs of a place (NAV_GROUPS): the battle is a session; a Python lesson has no tabs */
-const tabKey = r => (r.view === 'session' && r.kind === 'battle' ? 'battle' : r.view === 'py' && (r.key || r.err) ? null : r.view === 'hero' && r.sub ? null : r.view);
+const tabKey = r => (r.view === 'know' && r.key ? null : r.view === 'session' && r.kind === 'battle' ? 'battle' : r.view === 'py' && (r.key || r.err) ? null : r.view === 'hero' && r.sub ? null : r.view);
 function navOf(r) {   // which of the five places a page belongs to
   if (r.view === 'home' || r.view === 'live' || r.view === 'explain') return 'home';
   if (r.view === 'quick' || (r.view === 'session' && TEST_VIEWS.includes(r.kind)) || groupOf(r.view) === 'exam') return 'tests';   // every test, and 試験対策
@@ -333,7 +338,7 @@ function navOf(r) {   // which of the five places a page belongs to
 /* menu items that hold several pages (調べる, 試験対策): one item in the menu, the pages as tabs at the top of each;
  * the item opens the page used last */
 const NAV_GROUPS = {   // the tabs at the top of a place's pages (段階3: 学ぶ = SQL・Python・復習, バトル／冒険 = バトル・冒険)
-  learn: [['learn', 'nav.sql'], ['py', 'nav.python'], ['mastery', 'nav.review']],
+  learn: [['learn', 'nav.sql'], ['py', 'nav.python'], ['mastery', 'nav.review'], ['know', 'nav.know']],
   play: [['battle', 'qb.tab'], ['hero', 'nav.hero']],
   ref: [['words', 'nav.words'], ['tables', 'nav.tables'], ['dialects', 'nav.dialects']],
   exam: [['hr', null, 'HackerRank'], ['pz', null, 'paiza'], ['certs', 'nav.certs']]   // inside 試験対策 the service's name says it all
@@ -568,7 +573,8 @@ function lessonHTML() {
       </div></div>`;
   return fxPageHTML({ cc: `var(--c-${ch.key})`, close: '#/learn', prob, point,
     small: `${H('lesson.of', { a: lesson.no })} · ${rubyHTML(raw('ch.' + ch.key, L()))}`, title: lessonTitleHTML(lesson, L()),
-    steps: fxStepsHTML(probs.map(p => ({ href: `#/l/${lesson.key}/${p.idx}`, label: stageLabelH(p), on: p.idx === prob.idx, cls: `st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}` }))),
+    steps: fxStepsHTML(probs.map(p => ({ href: `#/l/${lesson.key}/${p.idx}`, label: stageLabelH(p), on: p.idx === prob.idx, cls: `st-${p.stage} ${p.idx === prob.idx ? 'on' : ''} ${isSolved(p.id) ? 'solved' : ''}` }))
+      .concat(topicsOfLesson(lesson.key).length ? [{ href: `#/know/l:${lesson.key}`, label: H('kn.chip'), title: T('kn.lessonQuiz'), cls: 'kn-chip' }] : [])),
     after: prob.idx === 0 && !st.done ? exLinkHTML(lesson) : '' });
 }
 
@@ -583,7 +589,7 @@ function fxEdited(prob) {
 }
 function fxPageHTML(o) {
   S.fxOn = true;
-  const prob = o.prob, tab = S.fxTab === 'p' && o.point ? 'p' : 'q', h = heroOf(S.progress);
+  const prob = o.prob, tab = S.fxTab === 'p' && o.point ? 'p' : 'q';
   const x = o.closeAct ? `<button class="fx-x" data-act="${o.closeAct}" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</button>`
     : `<a class="fx-x" href="${esc(o.close || '#/')}" aria-label="${esc(T('fx.close'))}" title="${esc(T('fx.close'))}">${I.x}</a>`;
   return `<main class="fx" style="--cc:${o.cc || 'var(--accent)'}">
@@ -591,7 +597,7 @@ function fxPageHTML(o) {
       <div class="fx-title"><small>${o.small || ''}</small><b>${o.title || ''}</b></div>
       ${o.steps || '<span class="fx-steps"></span>'}
       ${o.meta ? `<div class="fx-meta">${o.meta}</div>` : ''}
-      <a class="fx-xp" href="#/hero" title="${esc(T('xp.title'))}"><b>Lv${h.lv}</b><span class="xp-track"><i style="width:${h.xp.need ? Math.round(h.xp.into / h.xp.need * 100) : 100}%"></i></span><small>${h.xp.xp.toLocaleString()} XP</small></a>
+      ${fxXpHTML()}
     </header>
     <div class="fx-body">
       <section class="fx-left">
@@ -604,6 +610,11 @@ function fxPageHTML(o) {
       <section class="fx-right" id="ws">${(dataStart(prob), wsWorkHTML(prob))}</section>
     </div>
   </main>`;
+}
+/** Lv and XP at the right of the top bar */
+function fxXpHTML() {
+  const h = heroOf(S.progress);
+  return `<a class="fx-xp" href="#/hero" title="${esc(T('xp.title'))}"><b>Lv${h.lv}</b><span class="xp-track"><i style="width:${h.xp.need ? Math.round(h.xp.into / h.xp.need * 100) : 100}%"></i></span><small>${h.xp.xp.toLocaleString()} XP</small></a>`;
 }
 /** the steps along the top: one chip per problem (on a phone, a thin bar each) */
 function fxStepsHTML(list) {
@@ -3323,6 +3334,7 @@ function updateBanner() {
   installMap({ S, L, render, stateOf, exOk: key => !exWhyNot(key) });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
   installHero({ S, render, save, backend, toast });
+  installKnow({ S, render, save, toast, xpTopHTML: fxXpHTML });
   installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();
   installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });

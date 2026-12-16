@@ -39,16 +39,16 @@ export function xpParts(p) {
   const w = weapons(p.rank || {}), rank = RK_CHAPTERS.reduce((t, ch) => t + w[ch].mats.reduce((s, m, i) => s + (m > 0 ? XP.tier[i] : 0), 0), 0);
   const quest = (((p.hr || {}).ok || []).length + ((p.pz || {}).ok || []).length) * XP.quest;
   const led = p.xpx && typeof p.xpx === 'object' ? p.xpx : {};
-  let battle = 0, test = 0, mission = 0;
-  Object.entries(led).forEach(([k, v]) => { if (k.startsWith('qb:')) battle += n0(v); else if (k.startsWith('ms:')) mission += n0(v); else test += n0(v); });
-  return { solve, review, exempt, rank, quest, battle, test, mission };
+  let battle = 0, test = 0, mission = 0, know = 0;
+  Object.entries(led).forEach(([k, v]) => { if (k.startsWith('qb:')) battle += n0(v); else if (k.startsWith('ms:')) mission += n0(v); else if (k.startsWith('kn:')) know += n0(v); else test += n0(v); });
+  return { solve, review, exempt, rank, quest, battle, test, mission, know };
 }
 export const xpTotal = p => Object.values(xpParts(p)).reduce((a, b) => a + b, 0);
 export const lvOfProgress = p => lvOf(xpTotal(p));
 
 /** one ledger entry: kept if larger (a battle seen again with its points). true if it changed */
 export function xpAdd(p, key, xp) {
-  if (!p || !/^(qb|ck|sk|pp|ms):[\w.:-]{1,60}$/.test(key)) return false;
+  if (!p || !/^(qb|ck|sk|pp|ms|kn):[\w.:-]{1,60}$/.test(key)) return false;
   const v = Math.min(5000, n0(xp)); p.xpx = p.xpx && typeof p.xpx === 'object' ? p.xpx : {};
   if (n0(p.xpx[key]) >= v) return false;
   p.xpx[key] = v; return true;
