@@ -24,7 +24,7 @@ import { isQuestRow, questsFromRows, questRowsMissing } from './questlog.js';
 import { ASG_TEST, ASG_ICON, asgList, asgOpen, asgById, asgLimit, asgHash, asgLabelHTML, asgRow, asParse, ruClears, ruNext, isAsRow } from './assign.js';
 const PRACTICE = FEATURES.practice;   // the practice corner: see features.js
 import { dialectsHTML } from './dialects.js';
-import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap, xpBarHTML } from './hero-ui.js';
+import { installHero, dexHTML, heroHTML, editHTML, editLeave, heroNews, heroNewsFocus, heroSync, heroReady, heroOn, classHeroMap, xpBarHTML, skyHTML } from './hero-ui.js';
 import { heroSVG, heroPublic, heroOf, heroGoal, palOf } from './hero.js';
 import { installTests, testsHTML, testsMore } from './tests-ui.js';
 import { ASG_KIND, resultHeadHTML } from './tests.js';
@@ -191,7 +191,7 @@ function parseRoute() {
   if (h[0] === 'tables') return { view: 'tables' };
   if (h[0] === 'dialects') return { view: 'dialects' };
   if (h[0] === 'battle') return { view: 'session', kind: 'battle' };
-  if (h[0] === 'hero' && heroOn()) return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : h[1] === 'dex' ? 'dex' : null };
+  if (h[0] === 'hero' && heroOn()) return { view: 'hero', sub: h[1] === 'edit' ? 'edit' : h[1] === 'dex' ? 'dex' : h[1] === 'sky' ? 'sky' : null };
   if (h[0] === 'check') return { view: 'session', kind: 'check', code: h.slice(1).join('/') || null };
   if (h[0] === 'lecture' && hasLecture(h[1])) return { view: 'lecture', key: h[1] };
   if (h[0] === 'explain') return { view: 'explain' };
@@ -298,7 +298,7 @@ function render() {
   else if (r.view === 'py') body = pyHTML();
   else if (r.view === 'hr') body = hrHTML();
   else if (r.view === 'pz') body = pzHTML();
-  else if (r.view === 'hero') { body = `<main class="wrap">${r.sub === 'edit' ? editHTML() : r.sub === 'dex' ? (dexSync(), dexHTML()) : heroHTML()}</main>`; document.title = `${T(r.sub === 'dex' ? 'mon.dex' : 'nav.hero')} · SQL Practice`; }
+  else if (r.view === 'hero') { body = `<main class="wrap">${r.sub === 'edit' ? editHTML() : r.sub === 'dex' ? (dexSync(), dexHTML()) : r.sub === 'sky' ? skyHTML() : heroHTML()}</main>`; document.title = `${T(r.sub === 'dex' ? 'mon.dex' : 'nav.hero')} · SQL Practice`; }
   else if (r.view === 'dialects') { body = `<main class="wrap">${dialectsHTML(L())}</main>`; document.title = `${T('nav.dialects')} · SQL Practice`; }
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
   else body = homeHTML();

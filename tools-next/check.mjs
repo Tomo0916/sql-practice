@@ -943,6 +943,34 @@ console.log('15c. Shorter joins');
   console.log(`   ${HE.palList({ dexBoss: Object.fromEntries([...RD.RAID_SKINS.cpu, ...RD.RAID_SKINS.teacher].map((k, i) => [k, i + 1])) }).length} bosses can come along; +${B.QB_PAL_PTS} once in a battle`);
 }
 
+/* ---------- 36. 星座盤 (段階4-4, ADR 0027): ★ from learning, stars opened only next to lit ones, the looks they give ---------- */
+{
+  const SK = await import('../js/sky.js'), HE = await import('../js/hero.js'), ST = await import('../js/store.js');
+  console.log('36. star board (ADR 0027)');
+  const ids = SK.SKY_NODES.map(n => n.id);
+  if (new Set(ids).size !== ids.length || SK.SKY_NODES[0].id !== SK.SKY_START) err('star board: the stars are not unique or the centre is not first');
+  // every star can be reached from the centre; every star gives a look that exists
+  const seen = new Set([SK.SKY_START]), todo = [SK.SKY_START]; while (todo.length) SK.neighbours(todo.pop()).forEach(x => { if (!seen.has(x)) { seen.add(x); todo.push(x); } });
+  if (seen.size !== ids.length) err('star board: some stars cannot be reached: ' + ids.filter(x => !seen.has(x)).join(','));
+  ids.forEach(id => { const r = SK.rewardOf(id); const ok = r.k === 'bg' ? HE.STAR_BACKS.some(b => b[0] === r.v) : r.k === 'au' ? HE.AURAS.some(a => a[0] === r.v) : r.k === 't' && HE.STAR_TITLES.includes(r.v); if (!ok) err('star board: the star ' + id + ' gives nothing'); });
+  if (SK.SKY_EDGES.some(([a, b]) => !SK.skyNode(a) || !SK.skyNode(b))) err('star board: a line goes to no star');
+  // ★: Lv − 1, lessons cleared, days with all missions; spent by the stars opened
+  const p = { solved: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['z' + i, 1])), lessons: { a: { done: 1 }, b: { done: 1 }, c: {} }, xpx: { 'ms:1:all': 50, 'ms:2:glow': 20 } };
+  const s0 = SK.starsOf(p);
+  if (s0.lessons !== 2 || s0.missions !== 1 || s0.total !== s0.lv + 3 || s0.left !== s0.total) err('star board: the ★ are wrong ' + JSON.stringify(s0));
+  if (SK.skyWhyNot(p, 'au.fire') !== 'far' || SK.skyOpen(p, 'au.fire')) err('star board: a star far from the lit ones was opened');
+  if (!SK.skyOpen(p, 'au.glow') || SK.starsOf(p).left !== s0.total - 1 || SK.skyWhyNot(p, 'au.glow') !== 'open' || SK.skyOpen(p, 'au.glow')) err('star board: opening a star next to the centre is wrong');
+  if (SK.skyWhyNot({ lessons: {} }, 'au.glow') !== 'short') err('star board: a star was openable without ★');
+  const lk = { solved: Object.fromEntries(Array.from({ length: 900 }, (_, i) => ['z' + i, 1])), sky: Object.fromEntries(SK.SKY_NODES.filter(n => n.ring && n.ring < 3).map(n => [n.id, 1])) };
+  if (SK.skyWhyNot(lk, 't.skylord') !== 'locked') err('star board: a locked star was not locked (no bosses beaten)');
+  // the looks: shown only when opened (the class copy is checked), the titles come with the stars
+  const q = { sky: { 'au.glow': 1, 'bg.galaxy': 1 }, hero: { au: 'glow', bg: 'galaxy' } }, pub = HE.heroPublic(q);
+  if (pub.au !== 'glow' || pub.bg !== 'galaxy' || HE.heroPublic({ hero: { au: 'fire', bg: 'space' } }).au !== '' || HE.heroPublic({ hero: { au: 'fire', bg: 'space' } }).bg !== 'none') err('star board: looks not opened are shown');
+  if (HE.heroClean({ au: '<x>' }).au !== '' || HE.heroClean({ au: 'ice', bg: 'sakura' }).bg !== 'sakura' || !HE.titlesOf(HE.heroOf({ sky: { 't.traveler': 1 } })).some(t => t.id === 's_traveler')) err('star board: the class copy or the titles are wrong');
+  if (JSON.stringify(ST.mergeProgress({ sky: { 'au.glow': 5 } }, { sky: { 'au.glow': 3, 'bg.dawn': 4 } }).sky) !== JSON.stringify({ 'au.glow': 3, 'bg.dawn': 4 })) err('star board: two devices do not merge the stars');
+  console.log(`   ${ids.length} stars, ${SK.SKY_EDGES.length} lines, ★ to open them all: ${SK.SKY_NODES.reduce((t, n) => t + n.cost, 0)}`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');
