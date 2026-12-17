@@ -3319,3 +3319,10 @@ body.focus .rpg-msg.soft { inset: auto auto 16px 16px; place-items: end start; }
 .qb-hint b { display: flex; gap: 6px; align-items: center; } .qb-hint b svg { width: 16px; height: 16px; }
 .sky-sk { color: #ffe27a; } .sky-sk svg { overflow: visible; }
 .sky-ski { display: grid; place-items: center; color: #ffe27a; } .sky-ski svg { width: 48px; height: 48px; }
+.ck-s4 { color: #c2410c; }
+/* ---------- 知識問題 as a problem (ADR 0030) ---------- */
+.kn-prob .kn-q { font-size: 1.25rem; }
+.kn-in .actions { margin-top: 12px; }
+.kn-rv { font-family: var(--mono, monospace); background: var(--surface-2, rgba(127,127,127,.1)); padding: 6px 10px; border-radius: 8px; margin: 4px 0; }
+.kn-rv.wrong { text-decoration: line-through; opacity: .75; }
+.qs-kn { margin-top: 12px; }

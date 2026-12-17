@@ -1021,6 +1021,29 @@ console.log('15c. Shorter joins');
   console.log(`   ${refs.length} choices × ${A.KN_NS.length} sizes (${n} sets)`);
 }
 
+/* ---------- 39. 知識問題 in the check test and the quick test (ADR 0030) ---------- */
+{
+  const CK = await import('../js/check.js'), QK = await import('../js/quick.js'), KN = await import('../js/know.js'), EN = await import('../js/engine.js');
+  console.log('39. knowledge questions in the check and quick tests (ADR 0030)');
+  const old = 'where.orderby~1111~10~ABCD';
+  if (CK.encodeCheck(CK.decodeCheck(old)) !== old) err('knowledge tests: an older check-test code changed');
+  const code = 'where.orderby~10002~0~ABCD', cfg = CK.decodeCheck(code);
+  if (!cfg || cfg.f.know !== 2 || CK.encodeCheck(cfg) !== code) err('knowledge tests: the fifth digit of a check-test code is lost');
+  if (CK.checkCounts(cfg).all !== 2 + 2 * 2) err('knowledge tests: the count of a check test with knowledge is wrong: ' + CK.checkCounts(cfg).all);
+  const only = CK.decodeCheck('where.joins~00003~0~ABCD');
+  if (!only || CK.checkCounts(only).all !== 3) err('knowledge tests: a knowledge-only check test counts SQL problems or a lesson without topics');
+  const ps = KN.knProblems('where', 'S1', 3), ps2 = KN.knProblems('where', 'S1', 3);
+  if (ps.length !== 3 || JSON.stringify(ps) !== JSON.stringify(ps2) || ps.some(p => p.stage !== 'know' || !p.kn || p.sql !== '' || !Array.isArray(p.tables))) err('knowledge tests: the problems are not the same or not shaped like problems');
+  if (KN.knProblems('joins', 'S1', 3).length) err('knowledge tests: a lesson without topics gives questions');
+  if (!KN.knRight(ps[0], ps[0].kn.ans) || KN.knRight(ps[0], (ps[0].kn.ans + 1) % ps[0].kn.opts.length)) err('knowledge tests: the answer check is wrong');
+  const sl = QK.knSlots(['where', 'joins', 'orderby'], 5);
+  if (sl.length !== 5 || sl.some(x => x.st !== 'know' || x.k === 'joins') || new Set(sl.map(x => x.k + x.i)).size !== 5) err('knowledge tests: the quick test slots are wrong');
+  if (QK.knPool('where', 'S').length < 5 || QK.knPool('where', 'S').some(p => !p.test)) err('knowledge tests: the quick test pool is wrong');
+  const q = QK.newQuick({ seed: 'S', slots: sl, limit: 5 }, Date.now());
+  if (q.slots.filter(x => x.st === 'know').length !== 5) err('knowledge tests: a new quick test drops the knowledge slots');
+  console.log('   codes, counts, problems, slots');
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');

@@ -65,21 +65,28 @@ function finish() {
 }
 
 const FMT_TAG = { choice: 'kn.fmt.choice', tf: 'kn.fmt.tf', mark: 'kn.fmt.mark', spot: 'kn.fmt.spot' };
-function sqlHTML(q, K) {
+/* the question's SQL and its answers — for a round here, and for a knowledge question inside the other pages (ADR 0030).
+ * st = { pick, checked, right, hide (a test: the right answer is not shown) }; act = the attribute of an option ('data-kn="pick"') */
+const stOf = K => ({ pick: K.pick, checked: K.checked, right: K.res[K.i] });
+export function knSqlHTML(q, st) {
   if (!q.sql) return '';
   if (q.fmt === 'mark') {   // the □ around the value, filled in after the check
-    const fill = K.checked ? (q.opts[K.pick].c || '') : '';
-    return `<pre class="kn-sql"><code>${highlightSQL(q.sql).replace(/□/g, `<span class="kn-slot ${K.checked ? (K.res[K.i] ? 'ok' : 'bad') : ''}">${esc(fill) || '&nbsp;'}</span>`)}</code></pre>`;
+    const fill = st.checked && st.pick !== null && st.pick !== undefined ? (q.opts[st.pick].c || '') : '';
+    return `<pre class="kn-sql"><code>${highlightSQL(q.sql).replace(/□/g, `<span class="kn-slot ${st.checked ? (st.right ? 'ok' : 'bad') : ''}">${esc(fill) || '&nbsp;'}</span>`)}</code></pre>`;
   }
   return `<pre class="kn-sql"><code>${highlightSQL(q.sql)}</code></pre>`;
 }
 function optLabel(o) { return o.c !== undefined ? `<code>${highlightSQL(o.c)}</code>` : H(o.k, o.v); }
-function answersHTML(q, K) {
-  const st = i => (!K.checked ? (K.pick === i ? 'on' : '') : i === q.ans ? 'right' : i === K.pick ? 'wrong' : 'off');
-  if (q.fmt === 'spot') return `<div class="kn-spot" role="group" aria-label="${esc(T('kn.q.spot'))}">${q.opts.map((o, i) => `<button class="kn-tok ${st(i)}" data-kn="pick" data-i="${i}" ${K.checked ? 'disabled' : ''}>${highlightSQL(o.c)}</button>`).join('')}</div>`;
-  return `<div class="kn-opts ${q.fmt === 'tf' ? 'tf' : ''} ${q.fmt === 'mark' ? 'mark' : ''}">${q.opts.map((o, i) => `<button class="kn-opt ${st(i)}" data-kn="pick" data-i="${i}" aria-pressed="${K.pick === i}" ${K.checked ? 'disabled' : ''}>
+export function knAnswersHTML(q, st, act = 'data-kn="pick"') {
+  const cls = i => (!st.checked ? (st.pick === i ? 'on' : '') : st.hide ? (i === st.pick ? (st.right ? 'right' : 'wrong') : 'off') : i === q.ans ? 'right' : i === st.pick ? 'wrong' : 'off');
+  if (q.fmt === 'spot') return `<div class="kn-spot" role="group" aria-label="${esc(T('kn.q.spot'))}">${q.opts.map((o, i) => `<button class="kn-tok ${cls(i)}" ${act} data-i="${i}" ${st.checked ? 'disabled' : ''}>${highlightSQL(o.c)}</button>`).join('')}</div>`;
+  return `<div class="kn-opts ${q.fmt === 'tf' ? 'tf' : ''} ${q.fmt === 'mark' ? 'mark' : ''}">${q.opts.map((o, i) => `<button class="kn-opt ${cls(i)}" ${act} data-i="${i}" aria-pressed="${st.pick === i}" ${st.checked ? 'disabled' : ''}>
       ${q.fmt === 'choice' ? `<span class="kn-letter">${'ABCD'[i]}</span>` : ''}${optLabel(o)}</button>`).join('')}</div>`;
 }
+/** the tags over a question: its form and topic */
+export const knTagsHTML = q => `<div class="kn-tags"><span class="tag">${H(FMT_TAG[q.fmt])}</span><span class="tag ghost">${H('kn.t.' + q.topic)}</span></div>`;
+/** the question itself (the left side of a page) */
+export const knQuestionHTML = (q, st) => `${knTagsHTML(q)}<h1 class="kn-q">${H(q.key, q.v)}</h1>${q.fmt !== 'spot' ? knSqlHTML(q, st) : ''}`;
 
 /** the page: the topics, or a round */
 export function knowHTML(key) {
@@ -104,12 +111,10 @@ export function knowHTML(key) {
     </header>
     <div class="fx-body">
       <section class="fx-left"><div class="fx-pane">
-        <div class="kn-tags"><span class="tag">${H(FMT_TAG[q.fmt])}</span><span class="tag ghost">${H('kn.t.' + q.topic)}</span></div>
-        <h1 class="kn-q">${H(q.key, q.v)}</h1>
-        ${q.fmt !== 'spot' ? sqlHTML(q, K) : ''}
+        ${knQuestionHTML(q, stOf(K))}
       </div></section>
       <section class="fx-right" id="ws">
-        <div class="card kn-card">${answersHTML(q, K)}
+        <div class="card kn-card">${knAnswersHTML(q, stOf(K))}
           <div class="actions"><span class="hint-key">${H('kn.enter')}</span><button class="btn btn-primary btn-run" data-kn="check" ${K.pick === null ? 'disabled' : ''}>${I.check}${H('kn.check')}</button></div>
         </div>
         <div id="ws-fb">${fb}</div>

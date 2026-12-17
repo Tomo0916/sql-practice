@@ -4077,5 +4077,12 @@ export default {
   "kn.tc.note": "全员做相同的题。记录第一次完成的结果，之后可以反复练习。",
   "kn.tc.try": "看看题目",
   "kn.tc.worst": "全班错得最多的题（课堂回顾用）",
-  "kn.tc.avg": "平均 {a}/{b}"
+  "kn.tc.avg": "平均 {a}/{b}",
+  "ck.fmtKnow": "知识",
+  "tc.qs.knAdd": "题加在最后",
+  "tc.qs.knNone": "不加",
+  "tc.qs.knNote": "来自所选课程的主题。只记录第一次回答（不能重做）。",
+  "tc.qs.knNoTopic": "所选课程还没有知识题的主题。",
+  "stage.know": "知识",
+  "qk.knRule": "知识题只记录第一次回答。"
 };

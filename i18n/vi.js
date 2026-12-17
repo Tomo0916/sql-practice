@@ -4077,5 +4077,12 @@ export default {
   "kn.tc.note": "Mọi người làm cùng câu hỏi. Kết quả lần đầu hoàn thành được ghi; sau đó có thể làm lại để luyện tập.",
   "kn.tc.try": "Xem thử câu hỏi",
   "kn.tc.worst": "Câu cả lớp sai nhiều nhất (để ôn trên lớp)",
-  "kn.tc.avg": "trung bình {a}/{b}"
+  "kn.tc.avg": "trung bình {a}/{b}",
+  "ck.fmtKnow": "Kiến thức",
+  "tc.qs.knAdd": "câu thêm ở cuối",
+  "tc.qs.knNone": "Không",
+  "tc.qs.knNote": "Lấy từ chủ đề của các bài đã chọn. Chỉ tính câu trả lời đầu tiên (không làm lại).",
+  "tc.qs.knNoTopic": "Các bài đã chọn chưa có chủ đề kiến thức.",
+  "stage.know": "Kiến thức",
+  "qk.knRule": "Câu hỏi kiến thức chỉ tính câu trả lời đầu tiên."
 };

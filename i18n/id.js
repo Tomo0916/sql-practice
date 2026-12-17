@@ -4077,5 +4077,12 @@ export default {
   "kn.tc.note": "Semua mendapat soal yang sama. Hasil pertama yang selesai dicatat; setelah itu bisa diulang untuk latihan.",
   "kn.tc.try": "Lihat soalnya",
   "kn.tc.worst": "Soal yang paling banyak salah (untuk dibahas di kelas)",
-  "kn.tc.avg": "rata-rata {a}/{b}"
+  "kn.tc.avg": "rata-rata {a}/{b}",
+  "ck.fmtKnow": "Pengetahuan",
+  "tc.qs.knAdd": "soal di akhir",
+  "tc.qs.knNone": "Tidak ada",
+  "tc.qs.knNote": "Dari topik pelajaran yang dipilih. Hanya jawaban pertama yang dihitung (tanpa ulang).",
+  "tc.qs.knNoTopic": "Pelajaran yang dipilih belum punya topik pengetahuan.",
+  "stage.know": "Pengetahuan",
+  "qk.knRule": "Soal pengetahuan hanya menghitung jawaban pertama."
 };

@@ -16,7 +16,8 @@ import { hasLecture } from './lectures.js';
 import { altAnswers } from './alt.js';
 import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
 import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, heroGoalHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse, KN_NS, knNOf, knItemSet } from './assign.js';
-import { KN_TOPICS, topicsOfLesson } from './know.js';
+import { KN_TOPICS, topicsOfLesson, knOptText } from './know.js';
+import { knSlots, KN_QUICK } from './quick.js';
 import { monOf, monSVG, monKey, monStars } from './monsters.js';
 import { CQ_SETS, KW } from './clauses.js';
 import { installExplain, explainTcHTML, explainActions, explainInput, explainKey, explainStop } from './explain-tc.js';
@@ -293,6 +294,7 @@ function quickDraft(c) {
     shapes: Array.isArray(d.shapes) ? d.shapes.filter(k => BASIC_BY_KEY[k]) : BASIC_CORE.map(x => x.key), sk: SHAPE_KINDS.includes(d.sk) ? d.sk : 'mix', sn: Number.isInteger(d.sn) && d.sn >= 1 && d.sn <= 20 ? d.sn : 5,
     lv: Array.isArray(d.lv) ? d.lv.filter(i => Number.isInteger(i) && i >= 0 && i < LV_MAX) : [0, 1, 2],
     tb,   // one table for every problem ('' = the usual mix of tables)
+    kn: KN_QUICK.includes(d.kn) ? d.kn : 0,   // SQLの知識 questions at the end (ADR 0030)
     limitBy: d.limitBy === 'end' ? 'end' : 'len', limitEnd: /^\d{1,2}:\d{2}$/.test(d.limitEnd || '') ? d.limitEnd : '', seed: d.seed, swaps: d.swaps || {}, perm: Array.isArray(d.perm) ? d.perm : null, permKey: typeof d.permKey === 'string' ? d.permKey : null,
     fixed: d.fixed && Array.isArray(d.fixed.slots) && d.fixed.slots.length ? d.fixed : null };   // fixed: the problems of an earlier test, to give them again
 }
@@ -342,7 +344,7 @@ function draftBase(d) {
   if (!d.lessons.length && !d.fixed) return [];
   const usable = d.lessons.filter(k => kindsOf(k, S.engine, d.tb).length);
   const base = d.fixed ? d.fixed.slots : gridSlots(S.engine, d.mode === 'detail' ? d.grid : spreadGrid(S.engine, usable, d.cnt, d.tb), d.lessons, d.seed, d.tb);
-  return applySwaps(S.engine, base, d.swaps, d.seed, d.tb);
+  return d.fixed ? applySwaps(S.engine, base, d.swaps, d.seed, d.tb) : [...applySwaps(S.engine, base, d.swaps, d.seed, d.tb), ...knSlots(d.lessons, d.kn)];   // + SQLの知識 (ADR 0030)
 }
 /* ---------- the basic shapes (基礎の型): names and a picker, for the shape-mix quick test and assignment ---------- */
 const shapeNameH = k => { const st = BASIC_BY_KEY[k]; return st.core ? H('bs.s.' + k) : `${LESSON_BY_KEY[st.lesson].no}. ${lessonTitleHTML(LESSON_BY_KEY[st.lesson], L())}`; };
@@ -352,7 +354,7 @@ const ABS_W = { col: 'col', group: 'col', num: 'col', key: 'col', table: 'table'
 const absShapeTH = shape => `<code class="bs-shape">${String(shape).split(/(\{[a-z]+\})/).map(part => { const m = /^\{([a-z]+)\}$/.exec(part); return m ? `<span class="bs-slot ${ABS_W[m[1]] || 'val'}">${H('bs.w.' + (ABS_W[m[1]] || 'val'))}</span>` : highlightSQL(part); }).join('')}</code>`;
 const absGoalTH = p => { const [k, v] = p.goal || []; return k === 'bs.abs.goal' ? H(k, { name: lessonTitle(LESSON_BY_KEY[v.lesson], L()) }) : H(k, v); };
 const probTextH = p => (p.abs ? absGoalTH(p) : p.py ? pyDescHTML(p, L()) : problemHTML(p, L()));
-const probAnsH = p => (p.abs ? absShapeTH(p.shape) : p.py ? `<pre class="sql py">${highlightPy(p.code)}</pre>` : `<pre class="sql">${highlightSQL(p.sql)}</pre>`);
+const probAnsH = p => (p.kn ? `<p class="kn-rv"><b>${H('hint.answer')}</b>: ${esc(knOptText(p.kn.opts[p.kn.ans], L()))}</p>` : p.abs ? absShapeTH(p.shape) : p.py ? `<pre class="sql py">${highlightPy(p.code)}</pre>` : `<pre class="sql">${highlightSQL(p.sql)}</pre>`);
 const shapeCh = st => (st.core ? (st.lesson === 'select' ? 'basics' : LESSON_BY_KEY[st.lesson].ch) : st.ch);
 /** chosen shapes as chips, quick buttons (the 8 basic ones, a chapter, none) and every shape to tick; act = the action of the clicks */
 function shapePickHTML(chosen, act) {
@@ -414,7 +416,9 @@ function quickHTML(c) {
     presets: ['easy', 'even', 'hard'].map(v => ({ v, label: H('dif.p.' + v) })), presetAct: pAct, presetOn: presetOf([sc], ['easy', 'even', 'hard']), note: H('tc.shape.cmpNote') });
   const s3 = lvMode ? `<p class="muted small">${H('tc.qs.levelFixed', { n })}</p>`
     : shMode ? shTable('quickShCmp', 'quickShP', d.sc)
-    : `<div class="fld"><div class="cmp-head"><span>${H('tc.qs.byKindDif')}</span>${d.lessons.length > 1 ? modeSeg : ''}</div>${difTable}</div>`;
+    : `<div class="fld"><div class="cmp-head"><span>${H('tc.qs.byKindDif')}</span>${d.lessons.length > 1 ? modeSeg : ''}</div>${difTable}</div>
+      <div class="fld qs-kn"><span><span class="kd ck-s4">${H('ck.fmtKnow')}</span> ${H('tc.qs.knAdd')}</span>${seg('kn', KN_QUICK, d.kn, v => (v ? esc(T('as.nQ', { n: v })) : H('tc.qs.knNone')))}
+        <small class="muted">${d.lessons.length && !d.lessons.some(k => topicsOfLesson(k).length) ? H('tc.qs.knNoTopic') : H('tc.qs.knNote')}</small></div>`;
   // 4. pass line and time
   const passSel = `<select class="select" data-qsel="pass" aria-label="${esc(T('tc.quick.pass'))}">${[null, ...Array.from({ length: Math.max(0, n - 1) }, (_, i) => n - 1 - i)].map(v => `<option value="${v === null ? '' : v}" ${pass === v ? 'selected' : ''}>${esc(v === null ? T('tc.quick.passAll') : T('tc.quick.passN', { n: v }))}</option>`).join('')}</select>`;
   const time = `<div class="q-limit">${seg('limitBy', ['len', 'end'], d.limitBy, v => H(v === 'len' ? 'tc.live.byLen' : 'tc.live.byEnd'))}
@@ -432,7 +436,7 @@ function quickHTML(c) {
     ${tableSel ? `<details class="qs-more" ${d.tb ? 'open' : ''}><summary>${H('tc.qs.more')}</summary>${tableSel}</details>` : ''}`;
   // the test as it will be
   const wanted = d.goal === 'quick' ? quickTotal(d) : shMode ? sum3(d.sc) : n;
-  const short = h => { const t = String(h).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); return esc(t.length > 54 ? t.slice(0, 52) + '…' : t); };
+  const short = h => { const t = String(h).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); return esc(t.length > 54 ? t.slice(0, 52) + '…' : t); };
   const canMove = !lvMode && probs.length > 1;
   const pv = probs.map((p, j) => `<details class="qs-pv" data-j="${j}"><summary>${canMove ? `<button class="qs-grip" data-grip="${j}" aria-label="${esc(T('tc.qs.dragTip'))} Q${j + 1}" title="${esc(T('tc.qs.dragTip'))}">⋮⋮</button>` : ''}<b>Q${j + 1}</b><span class="tag st-${p.stage}">${stageNameH(p)}</span>${slots[j] && slots[j].bd ? `<span class="bd d${slots[j].bd}">${H('dif.' + slots[j].bd)}</span>` : ''}<span class="qs-pv-t"><small class="muted">${p.basic ? '🧱' : p.py ? `🐍${PD_BY_KEY[p.lesson].no}` : `L${LESSON_BY_KEY[p.lesson].no}`}</small> ${short(probTextH(p))}</span>
       <button class="btn btn-ghost btn-xs" data-act="quickSwap" data-k="${j}" ${nextFree(S.engine, slots, j, d.seed, d.goal === 'shape' ? '' : d.tb) === null ? 'disabled' : ''} title="${esc(T('tc.quick.swapTip'))}">${I.repeat}</button></summary>
@@ -1763,6 +1767,7 @@ const actions = {
     else if (k === 'dif') { d.dif = +v; d.swaps = {}; }
     else if (k === 'sk') { d.sk = v; d.swaps = {}; }
     else if (k === 'kind') { d.kind = v; d.swaps = {}; }
+    else if (k === 'kn') d.kn = KN_QUICK.includes(+v) ? +v : 0;
     else if (k === 'mode') { d.mode = v; d.swaps = {}; }
     else if (k === 'goal') { d.goal = v; d.swaps = {}; }
     else if (k === 'pass') d.pass = v === '' ? null : +v;
@@ -1943,8 +1948,8 @@ const actions = {
     }
     const d = quickDraft(S.klass), slots = q.slots.filter(x => LESSON_BY_KEY[x.k] || PD_BY_KEY[x.k]), shape = slotsShape(slots), same = !!el.dataset.same;
     const order = qOrder(), grid = {};   // the same numbers per lesson and difficulty (problems without one count as 基本)
-    slots.forEach(x => { grid[x.k] = grid[x.k] || kindCnt({}, 1); const st = QK.includes(x.st) ? x.st : 'write'; grid[x.k][st][Math.min(3, Math.max(1, x.bd || 1)) - 1]++; });
-    Object.assign(d, { mode: 'detail', lessons: shape.lessons.filter(k => order.includes(k)), grid, swaps: {}, perm: null, pass: q.pass < q.n ? q.pass : null,
+    slots.filter(x => x.st !== 'know').forEach(x => { grid[x.k] = grid[x.k] || kindCnt({}, 1); const st = QK.includes(x.st) ? x.st : 'write'; grid[x.k][st][Math.min(3, Math.max(1, x.bd || 1)) - 1]++; });
+    Object.assign(d, { kn: KN_QUICK.includes(slots.filter(x => x.st === 'know').length) ? slots.filter(x => x.st === 'know').length : 0, mode: 'detail', lessons: shape.lessons.filter(k => order.includes(k)), grid, swaps: {}, perm: null, pass: q.pass < q.n ? q.pass : null,
       limitSec: Math.min(QUICK_MAX_SEC, limitSecOf(q)), limitBy: 'len',
       seed: same ? q.seed : randomCode(4), tb: q.tb || '', goal: q.once ? 'level' : 'quick', lv: q.lv || d.lv, fixed: same ? { seed: q.seed, slots, at: q.at, lv: q.lv } : null });
     saveQDraft(d, true); refreshTab(); toast(T(same ? 'tc.quick.readySame' : 'tc.quick.readyNew'));
