@@ -16,7 +16,7 @@ import { grade } from './engine.js';
 import { LESSONS } from './lessons.js';
 import { nowMs, fmtLeft } from './timer.js';
 import * as backend from './backend.js';
-import { qbAnswers, qbProblem2, qbProblemAgain, qbTierPts, qbTierOf, qbPtsRange, qbAllLessons, QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles } from './battle.js';
+import { qbAnswers, qbProblem2, qbProblemAgain, qbTierPts, qbTierOf, qbPtsRange, qbAllLessons, QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, QB_MAX_TEAMS, QB_SECS, qbNewId, qbLessons, qbDefaultLessons, qbAssign, qbResults, qbPublish, qbScores, places, qbHidden, qbLivePayload, qbPtsOf, qbFeed, qbFeedPack, qbProblem, qbTp, qbTeacherPts, QB_TEACHER, QB_TEACHER_TYPES, QB_BONUS_KEYS, QB_CH_MUL, QB_SPEED_REF, QB_LAST_MS, qbBonusOf, qbBonusRulesHTML, qbLastMinute, qbTitleKey, qbTypeDKey, qbStumbles, qbTeamOf, qbHints, qbSkOn } from './battle.js';
 import { qbStats, qbSuggestPts, qbHistAdd, raidStats, qbCsv, QS_MIN, qbSkills , qbDpm } from './qbstats.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { sfx, sfxOn, sfxSet, sfxUnlock } from './battle-sfx.js';
@@ -212,8 +212,8 @@ function ensureTick() {
 }
 /** the board for the students' screens: when it changes (at most every 3 s), and every 15 s anyway (for a page opened late) */
 function sendBoard(c, b, now) {
-  const p = b.mode === 'raid' ? raidPayload(b, raidNow(b, now)) : qbLivePayload(b, qbResults(b, C.S.qbAtt || [], C.S.members), now);
-  if (!p.hidden) p.feed = qbFeedPack(qbFeed(b, C.S.qbAtt || [], feedName, halveOf(b)));   // みんなの活躍
+  const p = b.mode === 'raid' ? raidPayload(b, raidNow(b, now)) : qbLivePayload(b, qbResults(b, C.S.qbAtt || [], C.S.members), now, qbHints(b, C.S.qbAtt || [], qbTeamOf(b, C.S.members)));
+  if (!p.hidden) p.feed = qbFeedPack(qbFeed(b, C.S.qbAtt || [], feedName, halveOf(b), undefined, qbTeamOf(b, C.S.members)));   // みんなの活躍
   const sig = JSON.stringify(Object.assign({}, p, { raid: p.raid && Object.assign({}, p.raid, { next: null, guard: !!p.raid.guard }) }));
   if (!((sig !== sent.sig && now - sent.at >= (b.mode === 'raid' ? 1500 : 3000)) || now - sent.at >= 15000)) return;
   sent = { sig, at: now };
@@ -445,6 +445,7 @@ function setupHTML(c, d) {
           <div class="fld"><span>${H('raid.tc.gim')}</span>${seg('gim', ['on', 'off'], d.gim, v => H('raid.tc.gim.' + v))}</div>
           <div class="fld"><span>${H('raid.tc.balance')}</span>${seg('balance', ['auto', 'fixed'], d.balance, v => H('raid.tc.bal.' + v))}</div>
           <div class="fld"><span>${H('raid.tc.level')}</span>${seg('level', RAID_LEVELS, d.level, v => H('raid.lv.' + v) + (d.balance === 'auto' ? ` <small>${Math.round(RAID_TARGET[v] * 100)}%</small>` : ''))}</div>` : ''}
+        <div class="fld"><span>${H('qb.tc.sk')}</span>${seg('sk', ['on', 'off'], d.sk === 'off' ? 'off' : 'on', v => H('qb.tc.sk.' + v))}</div>
         <div class="fld"><span>${H('qb.tc.lang')}</span>${seg('lang', QB_LANGS, d.lang, v => H('qb.tc.lang.' + v))}</div>
         <div class="fld"><span>${H('qb.tc.time')}</span>${seg('sec', QB_SECS, d.sec, v => H('qb.tc.min', { n: v / 60 }))}</div>
         <div class="fld"><span>${H('qb.bonus.title')}</span><div class="seg qb-bonus-seg">${QB_BONUS_KEYS.filter(k => k !== 'ch').map(k => `<button type="button" class="seg-b ${d.bonus[k] ? 'on' : ''}" data-qbt-set="bonus" data-v="${k}" aria-pressed="${d.bonus[k]}">${H('qb.bonus.' + k)}</button>`).join('')}</div></div>
@@ -494,7 +495,7 @@ function runHTML(b, ph) {
   const board = b.mode === 'team'
     ? `<ol class="qbt-bars">${res.teams.map((x, i) => `<li style="--tc:${QB_TEAM_COLORS[x.t]}"><span class="qb-place">${places(res.teams, y => y.avg)[i]}</span>${teamTag(x.t)}<span class="qbt-bar"><i style="width:${Math.round(x.avg / top * 100)}%"></i></span><b>${H('qb.avg', { n: x.avg })}</b><small class="muted">${H('qb.members', { n: x.n })}</small></li>`).join('')}${tRow}</ol>`
     : `<ol class="qbt-bars">${res.people.slice(0, 10).map((x, i) => `<li><span class="qb-place">${places(res.people, y => y.pts)[i]}</span><b class="qbt-nick">${esc(x.nick)}</b><span class="qbt-bar"><i style="width:${Math.round(x.pts / top * 100)}%"></i></span><b>${H('qb.pts', { n: x.pts })}</b></li>`).join('')}${tRow}</ol>`;
-  const recent = qbFeed(b, C.S.qbAtt || [], realName, null).map(x => `<li>${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}${avOf(x.nick)}<b>${esc(x.nick)}</b> ${esc(T('qb.type.' + x.type))} <span class="qb-p">+${x.pts}</span>${x.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('');
+  const recent = qbFeed(b, C.S.qbAtt || [], realName, null, undefined, qbTeamOf(b, C.S.members)).map(x => `<li>${x.t >= 0 ? `<i class="qb-dot" style="--tc:${QB_TEAM_COLORS[x.t]}"></i>` : ''}${avOf(x.nick)}<b>${esc(x.nick)}</b> ${esc(T('qb.type.' + x.type))} <span class="qb-p">+${x.pts}</span>${x.streak ? ` <span class="qb-streak">${H('qb.feed.streak', { n: x.streak })}</span>` : ''}</li>`).join('');
   return `<section class="card qb-stage run"><div class="qbt-top"><h2>${I.trophy}${H(qbTitleKey(b))}</h2>
         <span class="qbt-time${ph === 'run' && left <= 30000 ? ' low' : ''}" data-ph="${ph}">${I.timer}<b id="qbt-time">${ph === 'count' ? esc(T('qb.tc.startsIn', { n: Math.max(1, Math.ceil(left / 1000)) })) : clock(left)}</b></span>
         <span class="muted">${H('qb.tc.joined', { n: joined })}</span>
@@ -700,7 +701,7 @@ function act(what, el) {
     const lessons = chosenOf(d);
     if (!lessons.length || !nicks().length) return;
     const id = d.nid || qbNewId(); d.nid = qbNewId(); keepDraft(c, d);   // the id the おまかせ preview used: the same boss comes
-    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, split: d.mode === 'team' ? d.split : undefined, sec: d.sec, lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1, pal: 1 },
+    put(Object.assign({ id, mode: d.mode, teams: d.mode === 'team' ? d.teams : 0, split: d.mode === 'team' ? d.split : undefined, sec: d.sec, lessons, hideLast: d.mode !== 'raid' && d.live === 'last', state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1, pal: 1, sk: d.sk === 'off' ? 0 : 1 },
       d.tplay === 'on' ? { tplay: true, tp: [] } : {}, { bonus: d.bonus },
       d.mode === 'raid' ? { boss: d.boss, level: d.level, acts: [], skin: d.skin === 'auto' ? raidAutoSkin(d.boss, lessons, id) : d.skin, balance: d.balance, gim: d.gim !== 'off' } : {}, tuned(c, d.mode === 'raid' ? d.level : null)));
     return;
@@ -730,7 +731,7 @@ function act(what, el) {
   }
   else if (what === 'stop') { if (confirm(T('qb.tc.stopConfirm'))) { const now = nowMs(); put(Object.assign({}, b, { end: now })); setTimeout(() => { const x = qbOf(C.S.klass); if (x && x.id === b.id && x.state === 'run' && finishing !== b.id) { finishing = b.id; finish(x); } }, 3000); } }
   else if (what === 'publish') { const x = Object.assign({}, b, { state: 'done', result: publishOf(b) }); put(x, { qbHist: qbHistAdd(histOf(c), x) }); }
-  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1, pal: 1 },
+  else if (what === 'again') { keepDraft(c, Object.assign(d, { mode: b.mode, teams: b.teams || d.teams, split: b.split === 'random' ? 'random' : d.split, sec: b.sec, lang: qbLangOf(b.lessons), lessons: qbLessons(b.lessons).length ? qbLessons(b.lessons) : d.lessons, pyLessons: qbPyLessons(b.lessons).length ? qbPyLessons(b.lessons) : d.pyLessons, live: b.hideLast ? 'last' : 'show' }, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b) } : {})); const id = qbNewId(); put(Object.assign({ id, mode: b.mode, teams: b.teams, sec: b.sec, lessons: b.lessons, hideLast: !!b.hideLast, state: 'ready', start: 0, end: 0, assign: {}, result: null, tier: 1, pal: 1, sk: b.sk ? 1 : 0 },
       b.tplay ? { tplay: true, tp: [] } : {}, b.bonus ? { bonus: b.bonus } : {}, b.mode === 'raid' ? { boss: b.boss, level: raidLevel(b), acts: [], skin: d.skin === 'auto' ? raidAutoSkin(b.boss, b.lessons, id) : d.skin, balance: d.balance, gim: d.gim !== 'off' } : {}, tuned(c, b.mode === 'raid' ? raidLevel(b) : null))); }
   else if (what === 'cancel' || what === 'clear') { if (confirm(T(what === 'cancel' ? 'qb.tc.cancelConfirm' : 'qb.tc.clearConfirm'))) put(null); }
 }
@@ -744,6 +745,7 @@ if (typeof document !== 'undefined') {
     else if (k === 'boss') { d.boss = RAID_BOSSES.includes(v) ? v : 'cpu'; d.skin = 'auto'; }
     else if (k === 'balance') d.balance = v === 'fixed' ? 'fixed' : 'auto';
     else if (k === 'gim') d.gim = v === 'off' ? 'off' : 'on';
+    else if (k === 'sk') d.sk = v === 'off' ? 'off' : 'on';   // 戦い方とチームの技 (ADR 0028)
     else if (k === 'level') d.level = RAID_LEVELS.includes(v) ? v : 'normal';
     else if (k === 'teams') d.teams = parseInt(v, 10);
     else if (k === 'sec') d.sec = parseInt(v, 10);
