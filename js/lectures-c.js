@@ -59,7 +59,7 @@ export const LECT_C = {
       { type: 'mistake', title: T3('No ON', 'ON を書き忘れる', 'ON を {書|か}きわすれる'),
         wrong: 'SELECT *\nFROM customers\nINNER JOIN orders;', right: INNER,
         why: T3('Without ON every row is joined with every row: 5 × 5 = 25 rows.', 'ON がないと、全部の行どうしがつながる。5 × 5 = 25 行になってしまう。', 'ON が ないと、ぜんぶの {行|ぎょう}どうしが つながる。5 × 5 = 25{行|ぎょう}に なって しまう。') },
-      { type: 'mistake', title: T3('The wrong column in ON', 'ON の列が違う', 'ON の {列|れつ}が ちがう'),
+      { type: 'mistake', title: T3('The wrong column in ON', 'ON の列がちがう', 'ON の {列|れつ}が ちがう'),
         wrong: 'SELECT *\nFROM customers\nINNER JOIN orders\nON customers.id = orders.id;', right: INNER,
         why: T3('orders has no id column. Look at the tables: the column that points to a customer is customer_id.', 'orders に id という列はない。表を見て確かめる：お客さんを指す列は customer_id。', 'orders に id という {列|れつ}は ない。{表|ひょう}を {見|み}て たしかめる：おきゃくさんを さす {列|れつ}は customer_id。') },
       { type: 'quiz', q: T3('How many rows are in the result?', '結果は何行になる？', '{結果|けっか}は {何行|なんぎょう}に なる？'), sql: INNER, mark: 'INNER JOIN orders',
@@ -99,7 +99,7 @@ export const LECT_C = {
       { type: 'mistake', title: T3('The same column name in both tables', '両方の表に同じ名前の列がある', 'りょうほうの {表|ひょう}に おなじ {名前|なまえ}の {列|れつ}が ある'),
         wrong: 'SELECT id, column_b1\nFROM table_a\nINNER JOIN table_b\nON table_a.id = table_b.id;', right: 'SELECT table_a.id, table_b.column_b1\nFROM table_a\nINNER JOIN table_b\nON table_a.id = table_b.id;',
         why: T3('table_a and table_b both have id, so “id” alone is not clear (an error). Write table_a.id.', 'table_a にも table_b にも id がある。id だけでは、どちらの列かわからずエラーになる。table_a.id と書く。', 'table_a にも table_b にも id が ある。id だけでは、どちらの {列|れつ}か わからず エラーに なる。table_a.id と {書|か}く。') },
-      { type: 'mistake', title: T3('The column is in the other table', '列がある表を間違える', '{列|れつ}が ある {表|ひょう}を まちがえる'),
+      { type: 'mistake', title: T3('The column is in the other table', '列がある表をまちがえる', '{列|れつ}が ある {表|ひょう}を まちがえる'),
         wrong: `SELECT customers.name, customers.item\nFROM customers\nINNER JOIN orders\nON ${ON};`, right: COLS,
         why: T3('item is a column of orders, not customers (an error). Check the tables.', 'item は customers ではなく orders の列（エラーになる）。表を見て確かめる。', 'item は customers では なく orders の {列|れつ}（エラーに なる）。{表|ひょう}を {見|み}て たしかめる。') },
       { type: 'quiz', q: T3('You want the name and the amount. What do you write after SELECT?', 'name と amount を出したい。SELECT のあとに書くのはどれ？', 'name と amount を {出|だ}したい。SELECT の あとに {書|か}くのは どれ？'),
@@ -238,7 +238,7 @@ export const LECT_C = {
 
   /* ------------------------------------------------ Lesson 34 */
   leftorder: {
-    goal: T3('Join, sort and take the first rows.', 'つないで、並べ替えて、上から何行かを取り出す。', 'つないで、ならべかえて、{上|うえ}から {何行|なんぎょう}かを とりだす。'),
+    goal: T3('Join, sort and take the first rows.', 'つないで、並べかえて、上から何行かを取り出す。', 'つないで、ならべかえて、{上|うえ}から {何行|なんぎょう}かを とりだす。'),
     slides: [
       { type: 'scene', who,
         ask: T3('“The first 3 customers by id, with the amount of their order. Customers without an order too.”', '「id の小さい順に 3 人、注文の金額といっしょに見せて。注文がない人も入れて。」', '「id の {小|ちい}さい じゅんに 3{人|にん}、{注文|ちゅうもん}の きんがくと いっしょに {見|み}せて。{注文|ちゅうもん}が ない {人|ひと}も {入|い}れて。」'),
@@ -271,7 +271,7 @@ export const LECT_C = {
         side: PLAIN, table: JR(`SELECT customers.id, customers.name, orders.amount FROM customers LEFT JOIN orders ON ${ON} ORDER BY customers.id DESC LIMIT 2;`, { hl: ['id'] }) },
       { type: 'points', items: [
         T3('Write: FROM → LEFT JOIN … ON → ORDER BY → LIMIT.', '書く順番：FROM → LEFT JOIN … ON → ORDER BY → LIMIT。', '{書|か}く じゅんばん：FROM → LEFT JOIN … ON → ORDER BY → LIMIT。'),
-        T3('With LEFT JOIN, rows without a partner are sorted and counted too.', 'LEFT JOIN では、相手がいない行も並べ替えや LIMIT の対象になる。', 'LEFT JOIN では、あいてが いない {行|ぎょう}も ならべかえや LIMIT に {入|はい}る。'),
+        T3('With LEFT JOIN, rows without a partner are sorted and counted too.', 'LEFT JOIN では、相手がいない行も並べかえや LIMIT の対象になる。', 'LEFT JOIN では、あいてが いない {行|ぎょう}も ならべかえや LIMIT に {入|はい}る。'),
         T3('In ORDER BY also write table.column.', 'ORDER BY でも 表.列 の形で書く。', 'ORDER BY でも {表|ひょう}.{列|れつ} の かたちで {書|か}く。')] },
       { type: 'practice' }
     ]

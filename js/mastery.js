@@ -44,7 +44,8 @@ export function patternsOf(key, engine) {
   if (engine) { const all = patternsOf(key), can = reach(engine, key), list = all.list.filter(t => can.has(t)); return { list: list.length ? list : all.list.slice(0, 1), labels: all.labels }; }
   if (patCache.has(key)) return patCache.get(key);
   const lec = LECTURES[key], out = [], labels = {};
-  if (lec && lec.slides) for (const sl of lec.slides) for (const f of (sl.cases ? sl.frames : [])) for (const c of f.covers || []) {
+  // the patterns are the lecture's cases, and (the new form, ADR 0020) the ways to write it on the syntax slide
+  if (lec && lec.slides) for (const sl of lec.slides) for (const f of (sl.cases ? sl.frames : sl.forms || [])) for (const c of f.covers || []) {
     if (!out.includes(c)) out.push(c);
     if (!labels[c] || (f.covers[0] === c && !labels[c].own)) labels[c] = { text: f.label, own: f.covers[0] === c };
   }

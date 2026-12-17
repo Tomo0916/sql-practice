@@ -70,10 +70,10 @@ export const LECT_B = {
         { label: T3('Some columns', '一部の列だけ', 'いくつかの {列|れつ}だけ'), covers: ['cols.some'],
           cap: T3('4 columns, 4 values. The columns you did not write (stock, release_year) become NULL: no value.', '列が 4 つ、値も 4 つ。書かなかった列（stock・release_year）は NULL（値がない）になる。', '{列|れつ}が 4つ、{値|あたい}も 4つ。{書|か}かなかった {列|れつ}（stock・release_year）は NULL（{値|あたい}が ない）に なる。'), sql: INS_SOME, mark: '(id, name, category, price)', table: AF(INS_SOME, ['stock', 'release_year']) }
       ] },
-      { type: 'mistake', title: T3('The numbers of columns and values differ', '列の数と値の数が違う', '{列|れつ}の {数|かず}と {値|あたい}の {数|かず}が ちがう'),
+      { type: 'mistake', title: T3('The numbers of columns and values differ', '列の数と値の数がちがう', '{列|れつ}の {数|かず}と {値|あたい}の {数|かず}が ちがう'),
         wrong: "INSERT INTO products (id, name, category, price)\nVALUES (11, 'USB Cable', 'Electronics');", right: INS_SOME,
         why: T3('4 columns need 4 values. Here price has no value, so it is an error.', '列が 4 つなら、値も 4 つ必要。price に入れる値がないのでエラーになる。', '{列|れつ}が 4つなら、{値|あたい}も 4つ いる。price に {入|い}れる {値|あたい}が ないので エラーに なる。') },
-      { type: 'mistake', title: T3('The order of the values is wrong', '値の順番が違う', '{値|あたい}の じゅんばんが ちがう'),
+      { type: 'mistake', title: T3('The order of the values is wrong', '値の順番がちがう', '{値|あたい}の じゅんばんが ちがう'),
         wrong: "INSERT INTO products (id, name, category, price)\nVALUES (11, 'Electronics', 'USB Cable', 800);", right: INS_SOME,
         why: T3('No error, but the name becomes Electronics and the category USB Cable. Check the order with the columns.', 'エラーにはならないが、name が Electronics、category が USB Cable になってしまう。列の順番と見比べる。', 'エラーには ならないが、name が Electronics、category が USB Cable に なって しまう。{列|れつ}の じゅんばんと {見|み}くらべる。') },
       { type: 'quiz', q: T3('What is in stock of the new row?', '新しい行の stock には何が入る？', '{新|あたら}しい {行|ぎょう}の stock には {何|なに}が {入|はい}る？'), sql: INS_SOME, mark: '(id, name, category, price)',
