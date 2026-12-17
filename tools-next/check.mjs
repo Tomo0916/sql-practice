@@ -914,7 +914,8 @@ console.log('15c. Shorter joins');
       if (q.key === 'kn.q.quoteWhere' && !/= '[^']+'$/.test(q.opts[q.ans].c)) err('knowledge: the right WHERE for a text value must quote the value');
       if (q.key === 'kn.q.isNull' && !/IS NULL$/.test(q.opts[q.ans].c)) err('knowledge: the right NULL test must be IS NULL');
       if (q.key === 'kn.q.between' && !(q.v.x >= q.v.a && q.v.x <= q.v.b && q.ans === 0)) err('knowledge: BETWEEN takes both ends');
-      if (q.fmt === 'spot' && !/^(Intermediate|[A-Z][^ ]*|'[^']+'|WHERE .*|= NULL)$/.test(q.opts[q.ans].c) && !/^WHERE|^'/.test(q.opts[q.ans].c)) err(`knowledge: the wrong piece of ${q.why} looks odd: ${q.opts[q.ans].c}`); });
+      const SPOT_OK = { 'kn.w.commaFrom': /,$/, 'kn.w.commaTable': /,$/, 'kn.w.spotHaving': /^HAVING /, 'kn.w.spotLimit': /^LIMIT /, 'kn.w.descPlace': /^DESC$/, 'kn.w.insertCount': /^\('[^']*'\)$/ };   // ADR 0033
+      if (q.fmt === 'spot' && (SPOT_OK[q.why] ? !SPOT_OK[q.why].test(q.opts[q.ans].c) : !/^(Intermediate|[A-Z][^ ]*|'[^']+'|WHERE .*|= NULL)$/.test(q.opts[q.ans].c) && !/^WHERE|^'/.test(q.opts[q.ans].c))) err(`knowledge: the wrong piece of ${q.why} looks odd: ${q.opts[q.ans].c}`); });
   }
   K.KN_FMTS.forEach(f => { if (!fmts.has(f)) err(`knowledge: no question of the form ${f}`); });
   for (const k of keys) for (const l of langs) if (!dict[l][k]) err(`knowledge: no ${l} text for ${k}`);
@@ -1072,6 +1073,23 @@ console.log('15c. Shorter joins');
   if (JSON.stringify(BT.qbKnChoice('where', 'b1|aki', 2)) !== JSON.stringify(ks[2])) err('knowledge battle: not the same problem again');
   if (BT.qbKnChoice('joins', 'b1|aki', 2)) err('knowledge battle: a lesson without topics gave one');
   console.log('   review queue, merge, battle');
+}
+
+/* ---------- 41. 間違いやすい知識問題 (ADR 0033): run them for real — the right SQL runs, the wrong piece really breaks the SQL ---------- */
+{
+  const KN = await import('../js/know.js');
+  console.log('41. knowledge questions run for real (ADR 0033)');
+  const run = q => { try { eng.runUser(q); return true; } catch (e) { return false; } };
+  const BREAKS = ['kn.w.commaFrom', 'kn.w.commaTable', 'kn.w.spotHaving', 'kn.w.spotLimit', 'kn.w.descPlace', 'kn.w.insertCount'];
+  let n = 0;
+  for (const [tp] of KN.KN_TOPICS) for (const q of KN.knSet([tp], 'RUN' + tp, 40)) {
+    const right = q.opts[q.ans] && q.opts[q.ans].c;
+    if (q.fmt === 'choice' && right && (/^SELECT .* FROM /.test(right) || /^(INSERT|UPDATE|DELETE) /.test(right))) { n++; if (!run(right)) err(`knowledge: the right answer of ${q.key} does not run: ${right}`); }
+    if (q.fmt === 'choice' && right && /^(WHERE|GROUP BY|ORDER BY) /.test(right) && q.v && q.v.t) { n++; if (!run(`SELECT * FROM ${q.v.t} ${right};`)) err(`knowledge: the right answer of ${q.key} does not run: ${right}`); }
+    if (q.fmt === 'choice' && ['kn.q.twoCols', 'kn.q.insertRight', 'kn.q.updateRight', 'kn.q.top3', 'kn.q.havingRight'].includes(q.key)) q.opts.forEach((o, i) => { if (i === q.ans || !/^(SELECT|INSERT|UPDATE)/.test(o.c)) return; n++; if (run(o.c) && q.key !== 'kn.q.twoCols') err(`knowledge: a wrong answer of ${q.key} runs: ${o.c}`); });
+    if (q.fmt === 'spot' && BREAKS.includes(q.why)) { n++; if (run(q.opts.map(o => o.c).join(' '))) err(`knowledge: the SQL of ${q.why} runs, but it should be wrong`); }
+  }
+  console.log(`   ${n} SQL run`);
 }
 
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
