@@ -157,9 +157,17 @@ export const knOptHTML = (o, lang) => (o.c !== undefined ? `<code>${esc(o.c)}</c
 export const knOptText = (o, lang) => (o.c !== undefined ? o.c : th(o.k, lang, o.v || {}).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/`/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
 const sigOf = q => `${q.key}|${JSON.stringify(q.v || {})}|${q.sql || ''}|${q.opts.map(o => o.c || o.k).join(',')}`;
 /** a lesson's knowledge questions as problems (none if the lesson has no topic) */
-export function knProblems(lessonKey, seed, n) {
+export function knProblems(lessonKey, seed, n, seen) {   // seen: the questions already in the test (lessons share topics): not again
   const topics = topicsOfLesson(lessonKey); if (!topics.length) return [];
-  return knSet(topics, seed, n).map((q, i) => ({ id: `kn:${seed}:${lessonKey}:${i}`, kn: q, lesson: lessonKey, stage: 'know', tables: [], p: {}, theme: 'demo', sql: '', dedupe: sigOf(q), kind: 'practice' }));
+  const out = [];
+  for (const q of knSet(topics, seed, n + (seen ? 12 : 0))) {
+    if (out.length >= n) break;
+    const sig = knSig(q); if (seen && seen.has(sig)) continue; if (seen) seen.add(sig);
+    out.push({ id: `kn:${seed}:${lessonKey}:${out.length}`, kn: q, lesson: lessonKey, stage: 'know', tables: [], p: {}, theme: 'demo', sql: '', dedupe: sig, kind: 'practice' });
+  }
+  return out;
 }
+/** the same question (the words of the question, without the table's names and values: "SELECT runs first" twice is the same) */
+export const knSig = q => (q.fmt === 'tf' || q.fmt === 'choice' && !q.sql ? `${q.key}|${q.opts.map(o => o.c || o.k).join(',')}` : sigOf(q));
 /** is a picked option right? (the answer as the class log keeps it: the option's index) */
 export const knRight = (prob, pick) => !!(prob && prob.kn) && +pick === prob.kn.ans;

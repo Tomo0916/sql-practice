@@ -4084,5 +4084,11 @@ export default {
   "tc.qs.knNote": "来自所选课程的主题。只记录第一次回答（不能重做）。",
   "tc.qs.knNoTopic": "所选课程还没有知识题的主题。",
   "stage.know": "知识",
-  "qk.knRule": "知识题只记录第一次回答。"
+  "qk.knRule": "知识题只记录第一次回答。",
+  "test.kn": "SQL 知识题（每课）",
+  "test.knTip": "放在 SQL 题之后；没有主题的课程不出题。答案附有理由。",
+  "test.qKnChoice": "选出正确的一项，写出字母。",
+  "test.qKnTf": "正确圈 ○，错误圈 ×。",
+  "test.qKnMark": "选出填入 □ 的项，写出字母。",
+  "test.qKnSpot": "选出 SQL 中错误的部分，写出字母。"
 };

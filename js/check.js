@@ -63,7 +63,7 @@ export function buildCheck(engine, c, seed) {
   const fmt = Object.assign({ demo: false }, c.f);
   let items = [];
   if (FORMAT_KEYS.some(k => c.f[k])) for (const k of c.lessons) items.push(...engine.lessonProblems(LESSON_BY_KEY[k], `CK${seed}`, fmt).filter(p => p.stage !== 'demo'));
-  if (c.f.know) for (const k of c.lessons) items.push(...knProblems(k, `CK${seed}|${k}`, c.f.know));   // SQLの知識 (ADR 0030)
+  if (c.f.know) { const seen = new Set(); for (const k of c.lessons) items.push(...knProblems(k, `CK${seed}|${k}`, c.f.know, seen)); }   // SQLの知識 (ADR 0030)
   items = makeRng(`check|${seed}|${c.lessons.join('.')}`).shuffle(items);
   if (c.max) items = items.slice(0, c.max);
   return items.map((p, i) => {

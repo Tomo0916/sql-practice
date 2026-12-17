@@ -4,7 +4,7 @@
  * The questions come from know.js. A round: 5 XP for each right first answer, written once in the XP ledger (kn:<seed>).
  * ========================================================= */
 import { t, th, esc } from './i18n.js';
-import { I, highlightSQL } from './ui.js';
+import { I, highlightSQL, gridHTML } from './ui.js';
 import { LESSONS } from './lessons.js';
 const LESSON_BY_KEY = Object.fromEntries(LESSONS.map(l => [l.key, l]));
 import { KN_TOPICS, KN_PER_SET, KN_XP, knSet, knRecord, topicsOfLesson } from './know.js';
@@ -86,7 +86,13 @@ export function knAnswersHTML(q, st, act = 'data-kn="pick"') {
 /** the tags over a question: its form and topic */
 export const knTagsHTML = q => `<div class="kn-tags"><span class="tag">${H(FMT_TAG[q.fmt])}</span><span class="tag ghost">${H('kn.t.' + q.topic)}</span></div>`;
 /** the question itself (the left side of a page) */
-export const knQuestionHTML = (q, st) => `${knTagsHTML(q)}<h1 class="kn-q">${H(q.key, q.v)}</h1>${q.fmt !== 'spot' ? knSqlHTML(q, st) : ''}`;
+export const knQuestionHTML = (q, st) => `${knTagsHTML(q)}<h1 class="kn-q">${H(q.key, q.v)}</h1>${q.fmt !== 'spot' ? knSqlHTML(q, st) : ''}${knTableHTML(q)}`;
+/** a question about a table (how many rows …): the table itself, to look at (2026-12-17: it was not shown) */
+function knTableHTML(q) {
+  if (!q.table || !C || !C.S.engine) return '';
+  let d = null; try { d = C.S.engine.tableData(q.table); } catch (e) { d = null; }
+  return d ? `<div class="kn-table"><h4 class="mono">${esc(q.table)}</h4><div class="data-box">${gridHTML(d, { rowNums: true })}</div></div>` : '';
+}
 
 /** the page: the topics, or a round */
 export function knowHTML(key) {
