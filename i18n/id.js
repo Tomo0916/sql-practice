@@ -4066,5 +4066,16 @@ export default {
   "sky.k.st": "Cara bertarung",
   "sky.k.tk": "Jurus tim",
   "sky.inBattle": "Pilih saat ikut pertarungan.",
-  "sky.lead": "Belajar untuk dapat ★, lalu buka bintang di sebelah bintang yang sudah menyala. Tiap bintang memberi hal baru: latar, aura, gelar, atau jurus bertarung. Pilih jalanmu sendiri."
+  "sky.lead": "Belajar untuk dapat ★, lalu buka bintang di sebelah bintang yang sudah menyala. Tiap bintang memberi hal baru: latar, aura, gelar, atau jurus bertarung. Pilih jalanmu sendiri.",
+  "as.type.know": "Pengetahuan SQL",
+  "kn.sent": "Dari guru",
+  "kn.backSent": "Kembali ke beranda",
+  "kn.tc.gAll": "Semua topik",
+  "kn.tc.gTopic": "Satu topik",
+  "kn.tc.gLesson": "Sesuai pelajaran",
+  "kn.tc.n": "Jumlah soal",
+  "kn.tc.note": "Semua mendapat soal yang sama. Hasil pertama yang selesai dicatat; setelah itu bisa diulang untuk latihan.",
+  "kn.tc.try": "Lihat soalnya",
+  "kn.tc.worst": "Soal yang paling banyak salah (untuk dibahas di kelas)",
+  "kn.tc.avg": "rata-rata {a}/{b}"
 };

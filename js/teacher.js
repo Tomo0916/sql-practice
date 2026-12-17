@@ -15,7 +15,8 @@ import { TEXTBOOKS } from './book.js';
 import { hasLecture } from './lectures.js';
 import { altAnswers } from './alt.js';
 import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
-import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, heroGoalHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse } from './assign.js';
+import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, heroGoalHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse, KN_NS, knNOf, knItemSet } from './assign.js';
+import { KN_TOPICS, topicsOfLesson } from './know.js';
 import { monOf, monSVG, monKey, monStars } from './monsters.js';
 import { CQ_SETS, KW } from './clauses.js';
 import { installExplain, explainTcHTML, explainActions, explainInput, explainKey, explainStop } from './explain-tc.js';
@@ -660,7 +661,7 @@ function assignHTML(c) {
 /* ---------- 配信: everything sent to the class in one place: the live lessons, the shape mix, tests, practice,
  * documents and certification practice; who has done what in one table ---------- */
 const PRACTICE_TYPES = new Set(['basics', 'clauses', 'drill', 'practice', 'table']);   // the practice corner (features.js)
-const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py']], ['g.test', ['skill', 'paper', 'rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
+const SEND_GROUPS = [['g.read', ['read']], ['g.prac', ['lessons', 'mix', 'basics', 'clauses', 'drill', 'practice', 'know', 'table', 'lecture', 'py']], ['g.test', ['skill', 'paper', 'rankup', 'rank', 'check', 'level']], ['g.hero', ['hero']], ['g.cert', ['hr', 'pz']]]
   .map(([g, ts]) => [g, (FEATURES.practice ? ts : ts.filter(t => !PRACTICE_TYPES.has(t))).filter(t => t !== 'hero' || FEATURES.hero)]).filter(([, ts]) => ts.length);   // hidden from the students: not offered (items sent before still open)
 const SEND_ICON = Object.assign({ lessons: '📚', mix: '🧱' }, ASG_ICON);
 const typeName = t => plainT(t === 'lessons' ? 'tc.send.lessons' : t === 'mix' ? 'tc.task.title' : 'as.type.' + t);
@@ -803,6 +804,8 @@ function asgChoices(type) {
     case 'table': return tableSets(S.engine).map(x => [x.key, x.tables.join(' + ')]);
     case 'lecture': return [...LESSONS.filter(l => hasLecture(l.key)).map(l => [l.key, lessonOpt(l.key)]), ...PD_LESSONS.filter(l => hasLecture(l.key)).map(l => [l.key, `Python ${l.no}. ${plainT('pd.t.' + l.key)}`])];
     case 'py': return PD_LESSONS.map(l => [l.key, `${l.no}. ${plainT('pd.t.' + l.key)}`]);
+    case 'know': return [['all', plainT('kn.mix'), plainT('kn.tc.gAll')], ...KN_TOPICS.map(([t]) => [t, plainT('kn.t.' + t), plainT('kn.tc.gTopic')]),
+      ...LESSONS.filter(l => topicsOfLesson(l.key).length).map(l => ['l:' + l.key, lessonOpt(l.key), plainT('kn.tc.gLesson')])];
     case 'read': return READ_PRESETS.map(k => [k, plainT('as.rd.' + k)]);
     case 'hr': return [...['sel', 'rel', 'agg'].map(a => [a, plainT('hr.area.' + a)]), ['mock', plainT('hr.mockH')]];
     case 'pz': return [1, 2, 3, 4, 5].map(n => [String(n), `Lv.${n} ${plainT('pz.lv.' + n)}`]);
@@ -818,6 +821,9 @@ function asgFormHTML() {
   if (asD.type === 'check') what = ck ? `<p class="small">${H('as.tc.checkNow', { l: ck.lessons, n: ck.n })} <a href="#/check">${H('as.tc.checkEdit')}</a></p>
       <label class="as-lim"><span>${H('as.tc.limitMin')}</span><input type="number" min="0" max="180" value="${asD.limit || 0}" data-as="limit"></label>` : `<p class="small muted">${H('as.tc.checkNone')} <a href="#/check">${H('ck.title')}</a></p>`;
   else if (asD.type === 'level') what = `<p class="small muted">${H('as.noLimit')}</p>`;
+  else if (asD.type === 'know') what = `<select data-as="ref">${['kn.tc.gAll', 'kn.tc.gTopic', 'kn.tc.gLesson'].map(g => `<optgroup label="${esc(plainT(g))}">${ch.filter(x => x[2] === plainT(g)).map(([v, lab]) => `<option value="${esc(v)}" ${v === asD.ref ? 'selected' : ''}>${esc(lab)}</option>`).join('')}</optgroup>`).join('')}</select>
+      <label class="as-lim"><span>${H('kn.tc.n')}</span><select data-as="n">${KN_NS.map(n => `<option value="${n}" ${n === knNOf(asD) ? 'selected' : ''}>${esc(T('as.nQ', { n }))}</option>`).join('')}</select></label>
+      <p class="small muted">${H('kn.tc.note')} <a href="../#/know" target="_blank" rel="noopener">${H('kn.tc.try')} ↗</a></p>`;   // SQLの知識 (ADR 0029)
   else if (asD.type === 'paper') what = `<select data-as="ref">${PP_SETS.map(k => `<option value="${k}" ${k === asD.ref ? 'selected' : ''}>${esc(plainT('pp.' + k + '.title'))}</option>`).join('')}</select>
       <label class="as-lim"><span>${H('pp.tc.fmt')}</span><select data-as="fmt">${PP_FMTS.map(f => `<option value="${f}" ${f === ppFmtOf(asD) ? 'selected' : ''}>${esc(plainT('qb.type.' + f))}</option>`).join('')}</select></label>
       <label class="as-lim"><span>${H('sk.tc.limit')}</span><select data-as="limit">${PP_LIMITS.map(m => `<option value="${m}" ${m === ppLimitOf(asD) ? 'selected' : ''}>${esc(String(T('as.limit', { m })))}</option>`).join('')}</select></label>
@@ -864,6 +870,7 @@ function asgItemTcHTML(it) {
   if (it.type === 'rankup') return ruItemTcHTML(it);
   if (it.type === 'skill') return skItemTcHTML(it);
   if (it.type === 'paper') return ppItemTcHTML(it);
+  if (it.type === 'know') return knItemTcHTML(it);
   const rs = asgResults(S.asAtt || [], S.members || [], it), done = rs.filter(r => r.done).length, mid = rs.filter(r => r.started && !r.done).length, test = ASG_TEST.has(it.type);
   const prog = it.type === 'hr' || it.type === 'pz' || it.type === 'hero' ? hrProgress(it) : {};
   const res = r => { if (!r.done) return prog[r.m.user_id] ? `<span class="tag">${esc(prog[r.m.user_id])}</span>` : r.started ? `<span class="tag">${H(it.type === 'read' ? 'as.tc.st.opened' : 'as.tc.st.started')}</span>` : `<span class="muted">${H('as.tc.st.none')}</span>`;
@@ -874,6 +881,28 @@ function asgItemTcHTML(it) {
       <span class="as-what"><small class="muted">${H('as.type.' + it.type)} · ${esc(fmtTime(it.at))} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
       <span class="as-count">${H('as.tc.count', { d: done, n: rs.length })}${test && mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}</span>${asActsHTML(it)}</summary>
     <table class="wtable as-tbl"><tbody>${order.map(r => `<tr class="${r.done ? 'done' : ''}"><th>${esc(r.m.nickname)}</th><td>${res(r)}</td><td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('') || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody></table></details></li>`;
+}
+/** SQLの知識 (ADR 0029): each student's right answers, ○ × for every question, the class's rate per question;
+ *  the questions the class missed most, with their answer (to go over in class) */
+function knItemTcHTML(it) {
+  const qs = knItemSet(it), rs = asgResults(S.asAtt || [], S.members || [], it), mid = rs.filter(r => r.started && !r.done).length;
+  const done = rs.filter(r => r.done).map(r => Object.assign(r, { rr: String((r.d && r.d.r) || '').padEnd(qs.length, '-').slice(0, qs.length) })).sort((a, b) => ((b.d && b.d.s) || 0) - ((a.d && a.d.s) || 0));
+  const avg = done.length ? Math.round(done.reduce((a, r) => a + ((r.d && r.d.s) || 0), 0) / done.length * 10) / 10 : null;
+  const mk = c => (c === '1' ? '<b class="ck-m ok">○</b>' : c === '0' ? '<b class="ck-m bad">×</b>' : '<b class="ck-m skip">−</b>');
+  const plain = h => h.replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const qText = q => plain(th(q.key, L(), q.v).replace(/`([^`]+)`/g, '$1'));
+  const rate = i => Math.round(done.filter(r => r.rr[i] === '1').length / done.length * 100);
+  const rows = done.map(r => `<tr class="done"><th>${esc(r.m.nickname)}</th><td><b>${(r.d && r.d.s) || 0}</b>/${qs.length}</td>${qs.map((q, i) => `<td>${mk(r.rr[i])}</td>`).join('')}<td class="muted small">${r.at ? esc(fmtTime(r.at)) : ''}</td></tr>`).join('')
+    + rs.filter(r => !r.done).map(r => `<tr><th>${esc(r.m.nickname)}</th><td colspan="${2 + qs.length}" class="muted">${r.started ? H('as.tc.st.started') : H('as.tc.st.none')}</td></tr>`).join('');
+  const foot = done.length ? `<tfoot><tr><th>${H('sk.tc.rate')}</th><td>${avg}</td>${qs.map((q, i) => { const v = rate(i); return `<td class="${v < 50 ? 'low' : ''}">${v}%</td>`; }).join('')}<td></td></tr></tfoot>` : '';
+  const ans = q => { const o = q.opts[q.ans] || {}; return o.c !== undefined ? `<code>${esc(o.c)}</code>` : esc(plain(th(o.k, L(), o.v))); };
+  const worst = done.length ? qs.map((q, i) => ({ q, i, v: rate(i) })).filter(x => x.v < 100).sort((a, b) => a.v - b.v).slice(0, 3) : [];
+  const worstHTML = worst.length ? `<div class="kn-tc-worst"><h4>${H('kn.tc.worst')}</h4><ol>${worst.map(({ q, i, v }) => `<li><b>Q${i + 1}</b> <span class="tag ${v < 50 ? 'bad' : ''}">${v}%</span> ${esc(qText(q))}${q.sql || q.fmt === 'spot' ? ` <code>${esc(q.fmt === 'spot' ? q.opts.map(o => o.c).join(' ') : q.sql)}</code>` : ''}<br><small class="muted">${H('hint.answer')}:</small> ${ans(q)}</li>`).join('')}</ol></div>` : '';
+  return `<li class="as-item sk-tc ${it.open === false ? 'closed' : ''}"><details ${S.skOpen === it.id ? 'open' : ''} data-sk-item="${esc(it.id)}"><summary>${tcMonHTML(it)}
+      <span class="as-what"><small class="muted">${H('as.type.know')} · ${esc(fmtTime(it.at))} · ${H(it.open === false ? 'as.tc.closed' : 'as.tc.open')}</small><b>${asgLabelHTML(it, L())}</b></span>
+      <span class="as-count">${H('as.tc.count', { d: done.length, n: rs.length })}${mid ? ` · ${H('as.tc.mid', { n: mid })}` : ''}${avg !== null ? ` · ${H('kn.tc.avg', { a: avg, b: qs.length })}` : ''}</span>${asActsHTML(it)}</summary>
+    <div class="sk-tblwrap"><table class="wtable as-tbl sk-grid"><thead><tr><th></th><th>${H('sk.score')}</th>${qs.map((q, i) => `<th title="${esc(qText(q))}"><span class="sk-q">Q${i + 1}</span></th>`).join('')}<th></th></tr></thead>
+      <tbody>${rows || `<tr><td class="muted">${H('as.tc.noMembers')}</td></tr>`}</tbody>${foot}</table></div>${worstHTML}</details></li>`;
 }
 /** SQL実力テスト: each student's score, level, stages and areas; the class's rates at the bottom */
 /** 紙テストの問題 (paper.js): each student's points, ○ × − for every question, the class's rate per question;
@@ -1752,6 +1781,7 @@ const actions = {
     if (asD.type === 'level') it.ref = '';
     if (asD.type === 'skill') Object.assign(it, { ref: 'b1', limit: skLimitOf(asD) });
     if (asD.type === 'paper') Object.assign(it, { ref: ppSetOf(asD), fmt: ppFmtOf(asD), limit: ppLimitOf(asD) });
+    if (asD.type === 'know') it.n = knNOf(asD);
     if (asD.type === 'rankup') it.pass = RK_RANKS.includes(asD.pass) ? asD.pass : 'B';
     if (asD.type === 'table') { const x = tableSets(S.engine).find(t => t.key === asD.ref); if (x) it.tables = x.tables; }
     if (asD.type === 'read' && asD.ref === 'url') {

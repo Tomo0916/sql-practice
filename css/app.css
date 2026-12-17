@@ -3243,7 +3243,7 @@ button.fx-x { border: 0; background: none; padding: 0; cursor: pointer; }
 .kn-res-list li div { display: flex; flex-direction: column; gap: 2px; } .kn-res-list small { color: var(--ink-3); }
 .kn-res-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 /* on a problem's page the check and its answer are at the bottom: the "you got …!" note goes to the top right instead (ADR 0023) */
-body.focus .rpg-msg.soft { inset: 70px 16px auto auto; place-items: start end; }
+body.focus .rpg-msg.soft { inset: auto auto 16px 16px; place-items: end start; }   /* the left pane's empty bottom: never over the answers or the check button (2026-12-17) */
 @media (max-width: 760px) { body.focus .rpg-msg.soft { inset: 62px 8px auto 8px; } }
 .kn-res-sql { display: block; font-size: .85rem; color: var(--ink-2, var(--ink)); white-space: pre-wrap; }
 /* ---------- 段階4-3 仲間モンスター (ADR 0026) ---------- */

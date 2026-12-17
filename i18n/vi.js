@@ -4066,5 +4066,16 @@ export default {
   "sky.k.st": "Cách chiến đấu",
   "sky.k.tk": "Kỹ năng đội",
   "sky.inBattle": "Chọn khi tham gia trận đấu.",
-  "sky.lead": "Học để nhận ★, rồi mở ngôi sao cạnh sao đã sáng. Mỗi sao cho một thứ mới: nền, hào quang, danh hiệu hoặc kỹ năng chiến đấu. Tự chọn đường đi."
+  "sky.lead": "Học để nhận ★, rồi mở ngôi sao cạnh sao đã sáng. Mỗi sao cho một thứ mới: nền, hào quang, danh hiệu hoặc kỹ năng chiến đấu. Tự chọn đường đi.",
+  "as.type.know": "Kiến thức SQL",
+  "kn.sent": "Giáo viên gửi",
+  "kn.backSent": "Về trang chủ",
+  "kn.tc.gAll": "Tất cả chủ đề",
+  "kn.tc.gTopic": "Một chủ đề",
+  "kn.tc.gLesson": "Theo bài học",
+  "kn.tc.n": "Số câu",
+  "kn.tc.note": "Mọi người làm cùng câu hỏi. Kết quả lần đầu hoàn thành được ghi; sau đó có thể làm lại để luyện tập.",
+  "kn.tc.try": "Xem thử câu hỏi",
+  "kn.tc.worst": "Câu cả lớp sai nhiều nhất (để ôn trên lớp)",
+  "kn.tc.avg": "trung bình {a}/{b}"
 };
