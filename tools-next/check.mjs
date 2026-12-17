@@ -1050,6 +1050,30 @@ console.log('15c. Shorter joins');
   console.log('   codes, counts, problems, slots, no question twice');
 }
 
+/* ---------- 40. 知識問題 in the review and the battle (ADR 0032) ---------- */
+{
+  const KN = await import('../js/know.js'), BT = await import('../js/battle.js'), ST = await import('../js/store.js');
+  console.log('40. knowledge questions in the review and the battle (ADR 0032)');
+  const q = KN.knProblems('where', 'R1', 1)[0].kn, q2 = KN.knProblems('orderby', 'R2', 1)[0].kn, p = {}, t0 = Date.parse('2026-12-17T10:00:00');
+  KN.knMissAdd(p, q, t0); KN.knMissAdd(p, q, t0 + 5); KN.knMissAdd(p, q2, t0);
+  if (p.knMiss.length !== 2) err('knowledge review: the same question is kept twice');
+  if (KN.knMissDue(p, t0 + 3600e3).length || KN.knMissDue(p, t0 + 86400e3).length !== 2) err('knowledge review: a missed question is not waiting from the next day');
+  KN.knMissDone(p, q, true, t0 + 86400e3); KN.knMissDone(p, q2, false, t0 + 86400e3);
+  if (p.knMiss.length !== 1 || KN.knMissDue(p, t0 + 86400e3 + 3600e3).length) err('knowledge review: a right answer does not take it away, or a wrong one is not moved to the next day');
+  const rp = KN.knReviewProblem(p.knMiss[0]);
+  if (!rp.kn || rp.kind !== 'review' || !rp.knMiss || !rp.lesson || rp.id.length > 80) err('knowledge review: the review problem is wrong');
+  for (let i = 0; i < 30; i++) KN.knMissAdd(p, KN.knProblems('where', 'M' + i, 1)[0].kn, t0 + i);
+  if (p.knMiss.length > KN.KN_MISS_MAX) err('knowledge review: more than ' + KN.KN_MISS_MAX + ' kept');
+  const m = ST.mergeProgress({ knMiss: [{ q, at: 1, due: 2 }] }, { knMiss: [{ q, at: 5, due: 9 }, { q: q2, at: 3, due: 4 }] }).knMiss;
+  if (m.length !== 2 || m.find(x => x.q.key === q.key && x.at === 5) === undefined) err('knowledge review: two devices do not merge');
+  // the battle: every third 選択 of a lesson with a topic; the same problem again from its seed; none for other kinds or lessons without topics
+  const ks = [0, 1, 2, 3, 4, 5].map(n => BT.qbKnChoice('where', 'b1|aki', n));
+  if (ks.filter(Boolean).length !== 2 || !ks[2] || ks[2].qbType !== 'choice' || ks[2].choice.answer !== ks[2].kn.ans || ks[2].stage !== 'choice') err('knowledge battle: the 選択 knowledge problems are wrong');
+  if (JSON.stringify(BT.qbKnChoice('where', 'b1|aki', 2)) !== JSON.stringify(ks[2])) err('knowledge battle: not the same problem again');
+  if (BT.qbKnChoice('joins', 'b1|aki', 2)) err('knowledge battle: a lesson without topics gave one');
+  console.log('   review queue, merge, battle');
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');

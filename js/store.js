@@ -1,6 +1,7 @@
 /* =========================================================
  * store.js — everything kept in this browser
  * ========================================================= */
+import { mergeKnMiss } from './know.js';
 export const Store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
@@ -104,6 +105,7 @@ export function mergeProgress(stored, mine) {
   { const a = stored.ms, b = mine.ms; if (a || b) out.ms = !a ? b : !b ? a : (+b.d > +a.d ? b : a); }   // today's missions: the newer day; the same day: as stored   // XP of battles and tests: every key, the larger (ADR 0022)
   out.dexBoss = union(stored.dexBoss, mine.dexBoss, (x, y) => Math.min(x, y));
   out.sky = union(stored.sky, mine.sky, (x, y) => Math.min(x, y));   // 星座盤: the stars opened (ADR 0027)
+  out.knMiss = mergeKnMiss(stored.knMiss, mine.knMiss);   // まちがえた知識問題 (ADR 0032)
   out.wrongAt = union(stored.wrongAt, mine.wrongAt, (x, y) => Math.max(x, y));
   out.exTry = union(stored.exTry, mine.exTry, (x, y) => ((y.at || 0) >= (x.at || 0) ? y : x));
   out.qbSeen = uniq(stored.qbSeen, mine.qbSeen, 5);
@@ -117,7 +119,7 @@ export function mergeProgress(stored, mine) {
     const box = [...(stored.hero.box || []), ...(mine.hero.box || [])].filter(v => v && v.a).filter((v, i, all) => all.findIndex(z => z.at === v.at) === i).sort((p, q) => (q.at || 0) - (p.at || 0)).slice(0, 5);
     if (box.length) out.hero = Object.assign({}, out.hero, { box });
   }
-  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk', 'pp', 'xpx', 'days', 'ms', 'sky'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
+  ['lessons', 'rank', 'asg', 'qb', 'dex', 'dexBoss', 'wrongAt', 'exTry', 'sk', 'pp', 'xpx', 'days', 'ms', 'sky', 'knMiss'].forEach(k => { if (!stored[k] && !mine[k]) delete out[k]; });
   if (!stored.qbSeen && !mine.qbSeen) delete out.qbSeen;
   out.drafts = mine.drafts || {};   // drafts belong to the tab (a removed draft must not come back)
   return out;

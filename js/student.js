@@ -69,7 +69,7 @@ import { getMode, nightPage } from './ui.js';
 import { xpTotal, xpLedger } from './xp.js';
 import { msCount, msChoose, msState, MS_XP, MS_ALL_XP } from './mission.js';
 import { installKnow, knowHTML, knAnswersHTML, knQuestionHTML } from './know-ui.js';
-import { topicsOfLesson, knRight, knOptText, knWhyHTML } from './know.js';
+import { topicsOfLesson, knRight, knOptText, knWhyHTML, knMissAdd, knMissDone, knMissDue, knReviewProblem } from './know.js';
 import { raidSkin, raidSVG, raidSkinKey } from './raid.js';
 
 const S = {
@@ -651,6 +651,7 @@ function startDrill(key) {
   }
   S.session = { kind: 'drill', key, items, i: 0, done: {}, streak: 0, best: 0 };
 }
+const KN_REVIEW = 3;   // knowledge questions in one review round
 function startSession(kind) {
   if (kind === 'drill') return startDrill(S.route.key);
   const day = todayCode();
@@ -658,6 +659,7 @@ function startSession(kind) {
   if (kind === 'review') {   // by pattern: what is waiting today, each in the format of its step
     const n = (S.rvRound = (S.rvRound || 0) + 1);
     const items = patPick(S.progress, today(), S.engine).map(x => Object.assign(patProblem(S.engine, x.lesson, x.topic, x.st, `rv|${day}|${n}|${x.key}`), { fresh: !x.st }));
+    items.push(...knMissDue(S.progress).slice(0, KN_REVIEW).map(knReviewProblem));   // SQLの知識 missed before (ADR 0032)
     S.session = { kind, items, i: 0, done: {}, moves: {} };
     return;
   } else {
@@ -1243,7 +1245,7 @@ function patBoxHTML(prob) {
   return `<div class="rv-pat"><small class="muted">${H('rv.pattern')}${prob.fresh ? ` <b class="tag">${H('rv.new')}</b>` : ''}</small><b>${patNameHTML(prob.lesson, prob.topic)}</b>${ladderOf(lesson).length > 1 ? ladderHTML(lesson, prob.step) : ''}</div>`;
 }
 /** patterns waiting today (those due, and new ones up to one round) */
-function reviewCount() { const w = patWaiting(S.progress, today(), S.engine); return w.due.length + Math.min(w.fresh.length, REVIEW_N); }
+function reviewCount() { const w = patWaiting(S.progress, today(), S.engine); return w.due.length + Math.min(w.fresh.length, REVIEW_N) + Math.min(knMissDue(S.progress).length, KN_REVIEW); }   // + SQLの知識 missed before (ADR 0032)
 const daysText = due => { const d = Math.round((due - today()) / 86400000); return d <= 1 ? H('rv.tomorrow') : H('rv.inDays', { n: d }); };
 function reviewDoneHTML(ses) {
   const ok = Object.values(ses.done).filter(Boolean).length, more = reviewCount();
@@ -2572,6 +2574,7 @@ function record(prob, ok, run, sql) {
   if (!empty) { S.combo = ok ? (S.combo || 0) + 1 : 0; S.justRan = prob.id; S.okAt = ok ? Date.now() : 0; }   // 正解の連続 and the moment of the answer (ADR 0021)
   const typo = !!((prob.typed || prob.stage === 'write') && run.error && !empty);   // the same rule in every test: an SQL that does not run is not an answer (fix it and run again)
   if (ok && !empty) dataSolved(prob);
+  if (prob.kn && !empty) { if (prob.knMiss) knMissDone(S.progress, prob.kn, ok); else if (!ok) knMissAdd(S.progress, prob.kn); }   // a knowledge question missed: back in the review tomorrow (ADR 0032)
   if (!empty && prob.quick) {   // the quick test: retry until right; the class log tells the teacher who has finished
     if (qPhaseNow() !== 'run') { render(); return; }   // the time is over (or not started): the answer does not count
     if ((qOnce() || prob.kn) && qTried(prob)) { S.runs[prob.id] = run; render(); return run; }   // a level test (and a knowledge question, ADR 0030): the first answer was recorded

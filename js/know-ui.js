@@ -7,7 +7,7 @@ import { t, th, esc } from './i18n.js';
 import { I, highlightSQL, gridHTML } from './ui.js';
 import { LESSONS } from './lessons.js';
 const LESSON_BY_KEY = Object.fromEntries(LESSONS.map(l => [l.key, l]));
-import { KN_TOPICS, KN_PER_SET, KN_XP, knSet, knRecord, topicsOfLesson } from './know.js';
+import { KN_TOPICS, KN_PER_SET, KN_XP, knSet, knRecord, topicsOfLesson, knMissAdd } from './know.js';
 import { asgById, knItemSet, knTopicsOf } from './assign.js';
 import { xpAdd } from './xp.js';
 
@@ -53,6 +53,7 @@ const backOf = key => (key.startsWith('l:') ? `#/l/${key.slice(2)}/0` : key.star
 function check() {
   const K = C.S.know, q = K.items[K.i];
   K.checked = true; K.res[K.i] = K.pick === q.ans;
+  if (!K.res[K.i]) knMissAdd(C.S.progress, q);   // back in the review tomorrow (ADR 0032)
 }
 function finish() {
   const K = C.S.know; K.done = true;

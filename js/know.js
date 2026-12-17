@@ -171,3 +171,34 @@ export function knProblems(lessonKey, seed, n, seen) {   // seen: the questions 
 export const knSig = q => (q.fmt === 'tf' || q.fmt === 'choice' && !q.sql ? `${q.key}|${q.opts.map(o => o.c || o.k).join(',')}` : sigOf(q));
 /** is a picked option right? (the answer as the class log keeps it: the option's index) */
 export const knRight = (prob, pick) => !!(prob && prob.kn) && +pick === prob.kn.ans;
+
+/* ---------- まちがえた知識問題は復習へ (ADR 0032): progress.knMiss = [{ q, at, due }] (the newest 20; due = the next day) ---------- */
+export const KN_MISS_MAX = 20;
+const DAY_MS = 86400000;
+const dayStart = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** a knowledge question answered wrong: back in the review from tomorrow (once, the newest kept) */
+export function knMissAdd(p, q, now = Date.now()) {
+  if (!p || !q || !q.key || !Array.isArray(q.opts)) return;
+  const sig = knSig(q), list = (Array.isArray(p.knMiss) ? p.knMiss : []).filter(x => x && x.q && knSig(x.q) !== sig);
+  list.push({ q, at: now, due: dayStart(now) + DAY_MS });
+  p.knMiss = list.slice(-KN_MISS_MAX);
+}
+/** answered in the review: right = gone; wrong = again tomorrow */
+export function knMissDone(p, q, ok, now = Date.now()) {
+  const sig = knSig(q), list = (Array.isArray(p.knMiss) ? p.knMiss : []).filter(x => x && x.q && knSig(x.q) !== sig);
+  if (!ok) list.push({ q, at: now, due: dayStart(now) + DAY_MS });
+  p.knMiss = list.slice(-KN_MISS_MAX);
+}
+/** the ones waiting now (the oldest first) */
+export const knMissDue = (p, now = Date.now()) => (Array.isArray(p && p.knMiss) ? p.knMiss : []).filter(x => x && x.q && x.due <= now).sort((a, b) => a.at - b.at);
+/** two devices: each question once, the newer record */
+export function mergeKnMiss(a, b) {
+  const m = new Map();
+  [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].forEach(x => { if (!x || !x.q || !x.q.key) return; const k = knSig(x.q), y = m.get(k); if (!y || (x.at || 0) > (y.at || 0)) m.set(k, x); });
+  return [...m.values()].sort((x, y) => (x.at || 0) - (y.at || 0)).slice(-KN_MISS_MAX);
+}
+/** a waiting question as a review problem (its first lesson: where the topic is taught) */
+export function knReviewProblem(x) {
+  const t = KN_TOPICS.find(k => k[0] === x.q.topic), lesson = t ? t[1][0] : 'select';
+  return { id: `kr:${knSig(x.q).replace(/[^\w.|-]/g, '').slice(0, 60)}:${x.at}`, kn: x.q, lesson, stage: 'know', tables: [], p: {}, theme: 'demo', sql: '', kind: 'review', knMiss: true };
+}
