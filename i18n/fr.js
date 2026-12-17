@@ -4084,5 +4084,11 @@ export default {
   "tc.qs.knNote": "Selon les thèmes des leçons choisies. Seule la première réponse compte (pas de reprise).",
   "tc.qs.knNoTopic": "Les leçons choisies n’ont pas encore de thème de notions.",
   "stage.know": "Notions",
-  "qk.knRule": "Pour une question de notions, seule la première réponse compte."
+  "qk.knRule": "Pour une question de notions, seule la première réponse compte.",
+  "test.kn": "Questions de notions SQL (par leçon)",
+  "test.knTip": "Après les questions SQL ; les leçons sans thème n’en ont pas. Le corrigé donne la raison.",
+  "test.qKnChoice": "Choisis la bonne réponse et écris sa lettre.",
+  "test.qKnTf": "Vrai : entoure ○, faux : entoure ×.",
+  "test.qKnMark": "Qu’est-ce qui va dans le □ ? Écris sa lettre.",
+  "test.qKnSpot": "Quel morceau du SQL est faux ? Écris sa lettre."
 };

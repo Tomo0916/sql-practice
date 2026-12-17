@@ -4084,5 +4084,11 @@ export default {
   "tc.qs.knNote": "Dari topik pelajaran yang dipilih. Hanya jawaban pertama yang dihitung (tanpa ulang).",
   "tc.qs.knNoTopic": "Pelajaran yang dipilih belum punya topik pengetahuan.",
   "stage.know": "Pengetahuan",
-  "qk.knRule": "Soal pengetahuan hanya menghitung jawaban pertama."
+  "qk.knRule": "Soal pengetahuan hanya menghitung jawaban pertama.",
+  "test.kn": "Soal pengetahuan SQL (per pelajaran)",
+  "test.knTip": "Ditambahkan setelah soal SQL; pelajaran tanpa topik tidak ada. Kunci jawaban memuat alasannya.",
+  "test.qKnChoice": "Pilih yang benar dan tulis hurufnya.",
+  "test.qKnTf": "Benar lingkari ○, salah lingkari ×.",
+  "test.qKnMark": "Pilih yang masuk ke □ dan tulis hurufnya.",
+  "test.qKnSpot": "Bagian SQL mana yang salah? Tulis hurufnya."
 };

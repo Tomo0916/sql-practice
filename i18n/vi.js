@@ -4084,5 +4084,11 @@ export default {
   "tc.qs.knNote": "Lấy từ chủ đề của các bài đã chọn. Chỉ tính câu trả lời đầu tiên (không làm lại).",
   "tc.qs.knNoTopic": "Các bài đã chọn chưa có chủ đề kiến thức.",
   "stage.know": "Kiến thức",
-  "qk.knRule": "Câu hỏi kiến thức chỉ tính câu trả lời đầu tiên."
+  "qk.knRule": "Câu hỏi kiến thức chỉ tính câu trả lời đầu tiên.",
+  "test.kn": "Câu hỏi kiến thức SQL (mỗi bài)",
+  "test.knTip": "Thêm sau các câu SQL; bài không có chủ đề sẽ không có. Đáp án có kèm lý do.",
+  "test.qKnChoice": "Chọn câu đúng và viết chữ cái.",
+  "test.qKnTf": "Đúng thì khoanh ○, sai thì khoanh ×.",
+  "test.qKnMark": "Chọn thứ điền vào □ và viết chữ cái.",
+  "test.qKnSpot": "Phần nào của SQL bị sai? Viết chữ cái."
 };

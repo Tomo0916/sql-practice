@@ -1041,7 +1041,13 @@ console.log('15c. Shorter joins');
   if (QK.knPool('where', 'S').length < 5 || QK.knPool('where', 'S').some(p => !p.test)) err('knowledge tests: the quick test pool is wrong');
   const q = QK.newQuick({ seed: 'S', slots: sl, limit: 5 }, Date.now());
   if (q.slots.filter(x => x.st === 'know').length !== 5) err('knowledge tests: a new quick test drops the knowledge slots');
-  console.log('   codes, counts, problems, slots');
+  // lessons share topics: the same question is not in one test twice (the check test, the quick test)
+  const many = KN.KN_TOPICS.flatMap(x => x[1]).filter((k, i, a) => a.indexOf(k) === i), seen = new Set(), all = [];
+  many.forEach(k => all.push(...KN.knProblems(k, 'D|' + k, 3, seen)));
+  if (new Set(all.map(p => KN.knSig(p.kn))).size !== all.length) err('knowledge tests: the same question twice in one test');
+  const qs = QK.knSlots(many, 20, 'S'), sigs = qs.map(x => QK.knPool(x.k, 'S')[x.i].dedupe);
+  if (qs.length !== 20 || new Set(sigs).size !== 20) err('knowledge tests: the quick test has the same question twice');
+  console.log('   codes, counts, problems, slots, no question twice');
 }
 
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */

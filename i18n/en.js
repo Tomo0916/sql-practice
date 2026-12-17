@@ -4085,5 +4085,11 @@ export default {
   "tc.qs.knNote": "From the topics of the chosen lessons. Only the first answer counts (no retry).",
   "tc.qs.knNoTopic": "The chosen lessons have no knowledge topic yet.",
   "stage.know": "Knowledge",
-  "qk.knRule": "A knowledge question counts its first answer only."
+  "qk.knRule": "A knowledge question counts its first answer only.",
+  "test.kn": "SQL knowledge questions (per lesson)",
+  "test.knTip": "Added after the SQL questions; lessons without a topic give none. The answer key has the reason too.",
+  "test.qKnChoice": "Choose the right one and write its letter.",
+  "test.qKnTf": "Is it right? Circle ○ or ×.",
+  "test.qKnMark": "Which goes in the □? Write its letter.",
+  "test.qKnSpot": "Which piece of the SQL is wrong? Write its letter."
 };

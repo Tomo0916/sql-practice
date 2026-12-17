@@ -3326,3 +3326,10 @@ body.focus .rpg-msg.soft { inset: auto auto 16px 16px; place-items: end start; }
 .kn-rv { font-family: var(--mono, monospace); background: var(--surface-2, rgba(127,127,127,.1)); padding: 6px 10px; border-radius: 8px; margin: 4px 0; }
 .kn-rv.wrong { text-decoration: line-through; opacity: .75; }
 .qs-kn { margin-top: 12px; }
+/* 知識問題 on paper (ADR 0031) */
+.sheet .kn-pp { list-style: none; padding: 0; margin: 2mm 0; display: grid; gap: 1.2mm; }
+.sheet .kn-pp li { display: flex; gap: 2mm; align-items: baseline; }
+.sheet .kn-ans { display: flex; gap: 4mm; align-items: center; justify-content: flex-end; height: 9mm; border: none; }
+.sheet .kn-ans i { display: inline-block; width: 16mm; height: 8mm; border: .3mm solid #333; border-radius: 1mm; }
+.kn-table { margin-top: 12px; } .kn-table h4 { margin: 0 0 6px; }
+.kn-table .data-box { overflow: auto; max-width: 100%; }

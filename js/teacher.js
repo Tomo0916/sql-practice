@@ -16,7 +16,7 @@ import { hasLecture } from './lectures.js';
 import { altAnswers } from './alt.js';
 import { checkSetupHTML, installCheckUI, currentCheck } from './check-ui.js';
 import { ASG_TYPES, ASG_TEST, ASG_ICON, asgList, asgLabelHTML, heroGoalHTML, asgLimit, isAsRow, asgResults, ruResults, newAsgId, READ_PRESETS, okUrl, asgReadUrl, asParse, KN_NS, knNOf, knItemSet } from './assign.js';
-import { KN_TOPICS, topicsOfLesson, knOptText } from './know.js';
+import { KN_TOPICS, topicsOfLesson, knOptText, knProblems, knQHTML, knOptHTML, knWhyHTML } from './know.js';
 import { knSlots, KN_QUICK } from './quick.js';
 import { monOf, monSVG, monKey, monStars } from './monsters.js';
 import { CQ_SETS, KW } from './clauses.js';
@@ -344,7 +344,7 @@ function draftBase(d) {
   if (!d.lessons.length && !d.fixed) return [];
   const usable = d.lessons.filter(k => kindsOf(k, S.engine, d.tb).length);
   const base = d.fixed ? d.fixed.slots : gridSlots(S.engine, d.mode === 'detail' ? d.grid : spreadGrid(S.engine, usable, d.cnt, d.tb), d.lessons, d.seed, d.tb);
-  return d.fixed ? applySwaps(S.engine, base, d.swaps, d.seed, d.tb) : [...applySwaps(S.engine, base, d.swaps, d.seed, d.tb), ...knSlots(d.lessons, d.kn)];   // + SQLの知識 (ADR 0030)
+  return d.fixed ? applySwaps(S.engine, base, d.swaps, d.seed, d.tb) : [...applySwaps(S.engine, base, d.swaps, d.seed, d.tb), ...knSlots(d.lessons, d.kn, d.seed)];   // + SQLの知識 (ADR 0030)
 }
 /* ---------- the basic shapes (基礎の型): names and a picker, for the shape-mix quick test and assignment ---------- */
 const shapeNameH = k => { const st = BASIC_BY_KEY[k]; return st.core ? H('bs.s.' + k) : `${LESSON_BY_KEY[st.lesson].no}. ${lessonTitleHTML(LESSON_BY_KEY[st.lesson], L())}`; };
@@ -1572,6 +1572,7 @@ function testHTML() {
       ${lessonPickHTML({ id: 'test', lang: L(), chosen: o.lessons, groups: lessonGroups(LESSONS.filter(l => l.kind !== 'quiz' && !l.noTest), L()) })}</div>
     <div class="fld"><span>${H('test.perLesson')}</span><div class="seg">${radio('per', 1, '1')}${radio('per', 2, '2')}${radio('per', 3, '3')}</div></div>
     <div class="fld"><span>${H('test.types')}</span><div class="tt-pick">${['write', 'predict', 'order', 'fill'].map(k => `<label class="chk"><input type="checkbox" data-tt="${k}" ${testTypes().includes(k) ? 'checked' : ''}><span>${H('test.type' + k[0].toUpperCase() + k.slice(1))}</span></label>`).join('')}</div><small class="muted">${H('test.typesTip')}</small></div>
+    <div class="fld"><span>${H('test.kn')}</span><div class="seg">${radio('kn', 0, T('tc.qs.knNone'))}${radio('kn', 1, '1')}${radio('kn', 2, '2')}${radio('kn', 3, '3')}</div><small class="muted">${H('test.knTip')}</small></div>
     <div class="fld"><span>${H('dif.title')}</span><div class="seg">${radio('band', 0, T('dif.any'))}${radio('band', 1, T('dif.1'))}${radio('band', 2, T('dif.2'))}${radio('band', 3, T('dif.3'))}</div></div>
     <label class="fld"><span>${H('test.pts')}</span><div class="inline-form"><input type="number" min="0" max="100" data-tk="pts" value="${o.pts || 0}" style="width:90px"><small class="muted">${H('test.ptsTip')}</small></div></label>
     <div class="fld"><span>${H('test.versions')}</span><div class="seg">${radio('ab', false, T('test.versionA'))}${radio('ab', true, T('test.versionAB'))}</div><small class="muted">${H('test.versionTip')}</small></div>
@@ -1592,7 +1593,11 @@ function paperHTML() {
   const o = S.test;
   if (!o.lessons.length) return `<div class="card res-empty">${H('test.nothing')}</div>`;
   const vers = o.ab ? ['A', 'B'] : ['A'];
-  const tests = vers.map(v => S.engine.makeTest({ lessons: o.lessons, per: o.per, types: testTypes(), band: +o.band || 0, code: o.code || 'X', version: v }));
+  const tests = vers.map(v => { const x = S.engine.makeTest({ lessons: o.lessons, per: o.per, types: testTypes(), band: +o.band || 0, code: o.code || 'X', version: v });
+    const seen = new Set();
+    if (+o.kn) LESSONS.filter(l => o.lessons.includes(l.key)).forEach(l => x.questions.push(...knProblems(l.key, `PT|${o.code || 'X'}|${v}|${l.key}`, +o.kn, seen).map(p => Object.assign(p, { qtype: 'know' }))));   // SQLの知識, after the SQL questions (ADR 0031)
+    x.tables = [...new Set([...x.tables, ...x.questions.filter(q => q.kn && q.kn.table).map(q => q.kn.table)])];   // a question about a table: on the data page too
+    return x; });
   S.testTables = [...new Set(tests.flatMap(x => x.tables))];
   const out = tests.map((x, k) => sheetsHTML(x, vers[k], o.ab)).join('');
   return out;
@@ -1604,6 +1609,7 @@ function sheetsHTML(test, ver, ab) {
   const tag = ab ? ` <span class="ver">${esc(t('test.version', tl, { v: ver }))}</span>` : '';
   const pts = +o.pts || 0;
   const qs = test.questions.map((q, i) => {
+    if (q.kn) return knPaperQHTML(q, i, tl, sec, pts);
     const write = q.qtype === 'write';
     const lines = Math.min(5, Math.max(2, Math.ceil(q.sql.length / 58) + 1));
     const rows = q.result ? q.result.values.length : 3;
@@ -1624,11 +1630,24 @@ function sheetsHTML(test, ver, ab) {
   const tables = test.tables.map(n => { const d = S.engine.tableData(n); return `<div class="${d.columns.length > 4 ? 'wide' : ''}"><h4>${esc(n)}</h4>${gridHTML(d)}</div>`; }).join('');
   const s2 = `<section class="sheet" lang="${htmlLang(tl)}"><h3>${P('test.data')}${tag}</h3><p class="note">${P('test.dataNote')}</p><div class="data-tables">${tables}</div></section>`;
   const s3 = !o.key ? '' : `<section class="sheet" lang="${htmlLang(tl)}"><h3>${P('test.key')}${tag} — ${title}</h3><p class="note">${P('test.keyNote')}</p>
-    ${test.questions.map((q, i) => `<div class="key-item"><span class="q-num">Q${i + 1}.</span><div class="q-body">${q.qtype === 'order' ? `<div class="key-order">${q.order.answer.map(id => LETTERS[q.order.chunks.findIndex(c => c.id === id)]).join(' → ')}${q.order.chunks.some(c => c.distractor) ? ` <small>(${esc(t('test.keyUnused', tl, { x: LETTERS[q.order.chunks.findIndex(c => c.distractor)] }))})</small>` : ''}</div>` : ''}${q.qtype === 'fill' ? `<div class="key-order">${q.fill.answers.map((a, k) => `(${k + 1}) <code>${esc(a)}</code>`).join('　')}</div>` : ''}<div class="q-sql">${esc(q.sql)}</div>${q.qtype === 'write' ? altAnswers(S.engine, q, 3).map(a => `<div class="q-alt"><span>${P('alt.title')}:</span> <span class="q-sql">${esc(a.sql)}</span></div>`).join('') : ''}${o.results || q.qtype === 'predict' ? `<div class="res">${gridHTML(q.result)}</div>` : ''}</div></div>`).join('')}</section>`;
+    ${test.questions.map((q, i) => q.kn ? `<div class="key-item"><span class="q-num">Q${i + 1}.</span><div class="q-body"><b>${knPaperLetter(q.kn, q.kn.ans)}</b> ${q.kn.fmt === 'tf' ? '' : knOptHTML(q.kn.opts[q.kn.ans], tl)}<p class="muted small">${knWhyHTML(q.kn, tl)}</p></div></div>` : `<div class="key-item"><span class="q-num">Q${i + 1}.</span><div class="q-body">${q.qtype === 'order' ? `<div class="key-order">${q.order.answer.map(id => LETTERS[q.order.chunks.findIndex(c => c.id === id)]).join(' → ')}${q.order.chunks.some(c => c.distractor) ? ` <small>(${esc(t('test.keyUnused', tl, { x: LETTERS[q.order.chunks.findIndex(c => c.distractor)] }))})</small>` : ''}</div>` : ''}${q.qtype === 'fill' ? `<div class="key-order">${q.fill.answers.map((a, k) => `(${k + 1}) <code>${esc(a)}</code>`).join('　')}</div>` : ''}<div class="q-sql">${esc(q.sql)}</div>${q.qtype === 'write' ? altAnswers(S.engine, q, 3).map(a => `<div class="q-alt"><span>${P('alt.title')}:</span> <span class="q-sql">${esc(a.sql)}</span></div>`).join('') : ''}${o.results || q.qtype === 'predict' ? `<div class="res">${gridHTML(q.result)}</div>` : ''}</div></div>`).join('')}</section>`;
   setTimeout(() => { const el = document.getElementById('tm-count'); if (el) el.textContent = `${t('test.count', L(), { n: test.questions.length })}${ab ? ' × 2' : ''} · ${o.code}`; });
   return s1 + s2 + s3;
 }
 function saveTest() { Store.set(KEYS.test, S.test); }
+/* SQLの知識 on paper (ADR 0031): the question, its SQL, the options with letters (○× for a statement), a box for the letter */
+const knPaperLetter = (q, i) => (q.fmt === 'tf' ? ['○', '×'][i] || LETTERS[i] : LETTERS[i]);
+function knPaperQHTML(p, i, tl, sec, pts) {
+  const q = p.kn, inst = { choice: 'test.qKnChoice', tf: 'test.qKnTf', mark: 'test.qKnMark', spot: 'test.qKnSpot' }[q.fmt];
+  const opts = q.fmt === 'tf' ? '' : q.fmt === 'spot' ? `<ol class="pieces kn-pieces">${q.opts.map((o, k) => `<li><b>${LETTERS[k]}</b><code>${esc(o.c)}</code></li>`).join('')}</ol>`
+    : `<ol class="pieces kn-pp">${q.opts.map((o, k) => `<li><b>${LETTERS[k]}</b>${knOptHTML(o, tl)}</li>`).join('')}</ol>`;
+  return `<div class="q"><div class="q-head"><span class="q-num">Q${i + 1}.</span><div class="q-body">
+      <div class="q-inst">${th(inst, tl)}${pts ? ` <span class="q-pts">(${esc(t('test.ptsEach', tl, { n: pts }))})</span>` : ''}${sec ? ` <span class="q-sec">/ ${th(inst, sec)}</span>` : ''}</div>
+      ${q.fmt === 'spot' ? '' : `<p class="q-text">${knQHTML(q, tl)}</p>${sec ? `<p class="q-en" lang="${htmlLang(sec)}">${knQHTML(q, sec)}</p>` : ''}`}
+      ${q.sql && q.fmt !== 'spot' ? `<div class="q-sql">${esc(q.sql)}</div>` : ''}${opts}${q.table ? `<div class="q-meta">${esc(t('test.useTable', tl, { t: q.table }))}</div>` : ''}
+      <div class="ans kn-ans">${q.fmt === 'tf' ? '<span>○ ・ ×</span>' : ''}<i></i></div>
+    </div></div></div>`;
+}
 
 /* ---------- textbook (PDF) ---------- */
 function bookPanelHTML() {
@@ -2123,6 +2142,7 @@ document.addEventListener('change', async e => {
     if (el.type === 'checkbox') o[k] = el.checked;
     else if (k === 'per') o.per = +el.value;
     else if (k === 'band') o.band = +el.value;
+    else if (k === 'kn') o.kn = [0, 1, 2, 3].includes(+el.value) ? +el.value : 0;   // SQLの知識 per lesson (ADR 0031)
     else if (k === 'pts') o.pts = Math.max(0, Math.min(100, Math.round(+el.value) || 0));
     else if (k === 'ab') o.ab = el.value === 'true';
     else if (k === 'code') o.code = normCode(el.value) || randomCode();
