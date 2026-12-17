@@ -247,7 +247,12 @@ console.log('8. Lectures');
   const { topicsOf } = await import('../js/lecture-topics.js');
   const { quizAnswer } = await import('../js/lecture-kit.js');
   const texts = [];
-  let v2 = 0;
+  let v2 = 0, v3 = 0;
+  /** the lesson that teaches a keyword first: a lecture in the new form uses none before it */
+  const FIRST_TAUGHT = [['AS', 'alias'], ['WHERE', 'where'], ['AND', 'andor'], ['OR', 'andor'], ['NOT', 'andor'], ['BETWEEN', 'between'], ['IN', 'between'], ['LIKE', 'like'], ['IS', 'null'],
+    ['ORDER BY', 'orderby'], ['DESC', 'orderby'], ['DISTINCT', 'distinct'], ['LIMIT', 'limit'], ['OFFSET', 'limit'], ['UNION', 'setops'], ['INSERT', 'insert'], ['UPDATE', 'update'], ['DELETE', 'delete'],
+    ['COUNT', 'aggfn'], ['SUM', 'aggfn'], ['AVG', 'aggfn'], ['MAX', 'aggfn'], ['MIN', 'aggfn'], ['GROUP BY', 'groupby'], ['HAVING', 'having'], ['CASE', 'case'], ['ROUND', 'calc'], ['COALESCE', 'coalesce'],
+    ['JOIN', 'inner'], ['LEFT JOIN', 'left'], ['WITH', 'with'], ['OVER', 'window']];
   for (const [key, L] of Object.entries(LECTURES)) {
     const lesson = LESSON_BY_KEY[key];
     if (!lesson) { err(`lecture ${key}: no such lesson`); continue; }
@@ -259,6 +264,10 @@ console.log('8. Lectures');
       (sl.notes || []).forEach((n, j) => t3(`slide ${i + 1} note ${j + 1}`, n));
       (sl.items || []).forEach((n, j) => t3(`slide ${i + 1} point ${j + 1}`, n));
       if (sl.title) t3(`slide ${i + 1} title`, sl.title);
+      if (sl.type === 'recap') { if (sl.before) t3(`slide ${i + 1} before`, sl.before); t3(`slide ${i + 1} today`, sl.today); }
+      (sl.forms || []).forEach((f, j) => { t3(`slide ${i + 1} form ${j + 1}`, f.label); (f.covers || []).forEach(c => covered.add(c)); });
+      if (sl.type === 'practice') (sl.items || []).forEach((n, j) => t3(`slide ${i + 1} summary ${j + 1}`, n));
+      if (sl.type === 'scene' && sl.answer) { try { eng.exec(sl.answer); } catch (e) { err(`lecture ${key}: the scene's answer fails: ${sl.answer}`); } }
       if (sl.why) t3(`slide ${i + 1} why`, sl.why);
       (sl.covers || []).forEach(c => covered.add(c));
       [sl, ...(sl.frames || [])].forEach(x => (x.side || []).forEach((fn, j) => table(`slide ${i + 1} side table ${j + 1}`, fn)));
@@ -268,6 +277,14 @@ console.log('8. Lectures');
         try { w = eng.exec(sl.wrong); } catch (e) { w = 'error'; }
         try { r = eng.exec(sl.right); } catch (e) { err(`lecture ${key}: the right SQL fails: ${sl.right}`); }
         if (w !== 'error' && r && JSON.stringify(w) === JSON.stringify(r)) err(`lecture ${key}: the wrong SQL gives the right result: ${sl.wrong}`);
+        // what the text says happens is what SQLite does (ADR 0020): 「エラーになる」 only for SQL that fails here
+        const said = [sl.why && sl.why.ja, sl.title && sl.title.ja].filter(Boolean).join(' ');
+        const no = /エラー(には|に|は)?(ならない|出ない)/.test(said), other = /(ほかの|他の|多くの)\s*(DB|データベース)/.test(said);
+        if (w !== 'error' && /エラー/.test(said) && !no && !other) err(`lecture ${key}: the text says it is an error, but SQLite runs it: ${sl.wrong}`);
+        if (w === 'error' && no) err(`lecture ${key}: the text says it is not an error, but SQLite stops: ${sl.wrong}`);
+        if (sl.expect !== undefined && !['error', 'rows'].includes(sl.expect)) err(`lecture ${key}: expect is 'error' or 'rows'`);
+        if (sl.expect === 'error' && w !== 'error') err(`lecture ${key}: expect 'error', but SQLite runs it: ${sl.wrong}`);
+        if (sl.expect === 'rows' && w === 'error') err(`lecture ${key}: expect 'rows', but SQLite stops: ${sl.wrong}`);
       }
       if (sl.type === 'quiz') {
         t3(`slide ${i + 1} question`, sl.q);
@@ -297,12 +314,42 @@ console.log('8. Lectures');
         }
       });
     });
-    /* the new form: every part is there, and every topic the lesson's problems can have is covered */
-    if (L.slides.some(sl => sl.type === 'scene')) {
+    /* the form of 2026-12 (ADR 0020): “the first 3 minutes” — one idea, at most 11 screens, in a fixed order */
+    if (L.form === 3) {
+      v3++;
+      const types = L.slides.map(sl => (sl.cases ? 'cases' : sl.type));
+      // a lesson without SQL syntax (Lesson 0) may still list the ways to read on a syntax slide (with a title of its own)
+      const order = ['recap', 'scene', 'quiz', 'anim', ...(lesson.syntax || types.includes('syntax') ? ['syntax'] : []), 'cases', ...(lesson.syntax ? ['mistake'] : []), 'practice'];
+      if (types.join() !== order.join()) err(`lecture ${key}: the slides are ${types.join(' → ')}; the new form is ${order.join(' → ')}`);
+      const screens = L.slides.reduce((n, sl) => n + (sl.frames ? sl.frames.length : 1), 0);   // a quiz and its answer are one screen
+      if (screens > 11) err(`lecture ${key}: ${screens} screens — the new form has 11 at most (one idea; the rest goes to the example and the textbook)`);
+      const anim = L.slides.find(sl => sl.type === 'anim' && !sl.cases), cases = L.slides.find(sl => sl.cases), recap = L.slides[0], scene = L.slides[1], end = L.slides[L.slides.length - 1];
+      if (anim && (anim.frames.length < 2 || anim.frames.length > 4)) err(`lecture ${key}: the animation has ${anim.frames.length} frames (2–4)`);
+      if (cases && (cases.frames.length < 2 || cases.frames.length > 3)) err(`lecture ${key}: ${cases.frames.length} cases — show 2 or 3 whose results differ; the other ways go on the syntax slide (forms)`);
+      if (recap && recap.type === 'recap' && !recap.before && LESSONS.findIndex(l => l.key === key) > 0) err(`lecture ${key}: the first slide says what came before (before)`);
+      if (end && end.type === 'practice' && !(end.items && end.items.length >= 2 && end.items.length <= 3)) err(`lecture ${key}: the last slide sums up in 2 or 3 lines (items)`);
+      // the scene's question is answered by the end of the animation: the same result
+      if (scene && scene.type === 'scene' && lesson.syntax) {
+        const last = anim && [...anim.frames].reverse().find(f => f.sql);
+        if (!scene.answer) err(`lecture ${key}: the scene has no answer (the SQL that answers it)`);
+        else if (!last) err(`lecture ${key}: the animation shows no SQL`);
+        else { let a = null, b = null; try { a = JSON.stringify(eng.exec(scene.answer)); b = JSON.stringify(eng.exec(last.sql)); } catch (e) { /* reported above */ }
+          if (a !== b) err(`lecture ${key}: the animation does not end with the scene's answer (${scene.answer})`); }
+      }
+      L.slides.filter(sl => sl.type === 'mistake').forEach(sl => { if (!sl.expect) err(`lecture ${key}: the mistake says what SQLite does (expect: 'error' or 'rows')`); });
+      // no keyword before the lesson that teaches it
+      const at = LESSONS.findIndex(l => l.key === key), strip = q => String(q).replace(/'[^']*'/g, "''");
+      const sqls = L.slides.flatMap(sl => [sl.answer, sl.sql, sl.wrong, sl.right, ...(sl.frames || []).map(f => f.sql)]).filter(q => typeof q === 'string');
+      for (const [kw, from] of FIRST_TAUGHT) { const k = LESSONS.findIndex(l => l.key === from), re = new RegExp(`\\b${kw.replace(' ', '\\s+')}\\b`);
+        if (k > at && sqls.some(q => re.test(strip(q)))) err(`lecture ${key}: uses ${kw}, which Lesson ${LESSON_BY_KEY[from].no} teaches later`); }
+    } else if (L.slides.some(sl => sl.type === 'scene')) {
       v2++;
       const types = L.slides.map(sl => (sl.cases ? 'cases' : sl.type));
       for (const need of ['scene', 'anim', 'cases', 'quiz', 'points', 'practice', ...(lesson.syntax ? ['syntax', 'mistake'] : [])]) if (!types.includes(need)) err(`lecture ${key}: no “${need}” slide`);
       if (types[0] !== 'scene' || types[types.length - 1] !== 'practice') err(`lecture ${key}: starts with the scene and ends with the practice slide`);
+    }
+    /* every topic the lesson's problems can have is covered (a case, or a way to write it on the syntax slide) */
+    if (L.slides.some(sl => sl.type === 'scene')) {
       const used = new Set();
       const add = p => { if (p) topicsOf(key, p).forEach(t => used.add(t)); };
       if (lesson.demo) add(lesson.demo.p);
@@ -316,7 +363,7 @@ console.log('8. Lectures');
     if (l === 'en' && /[぀-ヿ一-鿿]/.test(s)) err(`${where} (en) contains Japanese`);
   }
   const without = LESSONS.filter(l => !LECTURES[l.key]).map(l => l.no);
-  console.log(`   ${Object.keys(LECTURES).length} lectures (${v2} in the new form); lessons without one yet: ${without.join(', ') || 'none'}`);
+  console.log(`   ${Object.keys(LECTURES).length} lectures (${v3} in the form of ADR 0020, ${v2} in the form before); lessons without one yet: ${without.join(', ') || 'none'}`);
 }
 
 console.log('9. Table library');
@@ -1904,6 +1951,13 @@ console.log('26. factory rules: one word, one name, one clock, one icon set (doc
   let words = 0;
   rows.forEach(([use, bad, keep]) => { if (!bad) return; const ok = new Set((keep || '').split(',').map(x => x.trim()).filter(Boolean)), bads = bad.split(',').map(x => x.trim()).filter(Boolean); words += bads.length;
     Object.entries(ja).forEach(([k, v]) => { if (ok.has(k) || typeof v !== 'string') return; bads.forEach(w => { if (v.includes(w)) err(`glossary: ja ${k} has 「${w}」 — write 「${use}」 (docs/glossary.md)`); }); }); });
+  // 1b. the same words in the lectures (SQL and Python): every Japanese sentence of every slide (ADR 0020)
+  { const lecJa = [], walk = (x, where) => { if (!x || typeof x !== 'object') return; if (Array.isArray(x)) { x.forEach(y => walk(y, where)); return; }
+      if (typeof x.en === 'string' && typeof x.ja === 'string') { lecJa.push([where, x.ja]); return; } Object.values(x).forEach(y => { if (typeof y !== 'function') walk(y, where); }); };
+    Object.entries((await import('../js/lectures.js')).LECTURES).forEach(([k, v]) => walk(v, k));
+    for (const f of ['lectures-py', 'lectures-py2', 'lectures-py3']) Object.values(await import(`../js/${f}.js`)).forEach(o => { if (o && typeof o === 'object' && !Array.isArray(o)) Object.entries(o).forEach(([k, v]) => walk(v, k)); });
+    rows.forEach(([use, bad, keep]) => { if (!bad) return; const ok = new Set((keep || '').split(',').map(x => x.trim()));
+      bad.split(',').map(x => x.trim()).filter(Boolean).forEach(w => lecJa.forEach(([k, v]) => { if (!ok.has('lec.' + k) && v.includes(w)) err(`glossary: lecture ${k} has 「${w}」 — write 「${use}」 (docs/glossary.md)`); })); }); }
   // 2. one name per kind of problem, in every language
   const same = [...md.matchAll(/^\| `([\w.]+)`[^|]*\| ([^|]+)\|/gm)].map(m => [m[1], [...m[2].matchAll(/`([\w.]+)`/g)].map(x => x[1])]);
   if (same.length < 3) err('glossary: the table of the names of the kinds was not read');
