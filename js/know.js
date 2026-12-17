@@ -10,6 +10,7 @@
  * Every topic belongs to the lessons where it is taught (案C: the lesson's quiz, and the 「SQLの知識」 page by topic).
  * ========================================================= */
 import { SINGLE_DATASETS } from './datasets.js';
+import { th, esc } from './i18n.js';
 
 export const KN_TOPICS = [   // [topic, its lessons]
   ['quote', ['where', 'like', 'types']],
@@ -140,3 +141,25 @@ export function knRecord(p, topic, right, total) {
   r.n++; r.ok += right; r.best = Math.max(r.best, Math.round(right / Math.max(1, total) * 100));
   return r;
 }
+
+/* ---------- 普通の問題と同じに (ADR 0030): a knowledge question shaped like a problem of the app ----------
+ * { id, kn: the question, lesson, stage: 'know', tables: [], p: {}, theme: 'demo', sql: '', dedupe } — the check test, the quick test,
+ * reviews and the battle take it like their other problems; the screens draw it from prob.kn. */
+const escV = v => Object.fromEntries(Object.entries(v || {}).map(([a, b]) => [a, esc(b)]));
+const ticks = s => String(s).replace(/`([^`]+)`/g, '<code>$1</code>');
+/** the question's words (HTML) */
+export const knQHTML = (q, lang) => ticks(th(q.key, lang, escV(q.v)));
+/** the reason (HTML) */
+export const knWhyHTML = (q, lang) => ticks(th(q.why, lang, escV(q.wv)));
+/** an option's words (HTML, SQL as code) */
+export const knOptHTML = (o, lang) => (o.c !== undefined ? `<code>${esc(o.c)}</code>` : ticks(th(o.k, lang, escV(o.v))));
+/** an option as plain text (for the class log and the teacher's lists) */
+export const knOptText = (o, lang) => (o.c !== undefined ? o.c : th(o.k, lang, o.v || {}).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/`/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
+const sigOf = q => `${q.key}|${JSON.stringify(q.v || {})}|${q.sql || ''}|${q.opts.map(o => o.c || o.k).join(',')}`;
+/** a lesson's knowledge questions as problems (none if the lesson has no topic) */
+export function knProblems(lessonKey, seed, n) {
+  const topics = topicsOfLesson(lessonKey); if (!topics.length) return [];
+  return knSet(topics, seed, n).map((q, i) => ({ id: `kn:${seed}:${lessonKey}:${i}`, kn: q, lesson: lessonKey, stage: 'know', tables: [], p: {}, theme: 'demo', sql: '', dedupe: sigOf(q), kind: 'practice' }));
+}
+/** is a picked option right? (the answer as the class log keeps it: the option's index) */
+export const knRight = (prob, pick) => !!(prob && prob.kn) && +pick === prob.kn.ans;

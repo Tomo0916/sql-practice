@@ -4077,5 +4077,12 @@ export default {
   "kn.tc.note": "Tout le monde a les mêmes questions. Le premier essai terminé compte ; ensuite on peut recommencer pour s’entraîner.",
   "kn.tc.try": "Voir les questions",
   "kn.tc.worst": "Questions les plus ratées (à revoir en classe)",
-  "kn.tc.avg": "moyenne {a}/{b}"
+  "kn.tc.avg": "moyenne {a}/{b}",
+  "ck.fmtKnow": "Notions",
+  "tc.qs.knAdd": "questions à la fin",
+  "tc.qs.knNone": "Aucune",
+  "tc.qs.knNote": "Selon les thèmes des leçons choisies. Seule la première réponse compte (pas de reprise).",
+  "tc.qs.knNoTopic": "Les leçons choisies n’ont pas encore de thème de notions.",
+  "stage.know": "Notions",
+  "qk.knRule": "Pour une question de notions, seule la première réponse compte."
 };

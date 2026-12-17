@@ -4078,5 +4078,12 @@ export default {
   "kn.tc.note": "Everyone gets the same questions. The first finished round counts; they can do it again as practice.",
   "kn.tc.try": "Try the questions",
   "kn.tc.worst": "Questions the class missed most (to go over in class)",
-  "kn.tc.avg": "average {a}/{b}"
+  "kn.tc.avg": "average {a}/{b}",
+  "ck.fmtKnow": "Knowledge",
+  "tc.qs.knAdd": "questions at the end",
+  "tc.qs.knNone": "None",
+  "tc.qs.knNote": "From the topics of the chosen lessons. Only the first answer counts (no retry).",
+  "tc.qs.knNoTopic": "The chosen lessons have no knowledge topic yet.",
+  "stage.know": "Knowledge",
+  "qk.knRule": "A knowledge question counts its first answer only."
 };

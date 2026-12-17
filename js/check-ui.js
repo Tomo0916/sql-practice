@@ -10,8 +10,10 @@ import { FORMAT_KEYS, FORMAT_MAX, LESSON_BY_KEY, randomCode } from './engine.js'
 import { CHECK_MAXES, CHECK_PRESETS, checkLessons, normCheck, encodeCheck, checkCounts, buildCheck } from './check.js';
 import { highlightSQL, problemHTML, toast, copyText, composeHTML, lessonPickHTML, lessonGroups } from './ui.js';
 import { altAnswers } from './alt.js';
+import { knOptText } from './know.js';
 
-const FMT_LABEL = { fill: 'tc.fmtFill', order1: 'tc.fmtOrder1', order2: 'tc.fmtOrder2', write: 'tc.fmtWrite' };
+const FMT_LABEL = { fill: 'tc.fmtFill', order1: 'tc.fmtOrder1', order2: 'tc.fmtOrder2', write: 'tc.fmtWrite', know: 'ck.fmtKnow' };
+const CK_ROWS = [...FORMAT_KEYS, 'know'];   // SQLの知識 too (ADR 0030)
 let ctx = null;   // { mode: 'student'|'teacher', lang(), engine(), assigned(), onStart(cfg) }
 const KEY = () => (ctx && ctx.mode === 'teacher' ? 'sqln.checkDraftT' : 'sqln.checkDraft');
 function load() {
@@ -43,8 +45,8 @@ export function currentCheck() {
 /** opts (teacher, 配信): { sendBar(ready) → html: the time limit, the note and the send button } */
 let sendBar = null;
 export function checkSetupHTML(opts) { sendBar = (opts && opts.sendBar) || null; return `<div id="ck-setup">${innerHTML()}</div>`; }
-const FMT_TONE = { fill: 's1', order1: 's2', order2: 's2', write: 's3' };
-const FMT_SEC = { fill: 40, order1: 50, order2: 60, write: 90 };
+const FMT_TONE = { fill: 's1', order1: 's2', order2: 's2', write: 's3', know: 's4' };
+const FMT_SEC = { fill: 40, order1: 50, order2: 60, write: 90, know: 25 };
 function innerHTML() {
   const d = D(), L = ctx.lang(), assigned = (ctx.assigned && ctx.assigned()) || [], teacher = ctx.mode === 'teacher';
   const cnt = checkCounts(d), n = d.lessons.length ? cnt.n : 0;
@@ -53,18 +55,18 @@ function innerHTML() {
   const s1 = lessonPickHTML({ id: 'ck', lang: L, chosen: d.lessons, groups: lessonGroups(checkLessons(), L),
     tools: assigned.length ? [{ label: `${H('ck.assigned')} <span class="muted">${assigned.length}</span>`, keys: assigned }] : [] });
   // 2. the kinds of problem, for each lesson
-  const presetOn = Object.keys(CHECK_PRESETS).find(k => FORMAT_KEYS.every(x => CHECK_PRESETS[k][x] === d.f[x])) || null;
-  const s2 = composeHTML({ act: 'ckCmp', rows: FORMAT_KEYS.map(k => ({ id: k, label: `<span class="kd ck-${FMT_TONE[k]}">${H(FMT_LABEL[k])}</span>`, text: T(FMT_LABEL[k]) })), cols: [{ id: 'n', label: H('ck.perLesson'), text: '' }],
+  const presetOn = !d.f.know && Object.keys(CHECK_PRESETS).find(k => FORMAT_KEYS.every(x => CHECK_PRESETS[k][x] === d.f[x])) || null;
+  const s2 = composeHTML({ act: 'ckCmp', rows: CK_ROWS.map(k => ({ id: k, label: `<span class="kd ck-${FMT_TONE[k]}">${H(FMT_LABEL[k])}</span>`, text: T(FMT_LABEL[k]) })), cols: [{ id: 'n', label: H('ck.perLesson'), text: '' }],
     get: k => d.f[k], max: FORMAT_MAX, lang: L, hideTotal: true,
     presets: Object.keys(CHECK_PRESETS).map(k => ({ v: k, label: H(k === 'balance' ? 'ck.p.balance' : 'tc.fmtP.' + k) })), presetAct: 'ckPreset', presetOn, note: H('ck.formatNote') });
   // 3. how many problems at most
-  const per = FORMAT_KEYS.reduce((a, k) => a + d.f[k], 0);
+  const per = CK_ROWS.reduce((a, k) => a + (d.f[k] || 0), 0);
   const s3 = `<div class="seg ck-max">${CHECK_MAXES.map(m => `<button type="button" class="seg-b ${d.max === m ? 'on' : ''}" data-ck="max" data-v="${m}" aria-pressed="${d.max === m}">${m ? H('ck.upTo', { n: m }) : H('ck.countAll')}</button>`).join('')}</div>
     <p class="ck-calc">${d.lessons.length ? H(cnt.all > cnt.n ? 'ck.calcSome' : 'ck.calcAll', { l: d.lessons.length, per, all: cnt.all, n: cnt.n }) : `<span class="muted">${H('ck.pickLesson')}</span>`}</p>`;
   const s4 = !teacher ? '' : `<div class="seg">${[[true, 'ck.sameYes'], [false, 'ck.sameNo']].map(([v, k]) => `<button type="button" class="seg-b ${d.same === v ? 'on' : ''}" data-ck="same" data-v="${v}" aria-pressed="${d.same === v}">${H(k)}</button>`).join('')}</div>
     <p class="muted small">${H(d.same ? 'ck.sameNoteR' : 'ck.diffNote')}</p>`;
   // the side: the numbers, then start / send / the link, then the problems
-  const secEach = per ? FORMAT_KEYS.reduce((a, k) => a + d.f[k] * FMT_SEC[k], 0) / per : 60, mins = n ? Math.max(1, Math.round(n * secEach / 60)) : 0;
+  const secEach = per ? CK_ROWS.reduce((a, k) => a + (d.f[k] || 0) * FMT_SEC[k], 0) / per : 60, mins = n ? Math.max(1, Math.round(n * secEach / 60)) : 0;
   const nums = `<div class="qs-nums"><div><b>${n}</b><small>${H('tc.qs.problems')}</small></div><div><b>${d.lessons.length}</b><small>${H('ck.lessonsCol')}</small></div><div><b>${n ? H('ck.min', { n: mins }) : '—'}</b><small>${H('ck.aim')}</small></div></div>`;
   const act = !teacher ? `<button type="button" class="btn btn-primary btn-lg qs-start" data-ck="start" ${n ? '' : 'disabled'}>${H('ck.start')}</button>`
     : sendBar ? sendBar(!!n) : linkHTML();
@@ -95,13 +97,14 @@ function previewHTML() {
   if (!d.lessons.length) return '';
   if (!d.same) return '';
   const cfg = cfgOf(d), items = buildCheck(ctx.engine(), cfg, cfg.seed), L = ctx.lang();
-  const short = h => { const x = String(h).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); return esc(x.length > 54 ? x.slice(0, 52) + '…' : x); };
+  const short = h => { const x = String(h).replace(/<rt>[^<]*<\/rt>/g, '').replace(/<[^>]+>/g, '').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim(); return esc(x.length > 54 ? x.slice(0, 52) + '…' : x); };
   return `<div class="qs-pv-h"><b>${H('ck.preview')} <small class="muted">(${items.length})</small></b><span class="qs-pv-btns"><button type="button" class="btn btn-ghost btn-xs" data-ck="reseed">${H('ck.newSet')}</button></span></div>
     <div class="qs-pvs">${items.map((p, i) => `<details class="qs-pv"><summary><b>Q${i + 1}</b><span class="tag st-${p.stage}">${esc(stageName(p))}</span><span class="qs-pv-t"><small class="muted">L${LESSON_BY_KEY[p.lesson].no}</small> ${short(problemHTML(p, L))}</span></summary>
-      <div class="qs-pv-b"><p class="prob-text">${problemHTML(p, L)}</p><pre class="sql">${highlightSQL(p.sql)}</pre>
-      ${altAnswers(ctx.engine(), p).map(a => `<div class="alt"><p class="alt-note">${H('alt.' + a.rule)}</p><pre class="sql">${highlightSQL(a.sql)}</pre></div>`).join('')}</div></details>`).join('')}</div>`;
+      <div class="qs-pv-b"><p class="prob-text">${problemHTML(p, L)}</p>${p.kn ? `<p class="small"><b>${H('hint.answer')}</b>: ${esc(knOptText(p.kn.opts[p.kn.ans], L))}</p>` : `<pre class="sql">${highlightSQL(p.sql)}</pre>`}
+      ${(p.kn ? [] : altAnswers(ctx.engine(), p)).map(a => `<div class="alt"><p class="alt-note">${H('alt.' + a.rule)}</p><pre class="sql">${highlightSQL(a.sql)}</pre></div>`).join('')}</div></details>`).join('')}</div>`;
 }
 export function stageName(p) {
+  if (p.kn) return T('ck.fmtKnow');
   return p.stage === 'write' ? T('tc.fmtWrite') : p.stage === 'order' ? T(p.level === 2 ? 'tc.fmtOrder2' : 'tc.fmtOrder1') : T('stage.' + p.stage);
 }
 
@@ -134,7 +137,7 @@ export function installCheckUI(c) {
         const on = ks.every(k => d.lessons.includes(k));
         d.lessons = on ? d.lessons.filter(k => !ks.includes(k)) : [...d.lessons, ...ks];
       } else if (a === 'preset' || a === 'ckPreset') d.f = Object.assign({}, CHECK_PRESETS[v]);
-      else if (a === 'step' || a === 'ckCmp') { const k = b.dataset.k || b.dataset.r; d.f[k] = Math.max(0, Math.min(FORMAT_MAX, d.f[k] + +b.dataset.d)); if (FORMAT_KEYS.every(x => !d.f[x])) d.f[k] = 1; }
+      else if (a === 'step' || a === 'ckCmp') { const k = b.dataset.k || b.dataset.r; d.f[k] = Math.max(0, Math.min(FORMAT_MAX, (d.f[k] || 0) + +b.dataset.d)); if (CK_ROWS.every(x => !d.f[x])) d.f[k] = 1; }
       else if (a === 'max') d.max = +v;
       else if (a === 'same') d.same = v === 'true';
       else if (a === 'reseed') d.seed = randomCode(4);
