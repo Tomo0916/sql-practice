@@ -4066,5 +4066,16 @@ export default {
   "sky.k.st": "Façon de jouer",
   "sky.k.tk": "Atout d’équipe",
   "sky.inBattle": "Choisis-le en rejoignant une bataille.",
-  "sky.lead": "Apprends pour gagner des ★, puis ouvre les étoiles voisines de celles déjà allumées. Chaque étoile donne quelque chose : fond, aura, titre ou atout de bataille. À toi de choisir ton chemin."
+  "sky.lead": "Apprends pour gagner des ★, puis ouvre les étoiles voisines de celles déjà allumées. Chaque étoile donne quelque chose : fond, aura, titre ou atout de bataille. À toi de choisir ton chemin.",
+  "as.type.know": "Notions SQL",
+  "kn.sent": "Envoyé par l’enseignant",
+  "kn.backSent": "Retour à l’accueil",
+  "kn.tc.gAll": "Tous les thèmes",
+  "kn.tc.gTopic": "Un thème",
+  "kn.tc.gLesson": "Selon une leçon",
+  "kn.tc.n": "Questions",
+  "kn.tc.note": "Tout le monde a les mêmes questions. Le premier essai terminé compte ; ensuite on peut recommencer pour s’entraîner.",
+  "kn.tc.try": "Voir les questions",
+  "kn.tc.worst": "Questions les plus ratées (à revoir en classe)",
+  "kn.tc.avg": "moyenne {a}/{b}"
 };

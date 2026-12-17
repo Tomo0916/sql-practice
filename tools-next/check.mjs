@@ -1005,6 +1005,22 @@ console.log('15c. Shorter joins');
   console.log(`   ${BT.QB_STYLES.length} ways to fight, ${BT.QB_TEAMSK.length} team skills`);
 }
 
+/* ---------- 38. 知識問題の配信 (ADR 0029): the same questions for the whole class; every choice gives questions ---------- */
+{
+  const A = await import('../js/assign.js'), KN = await import('../js/know.js'), LS = await import('../js/lessons.js');
+  console.log('38. knowledge questions sent (ADR 0029)');
+  if (!A.ASG_TYPES.includes('know') || !A.ASG_ICON.know) err('knowledge sent: the type is missing');
+  const refs = ['all', ...KN.KN_TOPICS.map(x => x[0]), ...LS.LESSONS.filter(l => KN.topicsOfLesson(l.key).length).map(l => 'l:' + l.key)];
+  let n = 0;
+  refs.forEach(ref => A.KN_NS.forEach(k => { const it = { id: 'q' + ref.length + k, type: 'know', ref, n: k }, a = A.knItemSet(it), b = A.knItemSet(Object.assign({}, it));
+    n++; if (a.length !== k) err(`knowledge sent: ${ref} × ${k} gives only ${a.length} questions`);
+    if (JSON.stringify(a) !== JSON.stringify(b)) err(`knowledge sent: ${ref} is not the same on every device`);
+    if (A.asgHash(it) !== '#/know/as:' + it.id) err('knowledge sent: the link is wrong'); }));
+  if (A.knNOf({ n: 7 }) !== 10 || A.knNOf({ n: 15 }) !== 15) err('knowledge sent: the number of questions is not checked');
+  if (A.knTopicsOf('nope').length || A.knTopicsOf('l:nope').length) err('knowledge sent: an unknown topic gives questions');
+  console.log(`   ${refs.length} choices × ${A.KN_NS.length} sizes (${n} sets)`);
+}
+
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
 {
   const HE = await import('../js/hero.js'), LS = await import('../js/lessons.js'), AS = await import('../js/assign.js'), I18 = await import('../js/i18n.js');

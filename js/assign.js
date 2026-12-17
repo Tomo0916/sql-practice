@@ -11,6 +11,8 @@
  *         basics | clauses | drill | practice | table | lecture | py — practice and lectures
  *         read                           — a document to read: ref = a preset (READ_PRESETS) or 'url' (+ url, title); note = the teacher's message
  *                                          start = opened, done = the student pressed "read"
+ *         know                           — SQLの知識 (know.js, ADR 0029): ref = a topic | 'all' | 'l:<lesson>', n = questions;
+ *                                          the same questions for the whole class (seeded by the item); done row d = { s, n, r: '10110' }
  *         pz                             — paiza practice: ref = a level (1–5); done when the level is cleared
  *         hero                           — an adventure goal: ref = region:<ch> | weapon:<ch>:<form> | lv:<n> | avatar (hero.js heroGoal);
  *                                          done when the student's own progress reaches it; as:<id>:try rows carry { n, m } on the way
@@ -35,10 +37,24 @@ import { pzLevel } from './pz.js';
 import { heroGoalParse, SYNTAX_OF, WEAPON_OF } from './hero.js';
 import { PAPERS, ppSetOf, ppFmtOf, ppLimitOf } from './paper.js';
 import { skLimitOf, skCount } from './skill.js';
+import { KN_TOPICS, knSet, topicsOfLesson } from './know.js';
 
-export const ASG_TYPES = ['read', 'hero', 'hr', 'pz', 'skill', 'paper', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'table', 'lecture', 'py'];
+/* ---------- SQLの知識 (ADR 0029): the same questions for the whole class ---------- */
+export const KN_NS = [5, 10, 15, 20];
+export const knNOf = it => (KN_NS.includes(+(it && it.n)) ? +it.n : 10);
+/** the topics of a knowledge item's ref ('all', a topic, 'l:<lesson>') */
+export function knTopicsOf(ref) {
+  ref = String(ref || '');
+  if (ref === 'all') return KN_TOPICS.map(x => x[0]);
+  if (ref.startsWith('l:')) return topicsOfLesson(ref.slice(2));
+  return KN_TOPICS.some(x => x[0] === ref) ? [ref] : [];
+}
+/** the questions of a knowledge item: the same on every device (seeded by the item) */
+export const knItemSet = it => knSet(knTopicsOf(it.ref), 'as:' + it.id, knNOf(it));
+
+export const ASG_TYPES = ['read', 'hero', 'hr', 'pz', 'skill', 'paper', 'rankup', 'rank', 'check', 'level', 'basics', 'clauses', 'drill', 'practice', 'know', 'table', 'lecture', 'py'];
 export const ASG_TEST = new Set(['rank', 'check', 'level', 'skill', 'paper']);
-export const ASG_ICON = { read: '📖', hero: '⚔', hr: '🟩', pz: '🪜', skill: '📊', paper: '✏', rankup: '🪜', rank: '🏅', check: '📝', level: '🎯', basics: '🧱', clauses: '🧩', drill: '⇅', practice: '🎚', table: '🗂', lecture: '📽', py: '🐍' };
+export const ASG_ICON = { read: '📖', hero: '⚔', hr: '🟩', pz: '🪜', skill: '📊', paper: '✏', rankup: '🪜', rank: '🏅', check: '📝', level: '🎯', basics: '🧱', clauses: '🧩', drill: '⇅', practice: '🎚', know: '📘', table: '🗂', lecture: '📽', py: '🐍' };
 
 /** the class's items (open and closed), newest first */
 export const asgList = k => (k && k.tasks && Array.isArray(k.tasks.items) ? k.tasks.items.slice().sort((a, b) => (b.at || 0) - (a.at || 0)) : []);
@@ -100,6 +116,7 @@ export function asgHash(it) {
     case 'clauses': return `#/clauses/${r}`;
     case 'drill': return `#/drill/${r}`;
     case 'practice': return `#/practice/${r}`;
+    case 'know': return `#/know/as:${it.id}`;
     case 'table': return `#/table/${r}`;
     case 'lecture': return `#/lecture/${r}`;
     case 'py': return `#/py/${r}/0`;
@@ -128,6 +145,7 @@ function labelCore(it, lang) {
     case 'table': return (it.tables || [it.ref]).map(t => `<b class="mono">${esc(t)}</b>`).join(' + ');
     case 'py': return PD_BY_KEY[it.ref] ? `${PD_BY_KEY[it.ref].no}. ${R('pd.t.' + it.ref)}` : esc(it.ref);
     case 'hr': return it.ref === 'mock' ? R('hr.mockH') : `${R('hr.title')} · ${R('hr.area.' + it.ref)}`;
+    case 'know': return `${R('kn.title')} · ${it.ref === 'all' ? R('kn.mix') : String(it.ref || '').startsWith('l:') ? lesson(it.ref.slice(2)) : R('kn.t.' + it.ref)} <small class="muted">(${R('as.nQ').replace('{n}', knNOf(it))})</small>`;
     case 'pz': return `${R('pz.title')} · Lv.${esc(it.ref)} ${R('pz.lv.' + it.ref)}`;
     case 'read': return it.ref === 'url' ? esc(it.title || it.url || '') : R('as.rd.' + it.ref);
     case 'hero': return heroGoalHTML(it.ref, lang);

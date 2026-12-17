@@ -4067,5 +4067,16 @@ export default {
   "sky.k.st": "Way to fight",
   "sky.k.tk": "Team skill",
   "sky.inBattle": "Choose it when you join a battle.",
-  "sky.lead": "Learn to get ★, then open stars next to the ones already lit. Each star gives something new: a background, an aura, a title or a battle skill. Choose your own way."
+  "sky.lead": "Learn to get ★, then open stars next to the ones already lit. Each star gives something new: a background, an aura, a title or a battle skill. Choose your own way.",
+  "as.type.know": "SQL knowledge",
+  "kn.sent": "Sent by your teacher",
+  "kn.backSent": "Back to home",
+  "kn.tc.gAll": "All topics",
+  "kn.tc.gTopic": "One topic",
+  "kn.tc.gLesson": "A lesson's topics",
+  "kn.tc.n": "Questions",
+  "kn.tc.note": "Everyone gets the same questions. The first finished round counts; they can do it again as practice.",
+  "kn.tc.try": "Try the questions",
+  "kn.tc.worst": "Questions the class missed most (to go over in class)",
+  "kn.tc.avg": "average {a}/{b}"
 };

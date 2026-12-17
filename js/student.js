@@ -1682,7 +1682,7 @@ function asgSync() {
     if (changed && (S.route.view === 'live' || S.route.view === 'home')) render();
   }, () => { asgSynced = null; });
 }
-const asgTodo = () => (S.klass ? asgOpen(S.klass).filter(it => (['rankup', 'read', 'hr', 'pz', 'hero'].includes(it.type) ? !(asgRec(it.id) || {}).d : !(asgRec(it.id) || {}).s)) : []);
+const asgTodo = () => (S.klass ? asgOpen(S.klass).filter(it => (['rankup', 'read', 'hr', 'pz', 'hero', 'know'].includes(it.type) ? !(asgRec(it.id) || {}).d : !(asgRec(it.id) || {}).s)) : []);
 const asgPrefix = (it, h) => { const p = h.split('/'); if (it.type === 'hr' || it.type === 'pz') return '#/' + it.type; if (it.type === 'hero') return h; return it.type === 'rank' || it.type === 'check' ? h : it.type === 'practice' || it.type === 'level' ? p.slice(0, 2).join('/') : p.slice(0, 3).join('/'); };
 /** a finished sent item (called where each kind of page ends): the record here and in the class log */
 /** rankup: one result into the tiers { beginner: { n, best, clear }, ... } */
@@ -3334,7 +3334,7 @@ function updateBanner() {
   installMap({ S, L, render, stateOf, exOk: key => !exWhyNot(key) });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
   installHero({ S, render, save, backend, toast });
-  installKnow({ S, render, save, toast, xpTopHTML: fxXpHTML });
+  installKnow({ S, render, save, toast, xpTopHTML: fxXpHTML, asgDone: (id, reason, d) => { if (!S.klass || !asgById(S.klass, id) || (asgRec(id) || {}).d) return; S.asgRun = { id, type: 'know', prefix: '#/know/as:' + id, t0: Date.now(), limit: 0 }; asgHit('know', reason, d); } });   // 知識の配信: the first finish counts, from the list or a link
   installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();
   installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });
