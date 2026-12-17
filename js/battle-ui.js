@@ -13,6 +13,8 @@ import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
 import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbProblem2, qbProblemAgain, qbCards, qbPtsRange, QB_SHORT, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, QB_PAL_PTS, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow, QB_STYLES, QB_TEAMSK, QB_FAST_WAIT, QB_PLAN_MAX, qbSkOn, qbTeamSkOn, qbMySkills, qbHintRow, qbHintsClean } from './battle.js';
 import { skyOpened } from './sky.js';
+import { knOptHTML, knOptText } from './know.js';
+import { knQuestionHTML } from './know-ui.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET , raidGim, raidWeak, raidSeal, raidHero, raidAtkAt, raidNextAtk, RAID_GIM } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
@@ -517,7 +519,17 @@ function pickHTML(b, r) {
       <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p>${pyStatHTML(b)}</section>`;
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
+/** SQLの知識 as a 選択 problem (ADR 0032): the question on the left, its answers as the battle's buttons */
+function knChoiceHTML(prob) {
+  const picked = Q.picked[prob.id], q = prob.kn;
+  return `<section class="card prob kn-prob">${knQuestionHTML(q, { pick: picked ?? null, checked: picked !== undefined, right: picked === q.ans, hide: true })}</section>
+    <section class="card qb-choices">${q.opts.map((o, i) => {
+      const cls = picked === undefined ? '' : i === q.ans ? 'right' : i === picked ? 'bad' : 'dim';
+      return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${q.fmt === 'tf' ? ['○', '×'][i] : LETTERS[i]}</span>${o.c !== undefined ? `<code>${highlightSQL(o.c)}</code>` : `<span>${knOptHTML(o, L())}</span>`}</button>`; }).join('')}
+      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === q.ans ? `<p class="qb-res ok">${H('qb.right', { n: Q.flash ? Q.flash.pts : PT().choice })}</p>` : `<p class="qb-res bad">${H('qb.wrong')}</p>`}</section>`;
+}
 function choiceHTML(prob) {
+  if (prob.kn) return knChoiceHTML(prob);
   const picked = Q.picked[prob.id], c = prob.choice, py = !!prob.py, pr = Q.pyRes[prob.id] || {}, alt = pr.st === 'ok';   // alt: another option that gives the same result (Python, checked by running)
   const right = alt ? picked : c.answer;
   return `<section class="card prob"><div class="prob-top"><span class="tag st-write">${H('qb.type.choice')}</span><span class="tag">${py ? pyTag(prob) : themeHTML(prob, L())}</span></div>
@@ -796,7 +808,7 @@ if (typeof document !== 'undefined') {
     if (el.dataset.qbPycheck !== undefined) { pyCheck(); return; }
     if (el.dataset.qbPick !== undefined && Q && Q.phase === 'solve') {
       const prob = Q.items[Q.i]; if (!prob || prob.qbType !== 'choice' || Q.picked[prob.id] !== undefined) return;
-      const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.choice.options[i];
+      const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.kn ? knOptText(prob.kn.opts[i], L()) : prob.choice.options[i];
       Q.picked[prob.id] = i;
       const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; missRun(b); Q.waitUntil = Date.now() + (skOf(b).s === 'fast' ? QB_FAST_WAIT : QB_WRONG_WAIT); log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); noteMiss(b, prob, { sql: opt }); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
       if (ok) qbAnswer(prob, true, null, opt);

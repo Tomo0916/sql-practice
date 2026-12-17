@@ -19,6 +19,7 @@ import { ALL_TABLES } from './datasets.js';
 import { capPieces } from './rank.js';
 import { PD_BY_KEY } from './pandas.js';
 import { qbPyLessons, qbPyOne } from './battle-py.js';
+import { knProblems } from './know.js';
 
 export const QB_TYPES = ['choice', 'order', 'fill', 'write'];
 /* The points of each kind: in proportion to the time a right answer takes (2026-12-04, from the classes' battles 12/1–12/4:
@@ -127,12 +128,20 @@ export function choiceTask(engine, prob, R) {
  * Problem n of a student in a battle, of one kind. seed = battle id | nickname: each student gets other problems.
  * 選択 at the lesson's 基本 level, the others at 標準. null if none could be made.
  */
+/** SQLの知識 in a battle (ADR 0032): one 選択 problem in three is a knowledge question of the lesson (when it has a topic) */
+export const QB_KN_EVERY = 3;
+export function qbKnChoice(key, seed, n) {
+  if (n % QB_KN_EVERY !== QB_KN_EVERY - 1) return null;
+  const p = knProblems(key, `QBK|${seed}|${n}`, 1)[0]; if (!p) return null;
+  return Object.assign(p, { id: `qb:${seed}:${n}:${p.id}`, kind: 'practice', test: true, qb: true, qbType: 'choice', qbN: n, stage: 'choice', choice: { options: p.kn.opts, answer: p.kn.ans } });
+}
 export function qbProblem(engine, keys, type, seed, n) {
   const R = makeRng(`qbp|${seed}|${n}|${type}`), ks = R.shuffle(qbAllLessons(keys));
   if (!ks.length || !QB_PTS[type]) return null;
   for (let a = 0; a < Math.min(ks.length * 3, 24); a++) {
     const key = ks[a % ks.length];
     if (PD_BY_KEY[key]) { const p = qbPyOne(key, type, seed, n, a); if (p) return p; continue; }   // a Python lesson (battle-py.js)
+    if (type === 'choice' && a === 0) { const k = qbKnChoice(key, seed, n); if (k) return k; }
     const lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson);
     if (!sets.length) continue;
     const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[R.int(0, sets.length - 1)], sd = `QB${seed}|${n}|${type}|${a}`;
@@ -217,6 +226,7 @@ export function qbProblem2(engine, keys, type, seed, n) {
   for (const key of ks) {
     for (let a = 0; a < 3; a++) {
       if (PD_BY_KEY[key]) { const p = qbPyOne(key, type, seed, n, a); if (p) return p; continue; }
+      if (type === 'choice' && a === 0) { const k = qbKnChoice(key, seed, n); if (k) return k; }
       const lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson); if (!sets.length) break;
       const Rk = makeRng(`qbp2|${seed}|${n}|${type}|${key}|${a}`);
       const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[Rk.int(0, sets.length - 1)], sd = `QB2${seed}|${n}|${type}|${key}|${a}`;
