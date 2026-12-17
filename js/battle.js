@@ -19,6 +19,7 @@ import { ALL_TABLES } from './datasets.js';
 import { capPieces } from './rank.js';
 import { PD_BY_KEY } from './pandas.js';
 import { qbPyLessons, qbPyOne } from './battle-py.js';
+import { knProblems } from './know.js';
 
 export const QB_TYPES = ['choice', 'order', 'fill', 'write'];
 /* The points of each kind: in proportion to the time a right answer takes (2026-12-04, from the classes' battles 12/1–12/4:
@@ -127,12 +128,20 @@ export function choiceTask(engine, prob, R) {
  * Problem n of a student in a battle, of one kind. seed = battle id | nickname: each student gets other problems.
  * 選択 at the lesson's 基本 level, the others at 標準. null if none could be made.
  */
+/** SQLの知識 in a battle (ADR 0032): one 選択 problem in three is a knowledge question of the lesson (when it has a topic) */
+export const QB_KN_EVERY = 3;
+export function qbKnChoice(key, seed, n) {
+  if (n % QB_KN_EVERY !== QB_KN_EVERY - 1) return null;
+  const p = knProblems(key, `QBK|${seed}|${n}`, 1)[0]; if (!p) return null;
+  return Object.assign(p, { id: `qb:${seed}:${n}:${p.id}`, kind: 'practice', test: true, qb: true, qbType: 'choice', qbN: n, stage: 'choice', choice: { options: p.kn.opts, answer: p.kn.ans } });
+}
 export function qbProblem(engine, keys, type, seed, n) {
   const R = makeRng(`qbp|${seed}|${n}|${type}`), ks = R.shuffle(qbAllLessons(keys));
   if (!ks.length || !QB_PTS[type]) return null;
   for (let a = 0; a < Math.min(ks.length * 3, 24); a++) {
     const key = ks[a % ks.length];
     if (PD_BY_KEY[key]) { const p = qbPyOne(key, type, seed, n, a); if (p) return p; continue; }   // a Python lesson (battle-py.js)
+    if (type === 'choice' && a === 0) { const k = qbKnChoice(key, seed, n); if (k) return k; }
     const lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson);
     if (!sets.length) continue;
     const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[R.int(0, sets.length - 1)], sd = `QB${seed}|${n}|${type}|${a}`;
@@ -217,6 +226,7 @@ export function qbProblem2(engine, keys, type, seed, n) {
   for (const key of ks) {
     for (let a = 0; a < 3; a++) {
       if (PD_BY_KEY[key]) { const p = qbPyOne(key, type, seed, n, a); if (p) return p; continue; }
+      if (type === 'choice' && a === 0) { const k = qbKnChoice(key, seed, n); if (k) return k; }
       const lesson = LESSON_BY_KEY[key], sets = engine.themesFor(lesson); if (!sets.length) break;
       const Rk = makeRng(`qbp2|${seed}|${n}|${type}|${key}|${a}`);
       const lv = bandLevel(key, type === 'choice' ? 1 : 2), ds = sets[Rk.int(0, sets.length - 1)], sd = `QB2${seed}|${n}|${type}|${key}|${a}`;
@@ -257,21 +267,21 @@ export function qbBonusOf(b) {
   const ref = Object.assign({}, QB_SPEED_REF); if (b && b.speedRef && typeof b.speedRef === 'object') QB_TYPES.forEach(k => { const v = +b.speedRef[k]; if (Number.isFinite(v) && v >= 2000 && v <= 600000) ref[k] = Math.round(v); });
   return Object.assign(on, { chMul, ref });
 }
-/** the points of one right answer x = { type, lesson, ms, streak (right answers in a row, this one included), at } → { pts, base, mul, speed, streak, last } */
+/** the points of one right answer x = { type, lesson, ms, streak (right answers in a row, this one included), at, st (the way to fight) } → { pts, base, mul, speed, streak, last } */
 export function qbPoints(b, x) {
-  const bo = qbBonusOf(b), base = b && b.tier ? qbTierPts(b, x.type, x.lesson) : qbPtsOf(b)[x.type] || 0, ch = qbChOf(x.lesson);
-  const mul = bo.ch && ch && !(b && b.tier) ? bo.chMul[ch] || 1 : 1, p = base * mul;
-  const speed = bo.speed && Number.isFinite(x.ms) ? Math.round(p * QB_SPEED_MAX * Math.max(0, 1 - x.ms / bo.ref[x.type])) : 0;
+  const bo = qbBonusOf(b), base = b && b.tier ? qbTierPts(b, x.type, x.lesson) : qbPtsOf(b)[x.type] || 0, ch = qbChOf(x.lesson), st = QB_STYLE[x.st] || QB_STYLE.base;
+  const mul = (bo.ch && ch && !(b && b.tier) ? bo.chMul[ch] || 1 : 1) * ((st.type || {})[x.type] || 1), p = base * mul;
+  const speed = bo.speed && Number.isFinite(x.ms) ? Math.round(p * QB_SPEED_MAX * (st.speed ?? 1) * Math.max(0, 1 - x.ms / bo.ref[x.type])) : 0;
   const streak = bo.streak ? ((QB_STREAK_BONUS.find(([n]) => (x.streak || 0) >= n) || [0, 0])[1]) : 0;
   const last = !!(bo.last && b.end && ((x.at >= lastFrom(b) && x.at <= b.end + 3000) || lastWas(b).some(t => x.at >= t && x.at < t + QB_LAST_MS)));   // a last minute before 「1分のばす」 keeps its ×2
   return { pts: (Math.round(p) + speed + streak) * (last ? 2 : 1), base, mul, speed, streak, last };
 }
 /** the bonuses in words (H: the screen's words, chName: a chapter's name) */
 export function qbBonusRulesHTML(b, H, chName) {
-  const bo = qbBonusOf(b), on = QB_BONUS_KEYS.filter(k => bo[k] && !(k === 'ch' && b && b.tier)); if (!on.length && !(b && b.pal)) return '';   // with difficulties the points already go by the lesson
+  const bo = qbBonusOf(b), on = QB_BONUS_KEYS.filter(k => bo[k] && !(k === 'ch' && b && b.tier)); if (!on.length && !(b && b.pal) && !qbSkOn(b)) return '';   // with difficulties the points already go by the lesson
   const e = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const muls = Object.entries(bo.chMul).filter(([, v]) => v !== 1).map(([ch, v]) => `${e(chName(ch))} ×${v}`).join(' · ');
-  return `<ul class="qb-bonus-rules">${on.map(k => `<li><b>${H('qb.bonus.' + k)}</b> ${H('qb.bonusD.' + k)}${k === 'ch' && muls ? ` <small class="muted">${muls}</small>` : ''}</li>`).join('')}${b && b.pal ? `<li><b>${H('qb.bonus.pal')}</b> ${H('qb.bonusD.pal', { n: QB_PAL_PTS })}</li>` : ''}</ul>`;
+  return `<ul class="qb-bonus-rules">${on.map(k => `<li><b>${H('qb.bonus.' + k)}</b> ${H('qb.bonusD.' + k)}${k === 'ch' && muls ? ` <small class="muted">${muls}</small>` : ''}</li>`).join('')}${b && b.pal ? `<li><b>${H('qb.bonus.pal')}</b> ${H('qb.bonusD.pal', { n: QB_PAL_PTS })}</li>` : ''}${qbSkOn(b) ? `<li><b>${H('qb.bonus.sk')}</b> ${H(qbTeamSkOn(b) ? 'qb.bonusD.skTeam' : 'qb.bonusD.sk')}</li>` : ''}</ul>`;
 }
 /** is it the last minute (the points × 2)? */
 export const qbLastMinute = (b, now) => !!(qbBonusOf(b).last && b.end && now >= lastFrom(b) && now < b.end);
@@ -284,18 +294,87 @@ const lastWas = b => (Array.isArray(b.lastWas) ? b.lastWas.filter(t => Number.is
  * Every answer of a battle in time order, once (the first right and the first wrong answer of a problem; skips), with the
  * run of right answers and the points: [{ user, n, type, lesson, ok, skip, ms, at, streak, pts }]. The teacher's answers too (先生も解く).
  */
-export function qbAnswers(b, rows) {
+export function qbAnswers(b, rows, teamOf) {
   const pre = `qb:${b.id}:`, seen = new Set(), run = new Map(), out = [], pals = qbPals(b, rows), palDone = new Set();
+  const sk = qbSkills(b, rows), stOf = u => (sk.get(u) || {}).s || 'base', tkOf = u => (sk.get(u) || {}).k || '';
+  const team = qbTeamSkOn(b) && teamOf ? u => (teamOf.has(u) ? teamOf.get(u) : null) : () => null;
+  const kept = new Set(), cheer = new Map(), pts = new Map(), rallyN = new Map();   // 慎重 used; 応援 waiting per team: [from user]; points so far; 追い上げ given per holder
   [...(rows || []).filter(a => a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)).map(qbParse).filter(Boolean),
     ...qbTp(b).map(x => ({ user: QB_TEACHER, n: x.n, type: x.type, lesson: x.lesson || '', ok: !!x.ok, skip: false, ms: Number.isFinite(x.ms) ? x.ms : null, at: x.at }))]
     .sort((x, y) => x.at - y.at).forEach(x => {
       const k = `${x.user}|${x.n}|${x.ok ? 1 : x.skip ? 2 : 0}`; if (seen.has(k)) return; seen.add(k);
-      if (!x.ok) { run.set(x.user, 0); out.push(Object.assign({}, x, { streak: 0, pts: 0 })); return; }
+      if (!pts.has(x.user)) pts.set(x.user, 0);
+      if (!x.ok) {
+        const keep = stOf(x.user) === 'calm' && !kept.has(x.user) && (run.get(x.user) || 0) > 0;   // 慎重: the first miss keeps the run of right answers
+        if (keep) kept.add(x.user); else run.set(x.user, 0);
+        out.push(Object.assign({}, x, { streak: 0, pts: 0 }, keep ? { kept: true } : {})); return;
+      }
       if (seen.has(`${x.user}|${x.n}|ok-done`)) return; seen.add(`${x.user}|${x.n}|ok-done`);
       const streak = (run.get(x.user) || 0) + 1; run.set(x.user, streak);
       const pal = pals.has(x.user) && !palDone.has(x.user); if (pal) palDone.add(x.user);   // the companion helps once: the first right answer
-      out.push(Object.assign({}, x, { streak, pts: qbPoints(b, Object.assign({}, x, { streak })).pts + (pal ? QB_PAL_PTS : 0) }, pal ? { pal: true } : {}));
+      const tm = team(x.user), extra = {};
+      let p = qbPoints(b, Object.assign({}, x, { streak, st: stOf(x.user) })).pts + (pal ? QB_PAL_PTS : 0);
+      if (tm !== null) {
+        const w = cheer.get(tm) || [], i = w.findIndex(u => u !== x.user);   // 応援: a teammate's run of 3 helps the next right answer of another
+        if (i >= 0) { extra.cheer = w[i]; w.splice(i, 1); p += QB_CHEER_PTS; }
+        const mates = [...pts].filter(([u]) => team(u) === tm), low = Math.min(...mates.map(([, v]) => v));
+        const holder = mates.map(([u]) => u).find(u => u !== x.user && tkOf(u) === 'rally' && (rallyN.get(u) || 0) < QB_RALLY_MAX);
+        if (holder && mates.length > 1 && pts.get(x.user) === low) { extra.rally = holder; rallyN.set(holder, (rallyN.get(holder) || 0) + 1); p += QB_RALLY_PTS; }   // 追い上げ: the team's lowest so far
+        if (tkOf(x.user) === 'cheer' && streak % QB_STREAK === 0) { w.push(x.user); cheer.set(tm, w.slice(-3)); } else cheer.set(tm, w);
+      }
+      pts.set(x.user, pts.get(x.user) + p);
+      out.push(Object.assign({}, x, { streak, pts: p }, pal ? { pal: true } : {}, extra));
     });
+  return out;
+}
+
+/* ---------- 戦い方とチームの技 (ADR 0028): chosen when joining; the same strength, a gain with a cost ----------
+ *   戦い方 (every battle with b.sk):  base 基本 · calm 慎重 (the first miss keeps the run; speed ×0.8) · fast 速攻 (speed ×1.2; a wrong
+ *     4択 waits 12 s) · bold 挑戦 (全部入力 ×1.2; 穴うめ ×0.8, 4択 ×0.6)
+ *   チームの技 (チーム戦 only): cheer 応援 (each run of 3: +10 to a teammate's next right answer) · plan 作戦会議 (each right answer:
+ *     1 hint for the team, up to 3; a teammate who missed a problem sees its point) · rally 追い上げ (the right answers of the team's
+ *     lowest so far +10, up to 5 times)
+ *   基本・慎重・応援 are everyone's; the others come from the star board (sky.js). The teacher turns them off (b.sk = 0). */
+// the numbers: tried on the class's 22 battles (2026-12-17, bonuses on) so that each way's class average stays within about ±3 %:
+// calm −2.8 % (it keeps runs, which helps students who miss often), fast +3.2 % (with the longer wait), bold +0.8 % (good at 全部入力 → more)
+export const QB_STYLE = { base: {}, calm: { speed: 0.8 }, fast: { speed: 1.2 }, bold: { type: { write: 1.2, fill: 0.8, choice: 0.6 } } };
+export const QB_STYLES = Object.keys(QB_STYLE);
+export const QB_TEAMSK = ['cheer', 'plan', 'rally'];
+export const QB_FREE = { st: ['base', 'calm'], tk: ['cheer'] };
+export const QB_FAST_WAIT = 12000;
+export const QB_CHEER_PTS = 10, QB_RALLY_PTS = 10, QB_RALLY_MAX = 5, QB_PLAN_MAX = 3;
+export const qbSkOn = b => !!(b && b.sk);
+export const qbTeamSkOn = b => qbSkOn(b) && b.mode === 'team';
+/** the skills a student may choose (progress: the stars opened) */
+export const qbMySkills = opened => ({ st: QB_STYLES.filter(s => QB_FREE.st.includes(s) || opened.has('st.' + s)), tk: QB_TEAMSK.filter(k => QB_FREE.tk.includes(k) || opened.has('tk.' + k)) });
+const SK_RE = /^join:sk:([a-z]{2,5})\.([a-z]{0,5})(?::([a-z0-9.]{1,24}))?$/;
+/** the students' skills: user → { s, k } (a battle with b.sk; what was written when joining, checked) */
+export function qbSkills(b, rows) {
+  const out = new Map(); if (!qbSkOn(b)) return out;
+  (rows || []).forEach(a => { const m = a && a.problem_id === `qb:${b.id}:join` && SK_RE.exec(String(a.reason || '')); if (m && !out.has(a.user_id)) out.set(a.user_id, { s: QB_STYLE[m[1]] && m[1] !== 'base' ? m[1] : 'base', k: qbTeamSkOn(b) && QB_TEAMSK.includes(m[2]) ? m[2] : '' }); });
+  return out;
+}
+/** 作戦会議: the hints each team has now (team → n): + 1 for each right answer of a holder (up to 3 kept), − 1 for each one used */
+export function qbHints(b, rows, teamOf) {
+  const out = new Map(); if (!qbTeamSkOn(b) || !teamOf) return out;
+  const sk = qbSkills(b, rows), use = [];
+  (rows || []).forEach(a => { if (a && a.problem_id === `qb:${b.id}:hint` && teamOf.has(a.user_id)) use.push({ t: teamOf.get(a.user_id), at: Date.parse(a.created_at) || 0, use: true }); });
+  const got = qbAnswers(b, rows).filter(x => x.ok && (sk.get(x.user) || {}).k === 'plan' && teamOf.has(x.user)).map(x => ({ t: teamOf.get(x.user), at: x.at }));
+  [...got, ...use].sort((x, y) => x.at - y.at || (x.use ? 1 : -1)).forEach(e => { const n = out.get(e.t) || 0; out.set(e.t, e.use ? Math.max(0, n - 1) : Math.min(QB_PLAN_MAX, n + 1)); });
+  return out;
+}
+/** the hints that came over the network, checked: { team: n } */
+export function qbHintsClean(h) {
+  const out = {}; if (!h || typeof h !== 'object') return out;
+  Object.entries(h).forEach(([t, n]) => { if (/^\d$/.test(t) && +t < QB_TEAM_COLORS.length && Number.isFinite(+n)) out[t] = Math.max(0, Math.min(QB_PLAN_MAX, Math.floor(+n))); });
+  return out;
+}
+/** used a hint of the team (作戦会議) */
+export const qbHintRow = (bid, n) => ({ problem_id: `qb:${bid}:hint`, lesson: 'battle', stage: 'review', ok: true, reason: `hint:${Number.isInteger(n) ? n : 0}`, sql: null });
+/** the team of each student (チーム戦): user → team, from the class (nickname → team in b.assign) */
+export function qbTeamOf(b, members) {
+  const out = new Map(); if (!b || b.mode !== 'team' || !b.assign) return out;
+  (members || []).forEach(m => { const t = b.assign[m.nickname]; if (Number.isInteger(t)) out.set(m.user_id, t); });
   return out;
 }
 
@@ -342,12 +421,14 @@ export function qbTeacherPts(b) {
 export const isQbRow = a => /^qb:/.test((a && a.problem_id) || '');
 /** a student opened the battle (taking part, with or without points) */
 /** 参加する (the companion that comes along, 仲間モンスター ADR 0026, in the reason) */
-export const qbJoinRow = (bid, pal) => ({ problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason: typeof pal === 'string' && /^[a-z0-9.]{1,24}$/.test(pal) ? `join:pal:${pal}` : 'join', sql: null });
+export const qbJoinRow = (bid, pal, sk) => { const p = typeof pal === 'string' && /^[a-z0-9.]{1,24}$/.test(pal) ? pal : '';
+  const reason = sk && QB_STYLE[sk.s] ? `join:sk:${sk.s}.${QB_TEAMSK.includes(sk.k) ? sk.k : ''}${p ? ':' + p : ''}` : p ? `join:pal:${p}` : 'join';
+  return { problem_id: `qb:${bid}:join`, lesson: 'battle', stage: 'review', ok: true, reason, sql: null }; };
 export const QB_PAL_PTS = 10;   // a companion's help: the first right answer of a student who came with one (a battle with b.pal)
 /** the students who came with a companion: user → its look */
 export function qbPals(b, rows) {
   const out = new Map(); if (!b || !b.pal) return out;
-  (rows || []).forEach(a => { const m = a && a.problem_id === `qb:${b.id}:join` && /^join:pal:([a-z0-9.]{1,24})$/.exec(String(a.reason || '')); if (m && !out.has(a.user_id)) out.set(a.user_id, m[1]); });
+  (rows || []).forEach(a => { const m = a && a.problem_id === `qb:${b.id}:join` && /^join:(?:pal|sk:[a-z]{2,5}\.[a-z]{0,5}):([a-z0-9.]{1,24})$/.exec(String(a.reason || '')); if (m && !out.has(a.user_id)) out.set(a.user_id, m[1]); });
   return out;
 }
 /** Python is ready on this student's device (a battle with Python): the teacher counts them before the start */
@@ -370,11 +451,11 @@ export function qbParse(a) {
  * Each student's points in one battle, from the class log: user → { pts, ok, tried, by: { kind: right answers }, last }.
  * Points come from the kind of each right answer (one per problem), not from anything written by the student.
  */
-export function qbScores(rows, battle, pts) {
+export function qbScores(rows, battle, pts, teamOf) {
   const b = typeof battle === 'string' ? { id: battle, pts } : battle, pre = `qb:${b.id}:`, out = new Map(), tried = new Set();
   const get = u => { let s = out.get(u); if (!s) out.set(u, s = { pts: 0, ok: 0, tried: 0, by: {}, last: 0 }); return s; };
   (rows || []).forEach(a => { if (a && typeof a.problem_id === 'string' && a.problem_id.startsWith(pre)) get(a.user_id); });   // taking part (join too)
-  qbAnswers(Object.assign({}, b, { tplay: false }), rows).forEach(x => {
+  qbAnswers(Object.assign({}, b, { tplay: false }), rows, teamOf).forEach(x => {
     if (x.skip) return;
     const s = get(x.user), k = x.user + '|' + x.n;
     if (!tried.has(k)) { tried.add(k); s.tried++; }
@@ -388,7 +469,7 @@ export function qbScores(rows, battle, pts) {
  * Ties: more right answers first, then the one who got there first.
  */
 export function qbResults(battle, rows, members) {
-  const nick = new Map((members || []).map(m => [m.user_id, m.nickname])), sc = qbScores(rows, battle);
+  const nick = new Map((members || []).map(m => [m.user_id, m.nickname])), sc = qbScores(rows, battle, undefined, qbTeamOf(battle, members));
   const people = [...sc].filter(([u]) => nick.has(u)).map(([u, s]) => {
     const n = nick.get(u), tm = battle.mode === 'team' && battle.assign && Number.isInteger(battle.assign[n]) ? battle.assign[n] : -1;
     return Object.assign({ nick: n, user: u, t: tm }, s);
@@ -446,10 +527,11 @@ export function qbAchieve(ach, b, nick, tookPart) {
 export const QB_HIDE_MS = 60000;   // "the last minute is a secret": the board is hidden for the last 60 s, until the results
 export const qbHidden = (b, now) => !!(b && b.hideLast && b.state === 'run' && now >= b.end - QB_HIDE_MS);
 /** what is sent: the teams' averages (or everyone's points), or only "hidden" */
-export function qbLivePayload(b, res, now) {
-  if (qbHidden(b, now)) return { bid: b.id, hidden: true };
+export function qbLivePayload(b, res, now, hints) {
+  const h = hints && hints.size ? { hints: Object.fromEntries(hints) } : {};   // 作戦会議 (ADR 0028): sent in the secret last minute too
+  if (qbHidden(b, now)) return Object.assign({ bid: b.id, hidden: true }, h);
   const tc = res.teacher ? { teacher: res.teacher.pts } : {};
-  return Object.assign(b.mode === 'team' ? { bid: b.id, teams: res.teams.map(x => ({ t: x.t, avg: x.avg, n: x.n })) } : { bid: b.id, people: res.people.slice(0, 60).map(x => [x.nick, x.pts]) }, tc);
+  return Object.assign(b.mode === 'team' ? { bid: b.id, teams: res.teams.map(x => ({ t: x.t, avg: x.avg, n: x.n })) } : { bid: b.id, people: res.people.slice(0, 60).map(x => [x.nick, x.pts]) }, tc, h);
 }
 /** a board that came over the network, checked: null if it is not one */
 export function qbLiveClean(p, bid) {
@@ -473,9 +555,9 @@ export const QB_STREAK = 3;   // this many right answers in a row is shown (3連
  * The latest right answers, newest first: [{ nick, type, pts, t (team or -1), streak (right answers in a row, if ≥ QB_STREAK, else 0), at }].
  * name(user) → the name shown ('' = 匿名); halve(at) → true while the damage is halved (a ボス戦's guard).
  */
-export function qbFeed(b, rows, name, halve, max = QB_FEED_N) {
+export function qbFeed(b, rows, name, halve, max = QB_FEED_N, teamOf) {
   const out = [];
-  qbAnswers(b, rows).forEach(x => {
+  qbAnswers(b, rows, teamOf).forEach(x => {
     if (!x.ok) return;
     const nk = name(x.user); if (nk === null || nk === undefined) return;
     const tm = b.mode === 'team' && b.assign && Number.isInteger(b.assign[nk]) ? b.assign[nk] : -1;

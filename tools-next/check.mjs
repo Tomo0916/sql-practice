@@ -961,7 +961,8 @@ console.log('15c. Shorter joins');
       if (q.key === 'kn.q.quoteWhere' && !/= '[^']+'$/.test(q.opts[q.ans].c)) err('knowledge: the right WHERE for a text value must quote the value');
       if (q.key === 'kn.q.isNull' && !/IS NULL$/.test(q.opts[q.ans].c)) err('knowledge: the right NULL test must be IS NULL');
       if (q.key === 'kn.q.between' && !(q.v.x >= q.v.a && q.v.x <= q.v.b && q.ans === 0)) err('knowledge: BETWEEN takes both ends');
-      if (q.fmt === 'spot' && !/^(Intermediate|[A-Z][^ ]*|'[^']+'|WHERE .*|= NULL)$/.test(q.opts[q.ans].c) && !/^WHERE|^'/.test(q.opts[q.ans].c)) err(`knowledge: the wrong piece of ${q.why} looks odd: ${q.opts[q.ans].c}`); });
+      const SPOT_OK = { 'kn.w.commaFrom': /,$/, 'kn.w.commaTable': /,$/, 'kn.w.spotHaving': /^HAVING /, 'kn.w.spotLimit': /^LIMIT /, 'kn.w.descPlace': /^DESC$/, 'kn.w.insertCount': /^\('[^']*'\)$/ };   // ADR 0033
+      if (q.fmt === 'spot' && (SPOT_OK[q.why] ? !SPOT_OK[q.why].test(q.opts[q.ans].c) : !/^(Intermediate|[A-Z][^ ]*|'[^']+'|WHERE .*|= NULL)$/.test(q.opts[q.ans].c) && !/^WHERE|^'/.test(q.opts[q.ans].c))) err(`knowledge: the wrong piece of ${q.why} looks odd: ${q.opts[q.ans].c}`); });
   }
   K.KN_FMTS.forEach(f => { if (!fmts.has(f)) err(`knowledge: no question of the form ${f}`); });
   for (const k of keys) for (const l of langs) if (!dict[l][k]) err(`knowledge: no ${l} text for ${k}`);
@@ -999,7 +1000,8 @@ console.log('15c. Shorter joins');
   // every star can be reached from the centre; every star gives a look that exists
   const seen = new Set([SK.SKY_START]), todo = [SK.SKY_START]; while (todo.length) SK.neighbours(todo.pop()).forEach(x => { if (!seen.has(x)) { seen.add(x); todo.push(x); } });
   if (seen.size !== ids.length) err('star board: some stars cannot be reached: ' + ids.filter(x => !seen.has(x)).join(','));
-  ids.forEach(id => { const r = SK.rewardOf(id); const ok = r.k === 'bg' ? HE.STAR_BACKS.some(b => b[0] === r.v) : r.k === 'au' ? HE.AURAS.some(a => a[0] === r.v) : r.k === 't' && HE.STAR_TITLES.includes(r.v); if (!ok) err('star board: the star ' + id + ' gives nothing'); });
+  const BT = await import('../js/battle.js');
+  ids.forEach(id => { const r = SK.rewardOf(id); const ok = r.k === 'st' ? BT.QB_STYLES.includes(r.v) && !BT.QB_FREE.st.includes(r.v) : r.k === 'tk' ? BT.QB_TEAMSK.includes(r.v) && !BT.QB_FREE.tk.includes(r.v) : r.k === 'bg' ? HE.STAR_BACKS.some(b => b[0] === r.v) : r.k === 'au' ? HE.AURAS.some(a => a[0] === r.v) : r.k === 't' && HE.STAR_TITLES.includes(r.v); if (!ok) err('star board: the star ' + id + ' gives nothing'); });
   if (SK.SKY_EDGES.some(([a, b]) => !SK.skyNode(a) || !SK.skyNode(b))) err('star board: a line goes to no star');
   // ★: Lv − 1, lessons cleared, days with all missions; spent by the stars opened
   const p = { solved: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['z' + i, 1])), lessons: { a: { done: 1 }, b: { done: 1 }, c: {} }, xpx: { 'ms:1:all': 50, 'ms:2:glow': 20 } };
@@ -1016,6 +1018,125 @@ console.log('15c. Shorter joins');
   if (HE.heroClean({ au: '<x>' }).au !== '' || HE.heroClean({ au: 'ice', bg: 'sakura' }).bg !== 'sakura' || !HE.titlesOf(HE.heroOf({ sky: { 't.traveler': 1 } })).some(t => t.id === 's_traveler')) err('star board: the class copy or the titles are wrong');
   if (JSON.stringify(ST.mergeProgress({ sky: { 'au.glow': 5 } }, { sky: { 'au.glow': 3, 'bg.dawn': 4 } }).sky) !== JSON.stringify({ 'au.glow': 3, 'bg.dawn': 4 })) err('star board: two devices do not merge the stars');
   console.log(`   ${ids.length} stars, ${SK.SKY_EDGES.length} lines, ★ to open them all: ${SK.SKY_NODES.reduce((t, n) => t + n.cost, 0)}`);
+}
+
+/* ---------- 37. 戦い方とチームの技 (段階4-4b, ADR 0028): the same strength; team skills from the class log; the board gives the rest ---------- */
+{
+  const BT = await import('../js/battle.js'), SK = await import('../js/sky.js');
+  console.log('37. ways to fight and team skills (ADR 0028)');
+  const t0 = Date.parse('2026-12-01T00:00:00Z'); let i = 0;
+  const row = (u, n, ok, type = 'choice', ms = 5000) => ({ user_id: u, problem_id: 'qb:x1:' + n, ok, reason: `${type}:select:${ms}`, created_at: new Date(t0 + (++i) * 1000).toISOString() });
+  const join = (u, sk, pal) => Object.assign(BT.qbJoinRow('x1', pal, sk), { user_id: u, created_at: new Date(t0).toISOString() });
+  const b = { id: 'x1', mode: 'team', sk: 1, pal: 1, assign: { A: 0, B: 0, C: 1 }, bonus: { streak: true, speed: true } }, mem = ['A', 'B', 'C'].map(x => ({ user_id: x, nickname: x }));
+  const rows = [join('A', { s: 'calm', k: 'cheer' }), join('B', { s: 'bold', k: 'rally' }, 'cpu'), join('C', { s: 'fast', k: 'plan' }),
+    row('A', 1, true), row('A', 2, true), row('A', 3, false), row('A', 3, true), row('B', 1, false), row('B', 1, true, 'write'), row('A', 4, true), row('C', 1, true),
+    { user_id: 'C', problem_id: 'qb:x1:hint', ok: true, reason: 'hint:1', created_at: new Date(t0 + 99000).toISOString() }];
+  if (rows.some(r => (r.reason || '').length > 40)) err('skills: a join row is longer than the class log allows (40)');
+  const tm = BT.qbTeamOf(b, mem), ans = BT.qbAnswers(b, rows, tm), g = (u, n) => ans.find(x => x.user === u && x.n === n && x.ok);
+  if (!ans.some(x => x.kept) || g('A', 3).streak !== 3) err('skills: 慎重 does not keep the run of right answers after the first miss');
+  if (g('B', 1).cheer !== 'A' || g('A', 4).rally !== 'B') err('skills: 応援 or 追い上げ did not help the teammate');
+  if (g('C', 1).cheer || g('C', 1).rally) err('skills: a team skill helped another team');
+  if (BT.qbPals(b, rows).get('B') !== 'cpu') err('skills: the companion is lost when the skills are written too');
+  if ([...BT.qbHints(b, rows, tm)].join() !== '1,0') err('skills: 作戦会議 hints are not counted right');
+  // the same student, no skills: the same points as before (old battles and b.sk = 0 do not change)
+  const off = Object.assign({}, b, { sk: 0, pal: 0 }), plain = BT.qbAnswers(off, rows, tm).filter(x => x.ok).map(x => x.pts).join(), none = BT.qbAnswers(off, rows.filter(r => !/join/.test(r.problem_id))).filter(x => x.ok).map(x => x.pts).join();
+  if (plain !== none) err('skills: a battle without skills is scored differently');
+  if (BT.qbSkills({ id: 'x1', mode: 'solo', sk: 1 }, rows).get('A').k !== '') err('skills: a team skill works outside a team battle');
+  if (BT.qbSkills(b, [Object.assign(join('Z', { s: 'calm', k: 'cheer' }), { reason: 'join:sk:god.cheer' })]).get('Z').s !== 'base') err('skills: an unknown way to fight was accepted');
+  // the gain and the cost: a right answer of each kind, slow and fast
+  const pts = (st, type, ms) => BT.qbPoints(b, { type, lesson: 'select', ms, streak: 1, at: 0, st }).pts;
+  if (!(pts('fast', 'choice', 1000) > pts('base', 'choice', 1000) && pts('calm', 'choice', 1000) < pts('base', 'choice', 1000) && pts('bold', 'write', 60000) > pts('base', 'write', 60000) && pts('bold', 'choice', 60000) < pts('base', 'choice', 60000))) err('skills: a way to fight has no gain or no cost');
+  // the board: base, calm, cheer for all; the others from their stars
+  const none2 = BT.qbMySkills(SK.skyOpened({})), all = BT.qbMySkills(SK.skyOpened({ sky: { 'st.fast': 1, 'st.bold': 1, 'tk.plan': 1, 'tk.rally': 1 } }));
+  if (none2.st.join() !== 'base,calm' || none2.tk.join() !== 'cheer' || all.st.length !== 4 || all.tk.length !== 3) err('skills: the skills a student may choose are wrong');
+  if (JSON.stringify(BT.qbHintsClean({ 0: 2, 1: 99, x: 1, 9: 1 })) !== '{"0":2,"1":3}') err('skills: the hints over the network are not checked');
+  console.log(`   ${BT.QB_STYLES.length} ways to fight, ${BT.QB_TEAMSK.length} team skills`);
+}
+
+/* ---------- 38. 知識問題の配信 (ADR 0029): the same questions for the whole class; every choice gives questions ---------- */
+{
+  const A = await import('../js/assign.js'), KN = await import('../js/know.js'), LS = await import('../js/lessons.js');
+  console.log('38. knowledge questions sent (ADR 0029)');
+  if (!A.ASG_TYPES.includes('know') || !A.ASG_ICON.know) err('knowledge sent: the type is missing');
+  const refs = ['all', ...KN.KN_TOPICS.map(x => x[0]), ...LS.LESSONS.filter(l => KN.topicsOfLesson(l.key).length).map(l => 'l:' + l.key)];
+  let n = 0;
+  refs.forEach(ref => A.KN_NS.forEach(k => { const it = { id: 'q' + ref.length + k, type: 'know', ref, n: k }, a = A.knItemSet(it), b = A.knItemSet(Object.assign({}, it));
+    n++; if (a.length !== k) err(`knowledge sent: ${ref} × ${k} gives only ${a.length} questions`);
+    if (JSON.stringify(a) !== JSON.stringify(b)) err(`knowledge sent: ${ref} is not the same on every device`);
+    if (A.asgHash(it) !== '#/know/as:' + it.id) err('knowledge sent: the link is wrong'); }));
+  if (A.knNOf({ n: 7 }) !== 10 || A.knNOf({ n: 15 }) !== 15) err('knowledge sent: the number of questions is not checked');
+  if (A.knTopicsOf('nope').length || A.knTopicsOf('l:nope').length) err('knowledge sent: an unknown topic gives questions');
+  console.log(`   ${refs.length} choices × ${A.KN_NS.length} sizes (${n} sets)`);
+}
+
+/* ---------- 39. 知識問題 in the check test and the quick test (ADR 0030) ---------- */
+{
+  const CK = await import('../js/check.js'), QK = await import('../js/quick.js'), KN = await import('../js/know.js'), EN = await import('../js/engine.js');
+  console.log('39. knowledge questions in the check and quick tests (ADR 0030)');
+  const old = 'where.orderby~1111~10~ABCD';
+  if (CK.encodeCheck(CK.decodeCheck(old)) !== old) err('knowledge tests: an older check-test code changed');
+  const code = 'where.orderby~10002~0~ABCD', cfg = CK.decodeCheck(code);
+  if (!cfg || cfg.f.know !== 2 || CK.encodeCheck(cfg) !== code) err('knowledge tests: the fifth digit of a check-test code is lost');
+  if (CK.checkCounts(cfg).all !== 2 + 2 * 2) err('knowledge tests: the count of a check test with knowledge is wrong: ' + CK.checkCounts(cfg).all);
+  const only = CK.decodeCheck('where.joins~00003~0~ABCD');
+  if (!only || CK.checkCounts(only).all !== 3) err('knowledge tests: a knowledge-only check test counts SQL problems or a lesson without topics');
+  const ps = KN.knProblems('where', 'S1', 3), ps2 = KN.knProblems('where', 'S1', 3);
+  if (ps.length !== 3 || JSON.stringify(ps) !== JSON.stringify(ps2) || ps.some(p => p.stage !== 'know' || !p.kn || p.sql !== '' || !Array.isArray(p.tables))) err('knowledge tests: the problems are not the same or not shaped like problems');
+  if (KN.knProblems('joins', 'S1', 3).length) err('knowledge tests: a lesson without topics gives questions');
+  if (!KN.knRight(ps[0], ps[0].kn.ans) || KN.knRight(ps[0], (ps[0].kn.ans + 1) % ps[0].kn.opts.length)) err('knowledge tests: the answer check is wrong');
+  const sl = QK.knSlots(['where', 'joins', 'orderby'], 5);
+  if (sl.length !== 5 || sl.some(x => x.st !== 'know' || x.k === 'joins') || new Set(sl.map(x => x.k + x.i)).size !== 5) err('knowledge tests: the quick test slots are wrong');
+  if (QK.knPool('where', 'S').length < 5 || QK.knPool('where', 'S').some(p => !p.test)) err('knowledge tests: the quick test pool is wrong');
+  const q = QK.newQuick({ seed: 'S', slots: sl, limit: 5 }, Date.now());
+  if (q.slots.filter(x => x.st === 'know').length !== 5) err('knowledge tests: a new quick test drops the knowledge slots');
+  // lessons share topics: the same question is not in one test twice (the check test, the quick test)
+  const many = KN.KN_TOPICS.flatMap(x => x[1]).filter((k, i, a) => a.indexOf(k) === i), seen = new Set(), all = [];
+  many.forEach(k => all.push(...KN.knProblems(k, 'D|' + k, 3, seen)));
+  if (new Set(all.map(p => KN.knSig(p.kn))).size !== all.length) err('knowledge tests: the same question twice in one test');
+  const qs = QK.knSlots(many, 20, 'S'), sigs = qs.map(x => QK.knPool(x.k, 'S')[x.i].dedupe);
+  if (qs.length !== 20 || new Set(sigs).size !== 20) err('knowledge tests: the quick test has the same question twice');
+  console.log('   codes, counts, problems, slots, no question twice');
+}
+
+/* ---------- 40. 知識問題 in the review and the battle (ADR 0032) ---------- */
+{
+  const KN = await import('../js/know.js'), BT = await import('../js/battle.js'), ST = await import('../js/store.js');
+  console.log('40. knowledge questions in the review and the battle (ADR 0032)');
+  const q = KN.knProblems('where', 'R1', 1)[0].kn, q2 = KN.knProblems('orderby', 'R2', 1)[0].kn, p = {}, t0 = Date.parse('2026-12-17T10:00:00');
+  KN.knMissAdd(p, q, t0); KN.knMissAdd(p, q, t0 + 5); KN.knMissAdd(p, q2, t0);
+  if (p.knMiss.length !== 2) err('knowledge review: the same question is kept twice');
+  if (KN.knMissDue(p, t0 + 3600e3).length || KN.knMissDue(p, t0 + 86400e3).length !== 2) err('knowledge review: a missed question is not waiting from the next day');
+  KN.knMissDone(p, q, true, t0 + 86400e3); KN.knMissDone(p, q2, false, t0 + 86400e3);
+  if (p.knMiss.length !== 1 || KN.knMissDue(p, t0 + 86400e3 + 3600e3).length) err('knowledge review: a right answer does not take it away, or a wrong one is not moved to the next day');
+  const rp = KN.knReviewProblem(p.knMiss[0]);
+  if (!rp.kn || rp.kind !== 'review' || !rp.knMiss || !rp.lesson || rp.id.length > 80) err('knowledge review: the review problem is wrong');
+  for (let i = 0; i < 30; i++) KN.knMissAdd(p, KN.knProblems('where', 'M' + i, 1)[0].kn, t0 + i);
+  if (p.knMiss.length > KN.KN_MISS_MAX) err('knowledge review: more than ' + KN.KN_MISS_MAX + ' kept');
+  const m = ST.mergeProgress({ knMiss: [{ q, at: 1, due: 2 }] }, { knMiss: [{ q, at: 5, due: 9 }, { q: q2, at: 3, due: 4 }] }).knMiss;
+  if (m.length !== 2 || m.find(x => x.q.key === q.key && x.at === 5) === undefined) err('knowledge review: two devices do not merge');
+  // the battle: every third 選択 of a lesson with a topic; the same problem again from its seed; none for other kinds or lessons without topics
+  const ks = [0, 1, 2, 3, 4, 5].map(n => BT.qbKnChoice('where', 'b1|aki', n));
+  if (ks.filter(Boolean).length !== 2 || !ks[2] || ks[2].qbType !== 'choice' || ks[2].choice.answer !== ks[2].kn.ans || ks[2].stage !== 'choice') err('knowledge battle: the 選択 knowledge problems are wrong');
+  if (JSON.stringify(BT.qbKnChoice('where', 'b1|aki', 2)) !== JSON.stringify(ks[2])) err('knowledge battle: not the same problem again');
+  if (BT.qbKnChoice('joins', 'b1|aki', 2)) err('knowledge battle: a lesson without topics gave one');
+  console.log('   review queue, merge, battle');
+}
+
+/* ---------- 41. 間違いやすい知識問題 (ADR 0033): run them for real — the right SQL runs, the wrong piece really breaks the SQL ---------- */
+{
+  const KN = await import('../js/know.js');
+  console.log('41. knowledge questions run for real (ADR 0033)');
+  const run = q => { try { eng.runUser(q); return true; } catch (e) { return false; } };
+  const BREAKS = ['kn.w.commaFrom', 'kn.w.commaTable', 'kn.w.spotHaving', 'kn.w.spotLimit', 'kn.w.descPlace', 'kn.w.insertCount'];
+  let n = 0;
+  for (const [tp] of KN.KN_TOPICS) for (const q of KN.knSet([tp], 'RUN' + tp, 40)) {
+    const right = q.opts[q.ans] && q.opts[q.ans].c;
+    if (q.fmt === 'choice' && right && (/^SELECT .* FROM /.test(right) || /^(INSERT|UPDATE|DELETE) /.test(right))) { n++; if (!run(right)) err(`knowledge: the right answer of ${q.key} does not run: ${right}`); }
+    if (q.fmt === 'choice' && right && /^(WHERE|GROUP BY|ORDER BY) /.test(right) && q.v && q.v.t) { n++; if (!run(`SELECT * FROM ${q.v.t} ${right};`)) err(`knowledge: the right answer of ${q.key} does not run: ${right}`); }
+    if (q.fmt === 'choice' && ['kn.q.twoCols', 'kn.q.insertRight', 'kn.q.updateRight', 'kn.q.top3', 'kn.q.havingRight'].includes(q.key)) q.opts.forEach((o, i) => { if (i === q.ans || !/^(SELECT|INSERT|UPDATE)/.test(o.c)) return; n++; if (run(o.c) && q.key !== 'kn.q.twoCols') err(`knowledge: a wrong answer of ${q.key} runs: ${o.c}`); });
+    if (q.fmt === 'spot' && BREAKS.includes(q.why)) { n++; if (run(q.opts.map(o => o.c).join(' '))) err(`knowledge: the SQL of ${q.why} runs, but it should be wrong`); }
+  }
+  console.log(`   ${n} SQL run`);
 }
 
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */
