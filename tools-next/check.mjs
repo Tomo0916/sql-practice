@@ -952,7 +952,8 @@ console.log('15c. Shorter joins');
   // every star can be reached from the centre; every star gives a look that exists
   const seen = new Set([SK.SKY_START]), todo = [SK.SKY_START]; while (todo.length) SK.neighbours(todo.pop()).forEach(x => { if (!seen.has(x)) { seen.add(x); todo.push(x); } });
   if (seen.size !== ids.length) err('star board: some stars cannot be reached: ' + ids.filter(x => !seen.has(x)).join(','));
-  ids.forEach(id => { const r = SK.rewardOf(id); const ok = r.k === 'bg' ? HE.STAR_BACKS.some(b => b[0] === r.v) : r.k === 'au' ? HE.AURAS.some(a => a[0] === r.v) : r.k === 't' && HE.STAR_TITLES.includes(r.v); if (!ok) err('star board: the star ' + id + ' gives nothing'); });
+  const BT = await import('../js/battle.js');
+  ids.forEach(id => { const r = SK.rewardOf(id); const ok = r.k === 'st' ? BT.QB_STYLES.includes(r.v) && !BT.QB_FREE.st.includes(r.v) : r.k === 'tk' ? BT.QB_TEAMSK.includes(r.v) && !BT.QB_FREE.tk.includes(r.v) : r.k === 'bg' ? HE.STAR_BACKS.some(b => b[0] === r.v) : r.k === 'au' ? HE.AURAS.some(a => a[0] === r.v) : r.k === 't' && HE.STAR_TITLES.includes(r.v); if (!ok) err('star board: the star ' + id + ' gives nothing'); });
   if (SK.SKY_EDGES.some(([a, b]) => !SK.skyNode(a) || !SK.skyNode(b))) err('star board: a line goes to no star');
   // ★: Lv − 1, lessons cleared, days with all missions; spent by the stars opened
   const p = { solved: Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['z' + i, 1])), lessons: { a: { done: 1 }, b: { done: 1 }, c: {} }, xpx: { 'ms:1:all': 50, 'ms:2:glow': 20 } };
@@ -969,6 +970,39 @@ console.log('15c. Shorter joins');
   if (HE.heroClean({ au: '<x>' }).au !== '' || HE.heroClean({ au: 'ice', bg: 'sakura' }).bg !== 'sakura' || !HE.titlesOf(HE.heroOf({ sky: { 't.traveler': 1 } })).some(t => t.id === 's_traveler')) err('star board: the class copy or the titles are wrong');
   if (JSON.stringify(ST.mergeProgress({ sky: { 'au.glow': 5 } }, { sky: { 'au.glow': 3, 'bg.dawn': 4 } }).sky) !== JSON.stringify({ 'au.glow': 3, 'bg.dawn': 4 })) err('star board: two devices do not merge the stars');
   console.log(`   ${ids.length} stars, ${SK.SKY_EDGES.length} lines, ★ to open them all: ${SK.SKY_NODES.reduce((t, n) => t + n.cost, 0)}`);
+}
+
+/* ---------- 37. 戦い方とチームの技 (段階4-4b, ADR 0028): the same strength; team skills from the class log; the board gives the rest ---------- */
+{
+  const BT = await import('../js/battle.js'), SK = await import('../js/sky.js');
+  console.log('37. ways to fight and team skills (ADR 0028)');
+  const t0 = Date.parse('2026-12-01T00:00:00Z'); let i = 0;
+  const row = (u, n, ok, type = 'choice', ms = 5000) => ({ user_id: u, problem_id: 'qb:x1:' + n, ok, reason: `${type}:select:${ms}`, created_at: new Date(t0 + (++i) * 1000).toISOString() });
+  const join = (u, sk, pal) => Object.assign(BT.qbJoinRow('x1', pal, sk), { user_id: u, created_at: new Date(t0).toISOString() });
+  const b = { id: 'x1', mode: 'team', sk: 1, pal: 1, assign: { A: 0, B: 0, C: 1 }, bonus: { streak: true, speed: true } }, mem = ['A', 'B', 'C'].map(x => ({ user_id: x, nickname: x }));
+  const rows = [join('A', { s: 'calm', k: 'cheer' }), join('B', { s: 'bold', k: 'rally' }, 'cpu'), join('C', { s: 'fast', k: 'plan' }),
+    row('A', 1, true), row('A', 2, true), row('A', 3, false), row('A', 3, true), row('B', 1, false), row('B', 1, true, 'write'), row('A', 4, true), row('C', 1, true),
+    { user_id: 'C', problem_id: 'qb:x1:hint', ok: true, reason: 'hint:1', created_at: new Date(t0 + 99000).toISOString() }];
+  if (rows.some(r => (r.reason || '').length > 40)) err('skills: a join row is longer than the class log allows (40)');
+  const tm = BT.qbTeamOf(b, mem), ans = BT.qbAnswers(b, rows, tm), g = (u, n) => ans.find(x => x.user === u && x.n === n && x.ok);
+  if (!ans.some(x => x.kept) || g('A', 3).streak !== 3) err('skills: 慎重 does not keep the run of right answers after the first miss');
+  if (g('B', 1).cheer !== 'A' || g('A', 4).rally !== 'B') err('skills: 応援 or 追い上げ did not help the teammate');
+  if (g('C', 1).cheer || g('C', 1).rally) err('skills: a team skill helped another team');
+  if (BT.qbPals(b, rows).get('B') !== 'cpu') err('skills: the companion is lost when the skills are written too');
+  if ([...BT.qbHints(b, rows, tm)].join() !== '1,0') err('skills: 作戦会議 hints are not counted right');
+  // the same student, no skills: the same points as before (old battles and b.sk = 0 do not change)
+  const off = Object.assign({}, b, { sk: 0, pal: 0 }), plain = BT.qbAnswers(off, rows, tm).filter(x => x.ok).map(x => x.pts).join(), none = BT.qbAnswers(off, rows.filter(r => !/join/.test(r.problem_id))).filter(x => x.ok).map(x => x.pts).join();
+  if (plain !== none) err('skills: a battle without skills is scored differently');
+  if (BT.qbSkills({ id: 'x1', mode: 'solo', sk: 1 }, rows).get('A').k !== '') err('skills: a team skill works outside a team battle');
+  if (BT.qbSkills(b, [Object.assign(join('Z', { s: 'calm', k: 'cheer' }), { reason: 'join:sk:god.cheer' })]).get('Z').s !== 'base') err('skills: an unknown way to fight was accepted');
+  // the gain and the cost: a right answer of each kind, slow and fast
+  const pts = (st, type, ms) => BT.qbPoints(b, { type, lesson: 'select', ms, streak: 1, at: 0, st }).pts;
+  if (!(pts('fast', 'choice', 1000) > pts('base', 'choice', 1000) && pts('calm', 'choice', 1000) < pts('base', 'choice', 1000) && pts('bold', 'write', 60000) > pts('base', 'write', 60000) && pts('bold', 'choice', 60000) < pts('base', 'choice', 60000))) err('skills: a way to fight has no gain or no cost');
+  // the board: base, calm, cheer for all; the others from their stars
+  const none2 = BT.qbMySkills(SK.skyOpened({})), all = BT.qbMySkills(SK.skyOpened({ sky: { 'st.fast': 1, 'st.bold': 1, 'tk.plan': 1, 'tk.rally': 1 } }));
+  if (none2.st.join() !== 'base,calm' || none2.tk.join() !== 'cheer' || all.st.length !== 4 || all.tk.length !== 3) err('skills: the skills a student may choose are wrong');
+  if (JSON.stringify(BT.qbHintsClean({ 0: 2, 1: 99, x: 1, 9: 1 })) !== '{"0":2,"1":3}') err('skills: the hints over the network are not checked');
+  console.log(`   ${BT.QB_STYLES.length} ways to fight, ${BT.QB_TEAMSK.length} team skills`);
 }
 
 /* ---------- 15i. adventure goals sent by the teacher (配信「冒険の課題」): how far, from the progress itself ---------- */

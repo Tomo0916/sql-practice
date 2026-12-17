@@ -73,8 +73,11 @@ const auraOf = p => { const me = p.hero || {}; return me.au && skyIdsOf(p).inclu
 const REWARD_ICON = (id, size = 6) => { const r = rewardOf(id);
   if (r.k === 'bg') { const b = ALL_BACKS.find(x => x[0] === r.v) || []; return `<rect x="${-size / 2}" y="${-size / 2}" width="${size}" height="${size}" rx="1.2" fill="${b[2] || '#fff'}"/><rect x="${-size / 2}" y="0" width="${size}" height="${size / 2}" rx=".6" fill="${b[3] || '#ccc'}"/>`; }
   if (r.k === 'au') { const a = AURAS.find(x => x[0] === r.v) || []; return `<circle r="${size / 2}" fill="${a[1] || '#fff'}" opacity=".55"/><circle r="${size / 4}" fill="${a[1] || '#fff'}"/>`; }
+  if (r.k === 'st' || r.k === 'tk') return `<g class="sky-sk">${(SK_ICONS[r.v] || I.sword).replace('<svg ', `<svg x="${-size / 2}" y="${-size / 2}" width="${size}" height="${size}" `)}</g>`;   // a battle skill (ADR 0028): its line icon
   const k = size / 2; return `<path d="M0 ${-k} L${k * .3} ${-k * .3} L${k} ${-k * .3} L${k * .45} ${k * .15} L${k * .65} ${k} L0 ${k * .5} L${-k * .65} ${k} L${-k * .45} ${k * .15} L${-k} ${-k * .3} L${-k * .3} ${-k * .3}Z" fill="#ffd23f"/>`; };
-const rewardName = id => { const r = rewardOf(id); return T(r.k === 'bg' ? 'hero.bg.' + r.v : r.k === 'au' ? 'hero.au.' + r.v : 'hero.t.' + r.v); };
+const SK_ICONS = { fast: I.bolt, bold: I.fire, plan: I.chat, rally: I.chart };
+const isSk = r => r.k === 'st' || r.k === 'tk';
+const rewardName = id => { const r = rewardOf(id); return T(r.k === 'bg' ? 'hero.bg.' + r.v : r.k === 'au' ? 'hero.au.' + r.v : isSk(r) ? 'qb.sk.' + r.v : 'hero.t.' + r.v); };
 export function skyHTML() {
   const p = C.S.progress, st = starsOf(p), op = skyOpened(p), sel = skyNode(C.S.skySel) ? C.S.skySel : null;
   const lines = SKY_EDGES.map(([a, b]) => { const A = skyNode(a).xy, B = skyNode(b).xy, lit = op.has(a) && op.has(b), half = op.has(a) || op.has(b);
@@ -89,9 +92,9 @@ export function skyHTML() {
     const prev = Object.assign({}, heroPublic(p), r.k === 'bg' ? { bg: r.v } : r.k === 'au' ? { au: r.v } : {});
     const need = n.need ? (n.need.lv ? T('sky.need.lv', { n: n.need.lv }) : n.need.lessons ? T('sky.need.lessons', { n: n.need.lessons }) : T('sky.need.bosses', { n: n.need.bosses })) : '';
     const using = r.k === 'bg' ? me.bg === r.v : r.k === 'au' ? me.au === r.v : me.t === 's_' + r.v;
-    panel = `<div class="sky-sel"><span class="sky-prev">${r.k === 't' ? `<span class="sky-ttl">${H('hero.t.' + r.v)}</span>` : heroSVG(prev, 96)}</span>
-      <div><small class="muted">${H('sky.k.' + r.k)}</small><h2>${esc(rewardName(sel))}</h2>
-      ${why === 'open' ? `<p class="ok-txt">${I.check} ${H('sky.opened')}</p>${using ? `<p class="muted small">${H('sky.using')}</p>` : `<button class="btn btn-primary" data-hero-do="skyUse" data-id="${sel}">${H('sky.use')}</button>`}`
+    panel = `<div class="sky-sel"><span class="sky-prev">${r.k === 't' ? `<span class="sky-ttl">${H('hero.t.' + r.v)}</span>` : isSk(r) ? `<span class="sky-ttl sky-ski">${SK_ICONS[r.v]}</span>` : heroSVG(prev, 96)}</span>
+      <div><small class="muted">${H('sky.k.' + r.k)}</small><h2>${esc(rewardName(sel))}</h2>${isSk(r) ? `<p class="small">${H('qb.skD.' + r.v)}</p>` : ''}
+      ${why === 'open' ? `<p class="ok-txt">${I.check} ${H('sky.opened')}</p>${isSk(r) ? `<p class="muted small">${H('sky.inBattle')}</p>` : using ? `<p class="muted small">${H('sky.using')}</p>` : `<button class="btn btn-primary" data-hero-do="skyUse" data-id="${sel}">${H('sky.use')}</button>`}`
         : why === '' ? `<button class="btn btn-primary btn-lg" data-hero-do="skyOpen" data-id="${sel}">${H('sky.open', { n: n.cost })}</button>`
         : `<p class="muted">${why === 'far' ? H('sky.far') : why === 'locked' ? esc(need) : H('sky.short', { n: n.cost - st.left })}</p>`}
       ${need && why !== 'open' && why !== 'locked' ? `<p class="muted small">${I.lock || ''} ${esc(need)}</p>` : ''}</div></div>`;
@@ -459,7 +462,7 @@ if (typeof document !== 'undefined') {
     if (d === 'boxDel') { const box = boxOf(), x = box[+b.dataset.i]; if (!x || !confirm(T('hero.boxDelConfirm'))) return; box.splice(+b.dataset.i, 1); C.save(); return C.render(); }
     if (d === 'cancel') { if (dirty() && !confirm(T('hero.cancelConfirm'))) { e.preventDefault(); return; } resetEd(); draftDel(); return; }
     if (d === 'skySel') { C.S.skySel = b.dataset.id; return C.render(); }
-    if (d === 'skyOpen') { const id = b.dataset.id; if (skyOpen(C.S.progress, id)) { const r = rewardOf(id), me = rec(); if (r.k === 'bg') me.bg = r.v; else if (r.k === 'au') me.au = r.v; else me.t = 's_' + r.v; me.at = Date.now(); C.save(); heroSync(); C.toast(T('sky.got', { what: rewardName(id) })); } return C.render(); }
+    if (d === 'skyOpen') { const id = b.dataset.id; if (skyOpen(C.S.progress, id)) { const r = rewardOf(id), me = rec(); if (isSk(r)) { C.S.progress.qbSk = Object.assign({}, C.S.progress.qbSk, { [r.k === 'st' ? 's' : 'k']: r.v }); } else if (r.k === 'bg') me.bg = r.v; else if (r.k === 'au') me.au = r.v; else me.t = 's_' + r.v; me.at = Date.now(); C.save(); heroSync(); C.toast(T('sky.got', { what: rewardName(id) })); } return C.render(); }
     if (d === 'skyUse') { const r = rewardOf(b.dataset.id), me = rec(); if (r.k === 'bg') me.bg = r.v; else if (r.k === 'au') me.au = r.v; else me.t = 's_' + r.v; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'au') { const me = rec(); me.au = b.dataset.au || ''; me.at = Date.now(); C.save(); heroSync(); return C.render(); }
     if (d === 'pal') { const me = rec(); me.pal = b.dataset.pal === 'none' ? 'none' : b.dataset.pal; me.at = Date.now(); C.save(); heroSync(); return C.render(); }

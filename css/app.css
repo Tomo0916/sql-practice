@@ -3298,3 +3298,24 @@ body.focus .rpg-msg.soft { inset: 70px 16px auto auto; place-items: start end; }
 .hero-backs .hb.star small { color: #ffe27a; }
 .hero-auras .hb.au { background: var(--surface); }
 .hero-auras .hb.more { display: grid; place-items: center; text-decoration: none; color: #c99a00; font-weight: 800; }
+/* ---------- 段階4-4b 戦い方とチームの技 (ADR 0028) ---------- */
+.qb-skills { margin: 14px 0 6px; text-align: left; }
+.qb-skills h3 { font-size: .95rem; margin: 10px 0 6px; }
+.qb-sk-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.qb-sk { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; row-gap: 2px; align-items: center; text-align: left; padding: 10px 12px; border: 2px solid var(--line); border-radius: 12px; background: var(--surface); color: inherit; cursor: pointer; font: inherit; }
+.qb-sk .qb-sk-i { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2, rgba(127,127,127,.12)); }
+.qb-sk .qb-sk-i svg { width: 18px; height: 18px; }
+.qb-sk small { grid-column: 2; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.qb-sk .qb-sk-lock { display: flex; gap: 4px; align-items: center; color: #b58500; }
+.qb-sk .qb-sk-lock svg { width: 12px; height: 12px; }
+.qb-sk.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.qb-sk.on .qb-sk-i { background: var(--accent); color: #fff; }
+.qb-sk:disabled { opacity: .55; cursor: default; }
+.qb-sk:not(:disabled):hover { border-color: var(--accent); }
+.qb-sk-mine { display: inline-flex; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,.12)); font-weight: 700; }
+.qb-sk-mine svg { width: 16px; height: 16px; }
+.qb-hint-ask { margin: 8px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.qb-hint { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.qb-hint b { display: flex; gap: 6px; align-items: center; } .qb-hint b svg { width: 16px; height: 16px; }
+.sky-sk { color: #ffe27a; } .sky-sk svg { overflow: visible; }
+.sky-ski { display: grid; place-items: center; color: #ffe27a; } .sky-ski svg { width: 48px; height: 48px; }
