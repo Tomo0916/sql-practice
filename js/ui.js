@@ -6,6 +6,7 @@ import { LESSON_BY_KEY } from './engine.js';
 import { joinView, MORE_AGG, CHAPTERS } from './lessons.js';
 import { PD_BY_KEY } from './pandas.js';
 import { FEATURES } from './features.js';
+import { knQHTML } from './know.js';
 
 /* ---------- icons ---------- */
 const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -203,6 +204,7 @@ export function listHTML(parts, lang) {
 }
 /** Problem statement as HTML (code chips for names/values, translated order and function words). */
 export function problemHTML(prob, lang) {
+  if (prob.kn) return knQHTML(prob.kn, lang) + (prob.kn.sql && prob.kn.fmt !== 'mark' ? ` <code class="kn-inline">${esc(prob.kn.sql)}</code>` : prob.kn.fmt === 'mark' ? ` <code class="kn-inline">${esc(prob.kn.sql)}</code>` : prob.kn.fmt === 'spot' ? ` <code class="kn-inline">${esc(prob.kn.opts.map(o => o.c).join(' '))}</code>` : '');   // SQLの知識 as a problem (ADR 0030)
   if (prob.qKey) return th(prob.qKey, lang) + (prob.ppWrong ? `<code class="pp-wrong">${esc(prob.ppWrong)}</code>` : '');   // a question with its own text (a paper test, paper.js)
   const lesson = LESSON_BY_KEY[prob.lesson];
   const p = prob.p;

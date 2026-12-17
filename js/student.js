@@ -68,8 +68,8 @@ import { monOf, monSVG, monKey, monStars, dexAdd, dexCount, MON_IDS, MON_GUIDE_I
 import { getMode, nightPage } from './ui.js';
 import { xpTotal, xpLedger } from './xp.js';
 import { msCount, msChoose, msState, MS_XP, MS_ALL_XP } from './mission.js';
-import { installKnow, knowHTML } from './know-ui.js';
-import { topicsOfLesson } from './know.js';
+import { installKnow, knowHTML, knAnswersHTML, knQuestionHTML } from './know-ui.js';
+import { topicsOfLesson, knRight, knOptText, knWhyHTML, knMissAdd, knMissDone, knMissDue, knReviewProblem } from './know.js';
 import { raidSkin, raidSVG, raidSkinKey } from './raid.js';
 
 const S = {
@@ -143,6 +143,7 @@ const withEx = (st, key) => (!st.done && exDone(S.progress, key) ? Object.assign
 const stateOf = lesson => withEx(lessonState(inRound(lesson.key) ? { solved: roundMap() } : S.progress, problemsOf(lesson)), lesson.key);
 const ownStateOf = lesson => withEx(lessonState(S.progress, problemsOf(lesson)), lesson.key);
 function stageLabelH(p) {
+  if (p.kn) return H('ck.fmtKnow');
   if (p.stage === 'demo') return H('stage.demo');
   if (p.stage === 'fill') return H('stage.fill');
   if (p.stage === 'order') return p.of > 1 && p.wn ? H('stage.orderN', { n: p.wn }) : H('stage.order');
@@ -650,6 +651,7 @@ function startDrill(key) {
   }
   S.session = { kind: 'drill', key, items, i: 0, done: {}, streak: 0, best: 0 };
 }
+const KN_REVIEW = 3;   // knowledge questions in one review round
 function startSession(kind) {
   if (kind === 'drill') return startDrill(S.route.key);
   const day = todayCode();
@@ -657,6 +659,7 @@ function startSession(kind) {
   if (kind === 'review') {   // by pattern: what is waiting today, each in the format of its step
     const n = (S.rvRound = (S.rvRound || 0) + 1);
     const items = patPick(S.progress, today(), S.engine).map(x => Object.assign(patProblem(S.engine, x.lesson, x.topic, x.st, `rv|${day}|${n}|${x.key}`), { fresh: !x.st }));
+    items.push(...knMissDue(S.progress).slice(0, KN_REVIEW).map(knReviewProblem));   // SQLの知識 missed before (ADR 0032)
     S.session = { kind, items, i: 0, done: {}, moves: {} };
     return;
   } else {
@@ -1242,7 +1245,7 @@ function patBoxHTML(prob) {
   return `<div class="rv-pat"><small class="muted">${H('rv.pattern')}${prob.fresh ? ` <b class="tag">${H('rv.new')}</b>` : ''}</small><b>${patNameHTML(prob.lesson, prob.topic)}</b>${ladderOf(lesson).length > 1 ? ladderHTML(lesson, prob.step) : ''}</div>`;
 }
 /** patterns waiting today (those due, and new ones up to one round) */
-function reviewCount() { const w = patWaiting(S.progress, today(), S.engine); return w.due.length + Math.min(w.fresh.length, REVIEW_N); }
+function reviewCount() { const w = patWaiting(S.progress, today(), S.engine); return w.due.length + Math.min(w.fresh.length, REVIEW_N) + Math.min(knMissDue(S.progress).length, KN_REVIEW); }   // + SQLの知識 missed before (ADR 0032)
 const daysText = due => { const d = Math.round((due - today()) / 86400000); return d <= 1 ? H('rv.tomorrow') : H('rv.inDays', { n: d }); };
 function reviewDoneHTML(ses) {
   const ok = Object.values(ses.done).filter(Boolean).length, more = reviewCount();
@@ -1419,11 +1422,11 @@ function checkResultHTML(ses) {
       ${by.map(x => `<div class="ck-by-row"><span><span class="lesson-num">${x.l.no}</span>${lessonTitleHTML(x.l, L())}</span><span class="ck-by-bar"><i style="width:${Math.round(x.ok / x.n * 100)}%"></i></span><b>${x.ok} / ${x.n}</b></div>`).join('')}</section>
     <section class="ck-review"><h2>${H('ck.review')}</h2>
       ${ses.items.map((p, i) => { const mine = ses.ans[p.id]; return `<details class="card ck-item" ${ses.done[p.id] === true ? '' : 'open'}>
-        <summary>${mark(ses.done[p.id])}<b>Q${i + 1}</b><span class="tag st-${p.stage}">${stageLabelH(p)}</span><span class="muted small">Lesson ${LESSON_BY_KEY[p.lesson].no} · ${esc(themeName(p, L()))}</span></summary>
+        <summary>${mark(ses.done[p.id])}<b>Q${i + 1}</b><span class="tag st-${p.stage}">${stageLabelH(p)}</span><span class="muted small">Lesson ${LESSON_BY_KEY[p.lesson].no} · ${p.kn ? H('kn.t.' + p.kn.topic) : esc(themeName(p, L()))}</span></summary>
         <p class="prob-text">${problemHTML(p, L())}</p>
-        <div class="ck-ans"><span class="muted small">${H('ck.yours')}</span>${mine ? `<pre class="sql">${highlightSQL(mine)}</pre>` : `<p class="muted">${H('ck.noAnswer')}</p>`}</div>
+        ${p.kn ? knReviewHTML(p, mine, ses.done[p.id] === true) : `<div class="ck-ans"><span class="muted small">${H('ck.yours')}</span>${mine ? `<pre class="sql">${highlightSQL(mine)}</pre>` : `<p class="muted">${H('ck.noAnswer')}</p>`}</div>
         <div class="ck-ans"><span class="muted small">${H('hint.answer')}</span><pre class="sql">${highlightSQL(p.sql)}</pre></div>
-        ${altsHTML(p)}</details>`; }).join('')}</section>
+        ${altsHTML(p)}`}</details>`; }).join('')}</section>
   </main>`;
 }
 
@@ -1482,13 +1485,18 @@ function qState() {
 const qLast = () => { const st = Store.get(QKEY_ST, null); return st && st.id && st.q && Array.isArray(st.q.slots) && S.klass && st.c === S.klass.id ? st : null; };
 /** keep the student's last answer to a problem (shown next to the model answer when the test is over) */
 function qAnswer(n, sql) { const st = qState(); if (!st.id) return; st.ans[n] = String(sql || '').slice(0, 2000); Store.set(QKEY_ST, st); }
+/** a knowledge question looked back at (ADR 0030): your answer, the right one, the reason */
+function knReviewHTML(p, mine, ok) {
+  return `${ok ? '' : `<div class="ck-ans"><span class="muted small">${H('ck.yours')}</span>${mine ? `<p class="kn-rv wrong">${esc(mine)}</p>` : `<p class="muted">${H('ck.noAnswer')}</p>`}</div>`}
+    <div class="ck-ans"><span class="muted small">${H('hint.answer')}</span><p class="kn-rv">${esc(knOptText(p.kn.opts[p.kn.ans], L()))}</p></div><p class="small why">${knWhyHTML(p.kn, L())}</p>`;
+}
 /** the answers to look back at: ○ / ×, the student's own last answer, and the model answer */
 function qReviewHTML(items, st) {
   return `<section class="ck-review"><h2>${H('ck.review')}</h2>${items.map((p, i) => { const ok = !!st.done[p.qn], mine = (st.ans || {})[p.qn];
     return `<details class="card ck-item" ${ok ? '' : 'open'}><summary>${ok ? '<b class="ck-m ok">○</b>' : '<b class="ck-m bad">×</b>'}<b>Q${i + 1}</b><span class="tag st-${p.stage}">${stageLabelH(p)}</span></summary>
       <p class="prob-text">${p.py ? pyDescHTML(p, L()) : problemHTML(p, L())}</p>
-      ${ok ? '' : `<div class="ck-ans qk-mine"><span class="muted small">${H('qk.yourAnswer')}</span>${mine ? `<pre class="sql wrong">${(p.py ? highlightPy : highlightSQL)(mine)}</pre>` : `<p class="muted small">${H('qk.noAnswer')}</p>`}</div>`}
-      <div class="ck-ans"><span class="muted small">${H('hint.answer')}</span><pre class="sql">${p.py ? highlightPy(p.code) : highlightSQL(p.sql)}</pre></div></details>`; }).join('')}</section>`;
+      ${p.kn ? knReviewHTML(p, mine, ok) : `${ok ? '' : `<div class="ck-ans qk-mine"><span class="muted small">${H('qk.yourAnswer')}</span>${mine ? `<pre class="sql wrong">${(p.py ? highlightPy : highlightSQL)(mine)}</pre>` : `<p class="muted small">${H('qk.noAnswer')}</p>`}</div>`}
+      <div class="ck-ans"><span class="muted small">${H('hint.answer')}</span><pre class="sql">${p.py ? highlightPy(p.code) : highlightSQL(p.sql)}</pre></div>`}</details>`; }).join('')}</section>`;
 }
 /** the teacher has ended the test: the student's result and the answers */
 function quickEndedHTML(st) {
@@ -1601,7 +1609,7 @@ function quickViewHTML() {
   if (FX_VIEWS && !prob.py) return fxPageHTML({ cc: `var(--c-${lesson.ch})`, close: '#/', prob, small: fxSmall(lesson), title: `⚡ ${H('qk.title')}`,
     steps: fxStepsHTML(items.map(p => ({ href: `#/quick/${p.qn}`, label: p.qn + 1, title: `Q${p.qn + 1}`, on: p.id === prob.id, cls: `${p.id === prob.id ? 'on' : ''} ${qDone(p) ? 'solved' : q.once && qTried(p) ? 'missed' : ''}` }))),
     meta: `${q.end ? `<b class="qk-left" data-qk-clock>${qClockHTML()}</b>` : ''}${q.once ? `<b class="qk-need">🎯 ${H('lv.testTitle')}</b>` : `<b class="qk-need ${ok >= pass ? 'ok' : ''}">${ok >= pass ? '✓ ' + H('qk.passTitle') : H('qk.toPass', { n: pass - ok })}</b>`}`,
-    info: `${q.once ? '' : `<p class="qk-rule small">${qRuleHTML(q)}</p>`}<p class="muted small">${H(q.once ? 'qk.lvRule' : 'qk.rule')}</p>` });
+    info: `${q.once ? '' : `<p class="qk-rule small">${qRuleHTML(q)}</p>`}<p class="muted small">${H(q.once ? 'qk.lvRule' : prob.kn ? 'qk.knRule' : 'qk.rule')}</p>` });
   return `<main class="wrap">
     <div class="session-head">
       <h1>⚡ ${H('qk.title')}</h1>
@@ -1682,7 +1690,7 @@ function asgSync() {
     if (changed && (S.route.view === 'live' || S.route.view === 'home')) render();
   }, () => { asgSynced = null; });
 }
-const asgTodo = () => (S.klass ? asgOpen(S.klass).filter(it => (['rankup', 'read', 'hr', 'pz', 'hero'].includes(it.type) ? !(asgRec(it.id) || {}).d : !(asgRec(it.id) || {}).s)) : []);
+const asgTodo = () => (S.klass ? asgOpen(S.klass).filter(it => (['rankup', 'read', 'hr', 'pz', 'hero', 'know'].includes(it.type) ? !(asgRec(it.id) || {}).d : !(asgRec(it.id) || {}).s)) : []);
 const asgPrefix = (it, h) => { const p = h.split('/'); if (it.type === 'hr' || it.type === 'pz') return '#/' + it.type; if (it.type === 'hero') return h; return it.type === 'rank' || it.type === 'check' ? h : it.type === 'practice' || it.type === 'level' ? p.slice(0, 2).join('/') : p.slice(0, 3).join('/'); };
 /** a finished sent item (called where each kind of page ends): the record here and in the class log */
 /** rankup: one result into the tiers { beginner: { n, best, clear }, ... } */
@@ -2055,6 +2063,7 @@ function workspaceHTML(prob) {
 }
 /** the problem: what to do, its tables (and for a lesson's example, the steps) */
 function wsProbHTML(prob) {
+  if (prob.kn) return `<section class="card prob kn-prob">${knQuestionHTML(prob.kn, knSt(prob))}</section>`;
   return `<section class="card prob">
       <div class="prob-top">
         <span class="tag st-${prob.stage}">${stageLabelH(prob)}</span>
@@ -2076,7 +2085,7 @@ function wsWorkHTML(prob) {
   return `${solvedBoxHTML(prob)}
     <div id="ws-stage">${stageHTML(prob)}</div>
     <div id="ws-fb">${feedbackHTML(prob)}</div>
-    <div id="ws-res">${isQuiz(prob) ? '' : resultsHTML(prob)}</div>`;
+    <div id="ws-res">${isQuiz(prob) || prob.kn ? '' : resultsHTML(prob)}</div>`;
 }
 /** other correct answers (別解): a closed box under an answer; withModel adds the model answer first */
 /** JOIN lessons: the shorter ways to write it, on an example of the lesson (customers and orders, not one of the student's problems) */
@@ -2107,6 +2116,7 @@ function altsHTML(prob, withModel, mine) {
 }
 /** coming back to a solved problem: the answer that was right, and “solve it again” */
 function solvedBoxHTML(prob) {
+  if (prob.kn) return '';
   if (!isSolved(prob.id) || S.runs[prob.id] || S.redoing.has(prob.id)) return '';
   const a = S.progress.answers[prob.id];
   const body = !a ? `<p class="muted small">${H('mine.noAnswer')}</p>` : isQuiz(prob) ? `<p class="quiz-ans">${prob.p.choices ? choiceHTML(prob, a.sql, L()) : esc(a.sql)}</p>` : `<pre class="sql">${highlightSQL(a.sql)}</pre>`;
@@ -2207,7 +2217,24 @@ function answerVisible(prob) {
   if (pol === 'solved') return isSolved(prob.id);
   return isSolved(prob.id) || (S.progress.wrong[prob.id] || 0) >= 2;
 }
+/* ---------- SQLの知識 as a problem (ADR 0030): pick, then check; one answer (a test does not show the right one until the end) ---------- */
+const knSt = prob => { const run = S.runs[prob.id], pick = run && run.knPick !== undefined ? run.knPick : ((S.knPick || {})[prob.id] ?? null);
+  return { pick, checked: !!(run && run.grade), right: !!(run && run.grade && run.grade.ok), hide: !!prob.test }; };
+function knStageHTML(prob) {
+  const st = knSt(prob);
+  return `<section class="card kn-card kn-in">${knAnswersHTML(prob.kn, st, 'data-act="knPick"')}
+      <div class="actions"><span class="hint-key">${H('kn.enter')}</span><button class="btn btn-primary btn-run" data-act="knCheck" ${st.pick === null || st.checked ? 'disabled' : ''}>${I.check}${H('kn.check')}</button></div></section>`;
+}
+function knCheck() {
+  const c = current(); if (!c || !c.prob.kn || S.runs[c.prob.id]) return;
+  const pick = (S.knPick || {})[c.prob.id]; if (pick === undefined || pick === null) return;
+  const ok = knRight(c.prob, pick), text = knOptText(c.prob.kn.opts[pick], L());
+  record(c.prob, ok, { grade: ok ? { ok: true } : { ok: false, reason: 'answer' }, dx: [], knPick: pick, sql: text }, text);
+  if (!S.runs[c.prob.id]) S.runs[c.prob.id] = { grade: ok ? { ok: true } : { ok: false, reason: 'answer' }, dx: [], knPick: pick, sql: text };
+  render();
+}
 function stageHTML(prob) {
+  if (prob.kn) return knStageHTML(prob);
   if (isQuiz(prob)) return quizHTML(prob);
   if (prob.stage === 'fill') return fillHTML(prob);
   if (prob.stage === 'order') return orderHTML(prob);
@@ -2360,6 +2387,11 @@ function feedbackHTML(prob) {
   const run = S.runs[prob.id];
   if (!run) return '';
   if (prob.qb) return qbFeedbackHTML(prob, run);
+  if (prob.kn) { const ok = !!(run.grade && run.grade.ok);   // SQLの知識 (ADR 0030): a test says right or not; elsewhere the reason too; one answer, then on
+    let next = '';
+    if (S.route.view === 'quick') { const n = qNext(prob); next = n ? `<a class="btn btn-ok fb-next" href="#/quick/${n.qn}">${H('btn.next')}${I.next}</a>` : `<a class="btn btn-ok fb-next" href="#/quick/done">${H('qk.finish')}${I.next}</a>`; }
+    else if (S.route.view === 'session') next = `<button class="btn btn-ok fb-next" data-act="sessionNext">${H('btn.next')}${I.next}</button>`;
+    return `<div class="fb ${ok ? 'ok' : 'bad'}" role="status"><div class="fb-icon">${ok ? I.check : '!'}</div><div class="fb-body"><h3>${H(ok ? 'kn.ok' : 'kn.bad')}</h3>${prob.test ? '' : `<p>${knWhyHTML(prob.kn, L())}</p>`}</div>${next}</div>`; }
   if (run.dismissed && !(run.grade && run.grade.ok)) return '';   // 問題画面 v2: the sheet was closed to fix the answer   // the quiz battle: no hints either
   if (prob.rank) return run.grade && run.grade.ok ? `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('rk.ok')}</h3></div></div>`
     : prob.typed && run.error ? `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H('rk.errSub')}</p></div></div>`
@@ -2482,7 +2514,7 @@ function refresh(parts) {
   }
   if (parts.includes('hints')) { const h = document.querySelector('#ws-stage .hints'); if (h) { const open = [...h.querySelectorAll('details')].map(d => d.open); h.outerHTML = hintsHTML(prob); document.querySelectorAll('#ws-stage .hints details').forEach((d, i) => { if (open[i] && !d.dataset.locked) d.open = true; }); } }
   if (parts.includes('fb')) put('ws-fb', feedbackHTML(prob));
-  if (parts.includes('res') && !isQuiz(prob)) put('ws-res', resultsHTML(prob));
+  if (parts.includes('res') && !isQuiz(prob) && !prob.kn) put('ws-res', resultsHTML(prob));
   if (parts.includes('side') && document.querySelector('.fx-top')) {   // a v2 page: its top bar (steps, XP, clock) and the notes above the problem
     const v = S.route.view, f = v === 'lesson' ? lessonHTML : v === 'session' ? sessionHTML : v === 'quick' ? quickViewHTML : v === 'live' ? liveViewHTML : null;
     if (f) { const was = S.fxOn, tmp = document.createElement('div'); tmp.innerHTML = f(); S.fxOn = was; ['.fx-top', '.fx-info'].forEach(sel => { const o = document.querySelector(sel), n = tmp.querySelector(sel); if (o && n) o.replaceWith(n); }); }
@@ -2542,12 +2574,13 @@ function record(prob, ok, run, sql) {
   if (!empty) { S.combo = ok ? (S.combo || 0) + 1 : 0; S.justRan = prob.id; S.okAt = ok ? Date.now() : 0; }   // 正解の連続 and the moment of the answer (ADR 0021)
   const typo = !!((prob.typed || prob.stage === 'write') && run.error && !empty);   // the same rule in every test: an SQL that does not run is not an answer (fix it and run again)
   if (ok && !empty) dataSolved(prob);
+  if (prob.kn && !empty) { if (prob.knMiss) knMissDone(S.progress, prob.kn, ok); else if (!ok) knMissAdd(S.progress, prob.kn); }   // a knowledge question missed: back in the review tomorrow (ADR 0032)
   if (!empty && prob.quick) {   // the quick test: retry until right; the class log tells the teacher who has finished
     if (qPhaseNow() !== 'run') { render(); return; }   // the time is over (or not started): the answer does not count
-    if (qOnce() && qTried(prob)) { S.runs[prob.id] = run; render(); return run; }   // a level test: the first answer was recorded
+    if ((qOnce() || prob.kn) && qTried(prob)) { S.runs[prob.id] = run; render(); return run; }   // a level test (and a knowledge question, ADR 0030): the first answer was recorded
     if (qOnce() && typo) { S.runs[prob.id] = run; render(); return run; }   // not run: not the first answer yet
     if (!qDone(prob)) qAnswer(prob.qn, sql);
-    if (qOnce()) qTry(prob.qn);
+    if (qOnce() || prob.kn) qTry(prob.qn);
     if (ok && !qDone(prob)) { qMark(prob.qn); bumpStreak(S.progress); }
     if (S.klass && backend.enabled) backend.logAttempt({ class_id: S.klass.id, problem_id: prob.id.slice(0, 80), lesson: prob.lesson, stage: 'quick', ok, reason: ok ? null : (run.grade ? run.grade.reason : 'error'), sql: String(sql).slice(0, 2000) });
   } else if (!empty && prob.test) {   // a check test: only the test keeps score; the lessons' progress is not touched
@@ -2740,7 +2773,8 @@ const actions = {
   stepNext() { S.step++; refresh(['steps']); },
   stepPrev() { S.step = Math.max(0, S.step - 1); refresh(['steps']); },
   stepClose() { S.step = null; refresh(['steps']); },
-  checkFill, checkOrder, checkQuiz, choose,
+  checkFill, checkOrder, checkQuiz, choose, knCheck,
+  knPick(el) { const c = current(); if (!c || !c.prob.kn || S.runs[c.prob.id]) return; (S.knPick = S.knPick || {})[c.prob.id] = +el.dataset.i; refresh(['stage']); },
   resetFill() { const c = current(); delete S.progress.drafts['f:' + c.prob.id]; delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb', 'res']); },
   place(el) { const c = current(); const k = 'o:' + c.prob.id; S.progress.drafts[k] = (S.progress.drafts[k] || []).concat(el.dataset.id); delete S.runs[c.prob.id]; save(); refresh(['stage', 'fb']);
     if (c.prob.rank) { const task = S.engine.orderTask(c.prob); if (task && S.progress.drafts[k].length === task.answer.length) checkOrder(); } },   // a rank test: the last piece checks the answer
@@ -3334,7 +3368,7 @@ function updateBanner() {
   installMap({ S, L, render, stateOf, exOk: key => !exWhyNot(key) });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
   installHero({ S, render, save, backend, toast });
-  installKnow({ S, render, save, toast, xpTopHTML: fxXpHTML });
+  installKnow({ S, render, save, toast, xpTopHTML: fxXpHTML, asgDone: (id, reason, d) => { if (!S.klass || !asgById(S.klass, id) || (asgRec(id) || {}).d) return; S.asgRun = { id, type: 'know', prefix: '#/know/as:' + id, t0: Date.now(), limit: 0 }; asgHit('know', reason, d); } });   // 知識の配信: the first finish counts, from the list or a link
   installBattle({ S, render, save, backend, toast, workspaceHTML });
   cleanSolved();
   installExempt({ S, render, save, workspaceHTML, problemsOf, stateOf, toast });

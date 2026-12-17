@@ -11,7 +11,10 @@ import { today } from './store.js';
 import { topicsOf } from './lecture-topics.js';
 import { patKey, patternsOf, patFromBattle } from './mastery.js';
 import { LESSON_BY_KEY } from './engine.js';
-import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbProblem2, qbProblemAgain, qbCards, qbPtsRange, QB_SHORT, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, QB_PAL_PTS, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow } from './battle.js';
+import { QB_TYPES, QB_PTS, QB_WRONG_WAIT, QB_TEAM_COLORS, qbLessons, qbProblem, qbProblem2, qbProblemAgain, qbCards, qbPtsRange, QB_SHORT, qbRow, qbSkipRow, qbPtsOf, qbJoinRow, QB_PAL_PTS, places, qbLiveClean, qbAchieve, qbFeedClean, QB_TEACHER, qbPoints, qbLastMinute, qbBonusRulesHTML, qbTitleKey, qbTypeDKey, qbPyRow, QB_STYLES, QB_TEAMSK, QB_FAST_WAIT, QB_PLAN_MAX, qbSkOn, qbTeamSkOn, qbMySkills, qbHintRow, qbHintsClean } from './battle.js';
+import { skyOpened } from './sky.js';
+import { knOptHTML, knOptText } from './know.js';
+import { knQuestionHTML } from './know-ui.js';
 import { RAID_PARTY, RAID_EVERY, RAID_WARN, RAID_SKILLS, RAID_BIG, raidClean, raidSVG, raidSkin, raidSkinKey, raidCpuDmg, raidBigDmg, raidIsBig, raidBigComing, raidLevel , RAID_TARGET , raidGim, raidWeak, raidSeal, raidHero, raidAtkAt, raidNextAtk, RAID_GIM } from './raid.js';
 import { fxDanger, fxHit, fxOff } from './battle-fx.js';
 import { qbPyLessons, pyOrderCode, pySameText, pyFillCode, pyFillMarks } from './battle-py.js';
@@ -66,6 +69,7 @@ export function battleLive(p) {
   const b = qbOf(C && C.S.klass), x = b && (b.mode === 'raid' ? (p && p.bid === b.id && raidClean(p.raid) ? { bid: b.id, raid: raidClean(p.raid) } : null) : qbLiveClean(p, b.id));
   if (!x) return;
   x.feed = x.hidden ? [] : qbFeedClean(p.feed);
+  x.hints = qbHintsClean(p.hints);   // 作戦会議: the hints of each team
   const seen = new Set(((LIVE && LIVE.bid === b.id && LIVE.feed) || []).map(feedKey));
   x.feed.forEach(f => { f.fresh = !seen.has(feedKey(f)); });
   const prev = LIVE && LIVE.bid === b.id ? LIVE : null;
@@ -303,9 +307,15 @@ const msOf = prob => (prob && prob._t0 ? Date.now() - prob._t0 : null);
 function back() {
   if (Q && Q.phase === 'solve') {   // left without a right answer (飛ばした): kept for the records
     const prob = Q.items[Q.i], b = qbOf(C.S.klass);
-    if (prob && b && Q.bid === b.id && qbPhase(b) === 'run' && Q.done[prob.id] === undefined && !Q.skipped[prob.id]) { Q.skipped[prob.id] = true; Q.run = 0; log(qbSkipRow(b.id, prob.qbN, prob.qbType, prob.lesson, msOf(prob))); noteMiss(b, prob, { skip: true }); }
+    if (prob && b && Q.bid === b.id && qbPhase(b) === 'run' && Q.done[prob.id] === undefined && !Q.skipped[prob.id]) { Q.skipped[prob.id] = true; missRun(b); log(qbSkipRow(b.id, prob.qbN, prob.qbType, prob.lesson, msOf(prob))); noteMiss(b, prob, { skip: true }); }
   }
   if (Q) { Q.phase = 'pick'; } C.render(); window.scrollTo(0, 0);
+}
+/** a miss or a skip: the run of right answers starts again — 慎重 keeps it the first time (the teacher's page counts the same way) */
+function missRun(b) {
+  const r = rec(b);
+  if (skOf(b).s === 'calm' && !r.kept && (Q.run || 0) > 0) { r.kept = true; C.save(); C.toast(T('qb.sk.kept', { n: Q.run })); return; }
+  Q.run = 0;
 }
 /** a right or wrong answer (from student.js record() for 並べ替え, 穴埋め, 全部入力; from the buttons for 選択) */
 export function qbAnswer(prob, ok, run, sql) {
@@ -315,7 +325,7 @@ export function qbAnswer(prob, ok, run, sql) {
   if (ok) {
     Q.done[prob.id] = true;
     Q.run = (Q.run || 0) + 1;   // 連続正解 (the teacher's page counts the same way from the class log)
-    const p = qbPoints(b, { type, lesson: prob.lesson, ms: msOf(prob), streak: Q.run, at: nowMs() }), r = rec(b); r.score += p.pts; r.ok++; r.by[type] = (r.by[type] || 0) + 1;
+    const p = qbPoints(b, { type, lesson: prob.lesson, ms: msOf(prob), streak: Q.run, at: nowMs(), st: skOf(b).s }), r = rec(b); r.score += p.pts; r.ok++; r.by[type] = (r.by[type] || 0) + 1;
     const le = (r.log || []).find(x => x.n === prob.qbN); if (le) le.ok = true;
     C.save();
     log(qbRow(b.id, prob.qbN, type, true, prob.lesson, sql, msOf(prob)));
@@ -331,13 +341,13 @@ export function qbAnswer(prob, ok, run, sql) {
     return;
   }
   if (prob.typed && run && run.error) return;   // 全部入力: an SQL that does not run (a typo) is not a wrong answer
-  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; Q.run = 0; log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql, msOf(prob))); noteMiss(b, prob, { sql: String(sql || '') }); }   // the first wrong answer only
+  if (!Q.wrong[prob.id]) { Q.wrong[prob.id] = true; missRun(b); log(qbRow(b.id, prob.qbN, type, false, prob.lesson, sql, msOf(prob))); noteMiss(b, prob, { sql: String(sql || '') }); }   // the first wrong answer only
 }
 /** the feedback under a problem of the battle (student.js feedbackHTML) */
 export function qbFeedbackHTML(prob, run) {
   if (run.grade && run.grade.ok) return `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: Q && Q.flash ? Q.flash.pts : PT()[prob.qbType] })}</h3>${Q && Q.flash ? bonusChipsHTML(Q.flash) : ''}</div></div>`;
   if (prob.typed && run.error) return `<div class="fb warn rk-fb" role="alert"><div class="fb-icon">!</div><div class="fb-body"><h3>${H('rk.err')}</h3><p class="mono small">${esc(String(run.error.message || '').slice(0, 200))}</p><p class="muted small">${H(prob.py ? 'qb.errSubPy' : 'rk.errSub')}</p></div></div>`;
-  return `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p></div></div>`;
+  return `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p>${hintHTML(prob)}</div></div>`;
 }
 
 /* ---------- the page ---------- */
@@ -402,7 +412,8 @@ function sideHTML(prob) {
 const joinedHere = b => { const r = (C.S.progress.qb || {})[b.id]; return !!(r && r.joined) || ((C.S.progress.qbAch || {}).joined || []).includes(b.id); };
 function join() {
   const b = qbOf(C.S.klass); if (!b || qbPhase(b) === 'done' || joinedHere(b)) return;
-  const r = rec(b); r.joined = true; C.save(); log(qbJoinRow(b.id, b.pal ? palOf(C.S.progress) : null));
+  const r = rec(b); r.joined = true; const sk = qbSkOn(b) ? skPick(b) : null; if (sk) r.sk = sk;
+  C.save(); log(qbJoinRow(b.id, b.pal ? palOf(C.S.progress) : null, sk));
   C.toast(T('qb.joined')); C.render(); window.scrollTo(0, 0);
 }
 /** 仲間モンスター (ADR 0026): who comes along, and its help */
@@ -411,11 +422,45 @@ function palNoteHTML() {
   return pal ? `<p class="qb-pal">${raidSVG(pal, 40)}<span>${H('pal.joins', { name: T(raidSkinKey(pal)), n: QB_PAL_PTS })} <a href="#/hero">${H('pal.change')}</a></span></p>`
     : `<p class="qb-pal none muted small">${H('pal.noneBattle', { n: QB_PAL_PTS })}</p>`;
 }
+/* ---------- 戦い方とチームの技 (ADR 0028): chosen before 参加する; the last choice is remembered (progress.qbSk) ---------- */
+const mySk = () => qbMySkills(skyOpened(C.S.progress));
+/** the choice now: { s, k } (what may be chosen; the team skill only in a チーム戦) */
+function skPick(b) {
+  const my = mySk(), want = C.S.progress.qbSk || {};
+  return { s: my.st.includes(want.s) ? want.s : 'base', k: qbTeamSkOn(b) ? (my.tk.includes(want.k) ? want.k : 'cheer') : '' };
+}
+/** the skills of this battle for me: what was chosen when joining (this device), else the choice now */
+const skOf = b => (qbSkOn(b) ? (rec(b).sk || skPick(b)) : { s: 'base', k: '' });
+const SK_ICON = { base: I.sword, calm: I.shield, fast: I.bolt, bold: I.fire, cheer: I.sparkle, plan: I.chat, rally: I.chart };   // the line icons (ADR 0028)
+function skChooseHTML(b) {
+  if (!qbSkOn(b)) return '';
+  const my = mySk(), cur = skPick(b);
+  const chip = (g, id, on, ok) => `<button type="button" class="qb-sk ${on ? 'on' : ''}" ${ok ? `data-qb-sk="${g}:${id}"` : 'disabled'} aria-pressed="${on}"><span class="qb-sk-i" aria-hidden="true">${SK_ICON[id]}</span><b>${H('qb.sk.' + id)}</b><small>${H('qb.skD.' + id)}</small>${ok ? '' : `<small class="qb-sk-lock">${I.lock || ''}${H('sky.fromBoard')}</small>`}</button>`;
+  return `<div class="qb-skills"><h3>${H('qb.sk.style')}</h3><div class="qb-sk-row">${QB_STYLES.map(id => chip('s', id, cur.s === id, my.st.includes(id))).join('')}</div>
+    ${qbTeamSkOn(b) ? `<h3>${H('qb.sk.team')}</h3><div class="qb-sk-row">${QB_TEAMSK.map(id => chip('k', id, cur.k === id, my.tk.includes(id))).join('')}</div>` : ''}
+    <p class="muted small">${H('qb.sk.note')} <a href="#/hero/sky">${H('sky.title')}</a></p></div>`;
+}
+/** after joining: what I came with */
+const skMineHTML = b => { if (!qbSkOn(b)) return ''; const k = skOf(b); return `<p class="qb-sk-mine">${SK_ICON[k.s]} ${H('qb.sk.' + k.s)}${k.k ? ` · ${SK_ICON[k.k]} ${H('qb.sk.' + k.k)}` : ''}</p>`; };
+/** 作戦会議: the hints my team has now (the teacher's board; less the ones used here since) */
+const hintsNow = b => { const tm = b.assign && b.assign[myNick()]; if (!qbTeamSkOn(b) || !Number.isInteger(tm) || !LIVE || LIVE.bid !== b.id || !LIVE.hints) return 0; return Math.max(0, (LIVE.hints[tm] || 0)); };
+function hintHTML(prob) {
+  const b = qbOf(C.S.klass); if (!b || !Q || prob.py || !LESSON_BY_KEY[prob.lesson]) return '';
+  if ((Q.hint || {})[prob.id]) return `<div class="qb-hint"><b>${I.chat} ${H('qb.hint.title')}</b><div class="point">${th('L.' + prob.lesson + '.point', L())}</div></div>`;
+  const n = hintsNow(b); if (!n) return '';
+  return `<p class="qb-hint-ask"><button type="button" class="btn btn-ghost btn-sm" data-qb-hint>${I.chat}${H('qb.hint.use')}</button> <small class="muted">${H('qb.hint.left', { n })}</small></p>`;
+}
+function useHint() {
+  const b = qbOf(C.S.klass), prob = Q && Q.items[Q.i]; if (!b || !prob || qbPhase(b) !== 'run' || !hintsNow(b)) return;
+  const tm = b.assign[myNick()]; LIVE.hints[tm] = Math.max(0, (LIVE.hints[tm] || 0) - 1);
+  (Q.hint = Q.hint || {})[prob.id] = true; log(qbHintRow(b.id, prob.qbN)); C.render();
+}
 /** not in the battle yet: what it is, and the button (nobody is in it without saying so) */
 function joinHTML(b, ph) {
   return `<section class="card qb-wait qb-join">${tplayNote(b)}
       <p class="qb-you">${H(ph === 'ready' ? 'qb.joinLead' : 'qb.joinLate')}</p>
       ${b.mode === 'raid' ? raidWaitHTML(b) : ''}
+      ${skChooseHTML(b)}
       <div class="row-btns"><button type="button" class="btn btn-primary btn-lg" data-qb-join>${I.users}${H('qb.joinBtn')}</button></div>
       ${b.pal ? palNoteHTML() : ''}
       <p class="muted small">${H('qb.joinNote')}</p>
@@ -425,6 +470,7 @@ function waitHTML(b, tm) {
   const mates = tm === null ? [] : Object.keys(b.assign || {}).filter(n => b.assign[n] === tm && n !== myNick());
   return `<section class="card qb-wait">${tplayNote(b)}
       ${b.mode === 'raid' ? raidWaitHTML(b) : b.mode === 'team' ? (tm !== null ? `<p class="qb-you">${H('qb.youAre')} ${teamTag(tm)}</p>${mates.length ? `<p class="muted small">${H('qb.mates')}: ${mates.map(esc).join('、')}</p>` : ''}` : `<p>${H('qb.noTeam')}</p>`) : `<p class="qb-you">${H('qb.soloLead')}</p>`}
+      ${skMineHTML(b)}
       <p class="muted">${H('qb.wait', { m: Math.round((b.sec || 300) / 60) })}</p>
       ${rulesHTML(b)}${bonusRules(b)}${pyStatHTML(b)}</section>`;
 }
@@ -473,7 +519,17 @@ function pickHTML(b, r) {
       <p class="muted small">${H('qb.pickNote', { n: r.ok })}</p>${pyStatHTML(b)}</section>`;
 }
 const LETTERS = ['A', 'B', 'C', 'D'];
+/** SQLの知識 as a 選択 problem (ADR 0032): the question on the left, its answers as the battle's buttons */
+function knChoiceHTML(prob) {
+  const picked = Q.picked[prob.id], q = prob.kn;
+  return `<section class="card prob kn-prob">${knQuestionHTML(q, { pick: picked ?? null, checked: picked !== undefined, right: picked === q.ans, hide: true })}</section>
+    <section class="card qb-choices">${q.opts.map((o, i) => {
+      const cls = picked === undefined ? '' : i === q.ans ? 'right' : i === picked ? 'bad' : 'dim';
+      return `<button type="button" class="qb-opt ${cls}" data-qb-pick="${i}" ${picked !== undefined ? 'disabled' : ''}><span class="qb-letter">${q.fmt === 'tf' ? ['○', '×'][i] : LETTERS[i]}</span>${o.c !== undefined ? `<code>${highlightSQL(o.c)}</code>` : `<span>${knOptHTML(o, L())}</span>`}</button>`; }).join('')}
+      ${picked === undefined ? `<p class="muted small">${H('qb.choiceOnce')}</p>` : picked === q.ans ? `<p class="qb-res ok">${H('qb.right', { n: Q.flash ? Q.flash.pts : PT().choice })}</p>` : `<p class="qb-res bad">${H('qb.wrong')}</p>`}</section>`;
+}
 function choiceHTML(prob) {
+  if (prob.kn) return knChoiceHTML(prob);
   const picked = Q.picked[prob.id], c = prob.choice, py = !!prob.py, pr = Q.pyRes[prob.id] || {}, alt = pr.st === 'ok';   // alt: another option that gives the same result (Python, checked by running)
   const right = alt ? picked : c.answer;
   return `<section class="card prob"><div class="prob-top"><span class="tag st-write">${H('qb.type.choice')}</span><span class="tag">${py ? pyTag(prob) : themeHTML(prob, L())}</span></div>
@@ -525,7 +581,7 @@ function pyFbHTML(prob) {
 /** the verdict of a Python answer (also py-ui.js for 全部入力): right with the points, or wrong (no hints) */
 function pyVerdict(prob, ok) {
   return ok ? `<div class="fb ok rk-fb" role="status"><div class="fb-icon">○</div><div class="fb-body"><h3>${H('qb.right', { n: Q && Q.flash ? Q.flash.pts : PT()[prob.qbType] })}</h3>${Q && Q.flash ? bonusChipsHTML(Q.flash) : ''}</div></div>`
-    : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p></div></div>`;
+    : `<div class="fb bad rk-fb" role="alert"><div class="fb-icon">×</div><div class="fb-body"><h3>${H('qb.wrong')}</h3><p class="muted small">${H('qb.wrongSub')}</p>${hintHTML(prob)}</div></div>`;
 }
 /** 全部入力 (py-ui.js runs it): a right or wrong result counts as the SQL ones do */
 function pyWriteHook(prob, ok, code) {
@@ -727,8 +783,10 @@ export function battleSeen() { const b = qbOf(C.S.klass); if (b && b.result) { c
 /* ---------- events ---------- */
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
-    const el = e.target.closest && e.target.closest('[data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-rv], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset], [data-qb-retry]'); if (!el || !C) return;
+    const el = e.target.closest && e.target.closest('[data-qb-sk], [data-qb-hint], [data-qb-type], [data-qb-pick], [data-qb-skip], [data-qb-join], [data-qb-rv], [data-qb-place], [data-qb-unplace], [data-qb-pycheck], [data-qb-pyreset], [data-qb-retry]'); if (!el || !C) return;
     if (el.dataset.qbJoin !== undefined) { join(); return; }
+    if (el.dataset.qbSk) { const [g, id] = el.dataset.qbSk.split(':'), w = Object.assign({}, C.S.progress.qbSk || {}); w[g] = id; C.S.progress.qbSk = w; C.save(); C.render(); return; }
+    if (el.dataset.qbHint !== undefined) { useHint(); return; }
     if (el.dataset.qbRv !== undefined) { toReview(); return; }
     if (el.dataset.qbRetry !== undefined) {
       const bid = el.dataset.bid || (qbOf(C.S.klass) || {}).id, L0 = battleLists().find(x => x.bid === bid); if (!L0) return;
@@ -750,9 +808,9 @@ if (typeof document !== 'undefined') {
     if (el.dataset.qbPycheck !== undefined) { pyCheck(); return; }
     if (el.dataset.qbPick !== undefined && Q && Q.phase === 'solve') {
       const prob = Q.items[Q.i]; if (!prob || prob.qbType !== 'choice' || Q.picked[prob.id] !== undefined) return;
-      const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.choice.options[i];
+      const i = +el.dataset.qbPick, ok = i === prob.choice.answer, opt = prob.kn ? knOptText(prob.kn.opts[i], L()) : prob.choice.options[i];
       Q.picked[prob.id] = i;
-      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; Q.run = 0; Q.waitUntil = Date.now() + QB_WRONG_WAIT; log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); noteMiss(b, prob, { sql: opt }); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
+      const wrong = () => { const b = qbOf(C.S.klass); if (b && qbPhase(b) === 'run') { Q.done[prob.id] = false; missRun(b); Q.waitUntil = Date.now() + (skOf(b).s === 'fast' ? QB_FAST_WAIT : QB_WRONG_WAIT); log(qbRow(b.id, prob.qbN, 'choice', false, prob.lesson, opt, msOf(prob))); noteMiss(b, prob, { sql: opt }); } setTimeout(() => { if (Q && Q.items[Q.i] === prob && Q.phase === 'solve') back(); }, 1800); };
       if (ok) qbAnswer(prob, true, null, opt);
       else if (prob.py && pyState() === 'ready') {   // Python: another option may give the same result (then it is right too)
         Q.pyRes[prob.id] = { st: 'wait' };

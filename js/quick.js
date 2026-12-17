@@ -27,6 +27,7 @@ import { tableSets, makeProblem } from './mastery.js';
 import { BASIC_BY_KEY, basicProblem } from './basics.js';
 import { bandLevel } from './lessons.js';
 import { PD_BY_KEY, pdPool } from './pandas.js';
+import { knProblems, topicsOfLesson, knSig } from './know.js';
 
 export const QUICK_COUNTS = [1, 2, 3, 4, 5];
 export const QUICK_LIMITS = [0, 3, 5, 10, 15];   // minutes; 0 = no limit
@@ -104,7 +105,24 @@ function pyPool(key, seed) {
   if (!pyPoolCache.has(id)) { if (pyPoolCache.size > 200) pyPoolCache.clear(); pyPoolCache.set(id, pdPool(key, seed).map(p => Object.assign({}, p, { py: true, stage: 'write', dedupe: p.code, kind: 'practice', test: true }))); }
   return pyPoolCache.get(id);
 }
-const poolOf = (engine, x, seed, tb) => (x.b ? shapePool(engine, x.b, x.st, seed) : PD_BY_KEY[x.k] ? pyPool(x.k, seed) : kindPool(engine, x.k, x.st, seed, tb, x.lv));
+/** SQLの知識 (ADR 0030): a lesson's knowledge questions as problems of a quick test (first answer only) */
+const KN_POOL = 12;
+export function knPool(key, seed) {
+  const id = `kn|${key}|${seed}`;
+  if (!poolCache.has(id)) { if (poolCache.size > 400) poolCache.clear(); poolCache.set(id, knProblems(key, `QK${seed}|${key}`, KN_POOL).map(p => Object.assign(p, { test: true, dedupe: knSig(p.kn) }))); }
+  return poolCache.get(id);
+}
+export const KN_QUICK = [0, 1, 2, 3, 5, 10];   // knowledge questions a quick test can add
+/** n knowledge slots spread over the lessons that have topics (a quick test's last problems) */
+export function knSlots(lessons, n, seed) {   // seed: the test's; the same question twice (lessons share topics) is skipped
+  const ls = (lessons || []).filter(k => topicsOfLesson(k).length), out = [], used = {}, seen = new Set();
+  for (let j = 0, tries = 0; ls.length && out.length < n && tries < n * KN_POOL; j++, tries++) {
+    const k = ls[j % ls.length]; used[k] = used[k] || 0;
+    while (used[k] < KN_POOL) { const i = used[k]++, p = seed !== undefined ? knPool(k, seed)[i] : null; if (p && seen.has(p.dedupe)) continue; if (p) seen.add(p.dedupe); out.push({ k, st: 'know', i }); break; }
+  }
+  return out;
+}
+const poolOf = (engine, x, seed, tb) => (x.st === 'know' ? knPool(x.k, seed) : x.b ? shapePool(engine, x.b, x.st, seed) : PD_BY_KEY[x.k] ? pyPool(x.k, seed) : kindPool(engine, x.k, x.st, seed, tb, x.lv));
 const SIMPLE_KINDS = { write: ['write'], mix: ['fill', 'order1', 'write'], order: ['order1', 'order2'] };
 /** the first position of a lesson's pool of this kind that is free: not used, and not the same query as another slot (a fill-in and a write of one query would give it away) */
 function freeIndex(engine, x, seed, slots, from = 0, skip = -1, tb) {
