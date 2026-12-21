@@ -2162,6 +2162,16 @@ console.log('23. SQL skill test (SQL実力テスト, skill.js)');
   if (SK.skFromR('1'.repeat(19)).m !== 45) err('skill test: an older row (no minutes) is not read as 45');
 }
 
+/* ---------- 42. 先生ページを速く (ADR 0034): a policy on a big table must not run a function once per row ---------- */
+console.log('42. big-table policies look the class up once, not per row (ADR 0034)');
+{
+  const sch = fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  const pol = sch.match(/create policy attempts_\w+ on public\.attempts[\s\S]*?;/g) || [];
+  if (pol.length < 3) err('policy test: schema.sql has fewer than 3 policies on attempts');
+  pol.forEach(t => { if (/is_teacher_of\(|is_member_of\(|[^(]auth\.uid\(\)/.test(t.replace(/\(select auth\.uid\(\)\)/g, '').replace(/with check \([\s\S]*$/, ''))) err(`policy test: a per-row function call in  ${t.split('\n')[0]}`); });
+  if (!/create index if not exists attempts_class_id on public\.attempts \(class_id, id\)/.test(sch)) err('policy test: no (class_id, id) index on attempts');
+}
+
 console.log('22. index.html loads every module at once (modulepreload)');
 {
   const { preloadBlock } = await import('./preload.mjs');

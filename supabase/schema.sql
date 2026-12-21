@@ -52,6 +52,8 @@ create table if not exists public.attempts (
 );
 create index if not exists attempts_class_time on public.attempts (class_id, created_at);
 create index if not exists attempts_user on public.attempts (user_id);
+-- the teacher page reads a class's answers in id order, 1,000 at a time (ADR 0034)
+create index if not exists attempts_class_id on public.attempts (class_id, id);
 create index if not exists classes_teacher on public.classes (teacher_id);
 
 -- ---------- teacher allow-list ----------
@@ -74,6 +76,11 @@ $$ select exists (
 create or replace function public.is_teacher_of(cid uuid) returns boolean
   language sql stable security definer set search_path = public as
 $$ select public.is_teacher() and exists (select 1 from public.classes c where c.id = cid and c.teacher_id = auth.uid()) $$;
+
+-- the classes this teacher owns, looked up once per query instead of once per row (ADR 0034)
+create or replace function public.my_teacher_classes() returns setof uuid
+  language sql stable security definer set search_path = public as
+$$ select c.id from public.classes c where c.teacher_id = auth.uid() and public.is_teacher() $$;
 
 create or replace function public.is_member_of(cid uuid) returns boolean
   language sql stable security definer set search_path = public as
@@ -116,11 +123,11 @@ drop policy if exists attempts_select on public.attempts;
 drop policy if exists attempts_insert on public.attempts;
 drop policy if exists attempts_delete on public.attempts;
 create policy attempts_select on public.attempts for select to authenticated
-  using (user_id = auth.uid() or public.is_teacher_of(class_id));
+  using (user_id = (select auth.uid()) or class_id in (select public.my_teacher_classes()));
 create policy attempts_insert on public.attempts for insert to authenticated
   with check (user_id = auth.uid() and public.is_member_of(class_id));
 create policy attempts_delete on public.attempts for delete to authenticated
-  using (public.is_teacher_of(class_id));
+  using (class_id in (select public.my_teacher_classes()));
 
 -- members can't change classes / attempts can't be edited
 revoke all on public.classes, public.members, public.attempts from anon;
@@ -180,6 +187,8 @@ revoke all on function public.am_i_teacher() from public, anon;
 grant execute on function public.am_i_teacher() to authenticated;
 revoke all on function public.is_teacher() from public, anon;
 grant execute on function public.is_teacher() to authenticated;
+revoke all on function public.my_teacher_classes() from public, anon;
+grant execute on function public.my_teacher_classes() to authenticated;
 revoke all on function public.join_class(text, text) from public, anon;
 revoke all on function public.create_class(text) from public, anon;
 grant execute on function public.join_class(text, text) to authenticated;
