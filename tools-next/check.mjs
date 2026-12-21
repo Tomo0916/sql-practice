@@ -2183,6 +2183,8 @@ console.log('43. paper tests: no question dropped, types made where they can be 
   let miss = [];
   for (const l of use) { const x = eng.makeTest({ lessons: [l.key], per: 2, types: ['write'], code: 'CK43' }); if (x.questions.length !== 2 || x.short) miss.push(l.key); }
   if (miss.length) err(`paper test: questions dropped in ${miss.join(', ')}`);
+  // 問題を増やす (ADR 0037): the lesson that was short (three tables) gives 5 at every difficulty
+  for (const band of [0, 1, 2, 3]) for (const v of ['A', 'B']) { const x = eng.makeTest({ lessons: ['join3'], per: 5, types: ['write'], band, code: 'CK43', version: v }); if (x.short) err(`paper test: join3 is short by ${x.short} at difficulty ${band} (${v})`); }
   const o = eng.makeTest({ lessons: ['select', 'alias'], per: 2, types: ['order'], code: 'CK43' });
   if (o.questions.some(q => q.qtype !== 'order')) err('paper test: a short SELECT is not made into an ordering question (word pieces)');
   if (o.questions.some(q => q.order.chunks.length > 11)) err('paper test: more than 11 pieces (letters A–K)');

@@ -4190,5 +4190,12 @@ export default {
   "kn.s.deleteCols": "DELETE bisa menghapus satu kolom saja.",
   "kn.w.s.deleteCols": "Salah. DELETE menghapus seluruh baris. Untuk mengosongkan satu nilai: UPDATE … SET kolom = NULL.",
   "test.noteWrite": "{n} di antaranya menjadi \"Menulis SQL\" karena tidak cocok dengan jenis yang dipilih.",
-  "test.noteShort": "{n} soal tidak dapat dibuat: pelajaran ini tidak punya soal lain lagi. Kurangi jumlah per pelajaran atau tambah pelajaran."
+  "test.noteShort": "{n} soal tidak dapat dibuat: pelajaran ini tidak punya soal lain lagi. Kurangi jumlah per pelajaran atau tambah pelajaran.",
+  "L.join3.desc_threeNum": "Gabungkan {A}, {B}, dan {C}, lalu ambil {an}, {bn}, dan {cnum} untuk baris yang {cnum} di {C} bernilai {n} atau lebih ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "L.join3.desc_threeCount": "Gabungkan {A}, {B}, dan {C}, lalu hitung jumlah baris {A} untuk setiap {cn} di {C}. Beri nama kolom hitungan n ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "ds.shop3": "Pembeli, barang, pembuat (3 tabel)",
+  "ds.sports3": "Pelari, tim, stadion (3 tabel)",
+  "L.join3.desc_crossCount": "Ada berapa kombinasi {xc} dari {X} dan {yc} dari {Y}? Dapatkan jumlahnya dengan CROSS JOIN, dan beri nama n.",
+  "L.join3.desc_selfWhere": "Gabungkan tabel {S} dengan dirinya sendiri, lalu ambil {sn} orang-orang yang atasannya (orang yang ditunjuk {sb}) adalah {b}.",
+  "L.join3.desc_selfTop": "Gabungkan tabel {S} dengan dirinya sendiri memakai LEFT JOIN, lalu ambil {sn} orang yang tidak punya atasan (orang yang ditunjuk {sb} adalah NULL)."
 };
