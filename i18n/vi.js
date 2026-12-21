@@ -4193,5 +4193,14 @@ export default {
   "kn.s.insertCount": "Trong INSERT, số cột và số giá trị VALUES phải bằng nhau.",
   "kn.w.s.insertCount": "Đúng. 2 cột thì 2 giá trị, cùng thứ tự.",
   "kn.s.deleteCols": "DELETE có thể xóa chỉ một cột.",
-  "kn.w.s.deleteCols": "Sai. DELETE xóa cả hàng. Muốn làm rỗng một giá trị thì dùng UPDATE … SET cột = NULL."
+  "kn.w.s.deleteCols": "Sai. DELETE xóa cả hàng. Muốn làm rỗng một giá trị thì dùng UPDATE … SET cột = NULL.",
+  "test.noteWrite": "{n} câu trong đó là \"Viết SQL\" vì không hợp với dạng đã chọn.",
+  "test.noteShort": "Không tạo được {n} câu: bài này không còn câu hỏi khác. Hãy chọn ít câu hơn cho mỗi bài hoặc thêm bài.",
+  "L.join3.desc_threeNum": "Nối {A}, {B} và {C}, rồi lấy {an}, {bn} và {cnum} cho các hàng có {cnum} của {C} từ {n} trở lên ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "L.join3.desc_threeCount": "Nối {A}, {B} và {C}, rồi đếm số hàng của {A} theo từng {cn} của {C}. Đặt tên cột đếm là n ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "ds.shop3": "Người mua, hàng hóa, nhà sản xuất (3 bảng)",
+  "ds.sports3": "Vận động viên, đội, sân vận động (3 bảng)",
+  "L.join3.desc_crossCount": "Có bao nhiêu tổ hợp giữa {xc} của {X} và {yc} của {Y}? Dùng CROSS JOIN để lấy số đó và đặt tên cột là n.",
+  "L.join3.desc_selfWhere": "Nối bảng {S} với chính nó, rồi lấy {sn} của những người có người cấp trên (người mà {sb} trỏ tới) là {b}.",
+  "L.join3.desc_selfTop": "Nối bảng {S} với chính nó bằng LEFT JOIN, rồi lấy {sn} của những người không có cấp trên (người mà {sb} trỏ tới là NULL)."
 };

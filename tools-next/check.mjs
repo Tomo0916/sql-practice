@@ -2216,6 +2216,36 @@ console.log('23. SQL skill test (SQL実力テスト, skill.js)');
   if (SK.skFromR('1'.repeat(19)).m !== 45) err('skill test: an older row (no minutes) is not read as 45');
 }
 
+/* ---------- 42. 先生ページを速く (ADR 0034, 0036): no policy runs a function once per row; helpers are not open to anon ---------- */
+console.log('42. policies look the class up once, not per row (ADR 0034, 0036)');
+{
+  const sch = fs.readFileSync(new URL('../supabase/schema.sql', import.meta.url), 'utf8');
+  const pol = sch.match(/create policy \w+ on public\.\w+[\s\S]*?;/g) || [];
+  if (pol.length < 12) err(`policy test: only ${pol.length} policies found in schema.sql`);
+  pol.forEach(t => { if (/is_teacher_of\(|is_member_of\(|[^(]auth\.uid\(\)|[^(]public\.is_teacher\(\)/.test(t.replace(/\(select (auth\.uid|public\.is_teacher)\(\)\)/g, ''))) err(`policy test: a per-row function call in  ${t.split('\n')[0]}`); });
+  if (!/create index if not exists attempts_class_id on public\.attempts \(class_id, id\)/.test(sch)) err('policy test: no (class_id, id) index on attempts');
+  ['is_member_of(uuid)', 'is_teacher_of(uuid)', 'rank_board(uuid, text)', 'my_teacher_classes()', 'my_member_classes()', 'mark_late()', 'nickname_free()'].forEach(f => {
+    if (!new RegExp(`revoke all on function public\\.${f.replace(/[()]/g, '\\$&')} from public, anon`).test(sch)) err(`policy test: ${f} is not closed to anon`);
+  });
+}
+
+/* ---------- 43. 紙テストの風通し (ADR 0036): every lesson gives its questions; short queries can be ordered; big results can be predicted ---------- */
+console.log('43. paper tests: no question dropped, types made where they can be (ADR 0036)');
+{
+  const { LESSONS } = await import('../js/lessons.js');
+  const use = LESSONS.filter(l => l.kind !== 'quiz' && !l.noTest);
+  let miss = [];
+  for (const l of use) { const x = eng.makeTest({ lessons: [l.key], per: 2, types: ['write'], code: 'CK43' }); if (x.questions.length !== 2 || x.short) miss.push(l.key); }
+  if (miss.length) err(`paper test: questions dropped in ${miss.join(', ')}`);
+  // 問題を増やす (ADR 0037): the lesson that was short (three tables) gives 5 at every difficulty
+  for (const band of [0, 1, 2, 3]) for (const v of ['A', 'B']) { const x = eng.makeTest({ lessons: ['join3'], per: 5, types: ['write'], band, code: 'CK43', version: v }); if (x.short) err(`paper test: join3 is short by ${x.short} at difficulty ${band} (${v})`); }
+  const o = eng.makeTest({ lessons: ['select', 'alias'], per: 2, types: ['order'], code: 'CK43' });
+  if (o.questions.some(q => q.qtype !== 'order')) err('paper test: a short SELECT is not made into an ordering question (word pieces)');
+  if (o.questions.some(q => q.order.chunks.length > 11)) err('paper test: more than 11 pieces (letters A–K)');
+  const p = eng.makeTest({ lessons: ['select', 'orderby', 'case'], per: 2, types: ['predict'], code: 'CK43' });
+  if (p.questions.filter(q => q.qtype === 'predict').length < 5) err('paper test: a 12-row result is not used for "write the result"');
+}
+
 console.log('22. index.html loads every module at once (modulepreload)');
 {
   const { preloadBlock } = await import('./preload.mjs');

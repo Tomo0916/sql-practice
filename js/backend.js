@@ -339,17 +339,31 @@ export async function hideMembers(classId, userIds, hide) {
   catch (e) { if (missingFn(e)) throw Object.assign(new Error('hide_missing'), { code: e.code }); throw e; }
 }
 export async function removeMember(classId, userId) { const sb = await client(); check(await sb.from('members').delete().eq('class_id', classId).eq('user_id', userId)); }
+/* a class's answers, in id order. The first page also brings the count; the other pages are
+ * then read 6 at a time instead of one after another (ADR 0035: 23 pages ≈ 23 round trips before) */
+export const ATT_PAGE = 1000, ATT_PARALLEL = 6;
 export async function attempts(classId, sinceIso) {
   const sb = await client();
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    let q = sb.from('attempts').select('*').eq('class_id', classId).order('id').range(from, from + 999);
+  const page = (from, count) => {
+    let q = sb.from('attempts').select('*', count ? { count: 'exact' } : undefined).eq('class_id', classId).order('id').range(from, from + ATT_PAGE - 1);
     if (sinceIso) q = q.gte('created_at', sinceIso);
-    const rows = check(await q);
-    out.push(...rows);
-    if (rows.length < 1000) break;
-  }
-  return out;
+    return q;
+  };
+  const first = await page(0, true), out = [...check(first)];
+  if (out.length < ATT_PAGE) return out;
+  const total = Number.isFinite(first.count) ? first.count : 0, starts = [];
+  for (let f = ATT_PAGE; f < total; f += ATT_PAGE) starts.push(f);
+  const got = new Array(starts.length);
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(ATT_PARALLEL, starts.length) }, async () => {
+    while (next < starts.length) { const i = next++; got[i] = check(await page(starts[i])); }
+  }));
+  got.forEach(rows => out.push(...rows));
+  // answers sent while reading, or no count: go on one page at a time until a page is not full
+  let full = (got.length ? got[got.length - 1] : first.data).length === ATT_PAGE;
+  for (let from = ATT_PAGE * (starts.length + 1); full; from += ATT_PAGE) { const rows = check(await page(from)); out.push(...rows); full = rows.length === ATT_PAGE; }
+  const seen = new Set();   // a page boundary that moved while reading: keep each answer once, in id order
+  return out.filter(r => !seen.has(r.id) && seen.add(r.id)).sort((a, b) => a.id - b.id);
 }
 export async function clearAttempts(classId) { const sb = await client(); check(await sb.from('attempts').delete().eq('class_id', classId)); }
 /** Live attempts + new members for the teacher dashboard. */

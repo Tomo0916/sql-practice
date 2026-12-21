@@ -459,6 +459,30 @@ export const JOIN3_DATASETS = [
     selfRoles: { name: 'name', boss: 'leader_id' },
     x: mk3('cup_sizes', [['cup', 'TEXT']], [['Short'], ['Tall'], ['Grande']]),
     y: mk3('milk_types', [['milk', 'TEXT']], [['Whole'], ['Oat'], ['Soy']])
+  },
+  {
+    key: 'shop3',
+    // shoppers.item_id → goods.id, goods.maker_id → makers.id
+    a: mk3('shoppers', [['id', 'INTEGER'], ['name', 'TEXT'], ['item_id', 'INTEGER']], [[1, 'Asa', 3], [2, 'Bo', 1], [3, 'Cleo', 5], [4, 'Dev', 2], [5, 'Eri', 4], [6, 'Finn', 1], [7, 'Gin', 6], [8, 'Hal', 3], [9, 'Ivy', 5]]),
+    b: mk3('goods', [['id', 'INTEGER'], ['item', 'TEXT'], ['maker_id', 'INTEGER']], [[1, 'Kettle', 1], [2, 'Toaster', 2], [3, 'Lamp', 3], [4, 'Fan', 2], [5, 'Blender', 1], [6, 'Clock', 4]]),
+    c: mk3('makers', [['id', 'INTEGER'], ['maker', 'TEXT'], ['founded', 'INTEGER']], [[1, 'Hikari', 1998], [2, 'Nami', 2005], [3, 'Lumo', 2012], [4, 'Tock', 1987]]),
+    roles: { aName: 'name', aKey: 'item_id', bName: 'item', bKey: 'maker_id', cName: 'maker', cNum: 'founded' },
+    self: mk3('clerks', [['id', 'INTEGER'], ['name', 'TEXT'], ['chief_id', 'INTEGER']], [[1, 'Oda', null], [2, 'Saki', 1], [3, 'Taro', 1], [4, 'Uma', 2], [5, 'Vic', 3], [6, 'Wen', 3], [7, 'Yuu', 2]]),
+    selfRoles: { name: 'name', boss: 'chief_id' },
+    x: mk3('gift_boxes', [['box', 'TEXT']], [['Small'], ['Large']]),
+    y: mk3('ribbons', [['ribbon', 'TEXT']], [['Red'], ['Gold'], ['Blue'], ['Green']])
+  },
+  {
+    key: 'sports3',
+    // runners.squad_id → squads.id, squads.stadium_id → stadiums.id
+    a: mk3('runners', [['id', 'INTEGER'], ['name', 'TEXT'], ['squad_id', 'INTEGER']], [[1, 'Aki', 2], [2, 'Bea', 4], [3, 'Coco', 1], [4, 'Dai', 3], [5, 'Eli', 2], [6, 'Fay', 5], [7, 'Gus', 1], [8, 'Hiro', 4]]),
+    b: mk3('squads', [['id', 'INTEGER'], ['squad', 'TEXT'], ['stadium_id', 'INTEGER']], [[1, 'Falcons', 1], [2, 'Tigers', 2], [3, 'Waves', 3], [4, 'Comets', 1], [5, 'Bears', 3]]),
+    c: mk3('stadiums', [['id', 'INTEGER'], ['stadium', 'TEXT'], ['seats', 'INTEGER']], [[1, 'East Park', 8000], [2, 'River Dome', 15000], [3, 'Hill Field', 5000]]),
+    roles: { aName: 'name', aKey: 'squad_id', bName: 'squad', bKey: 'stadium_id', cName: 'stadium', cNum: 'seats' },
+    self: mk3('coaches', [['id', 'INTEGER'], ['name', 'TEXT'], ['head_id', 'INTEGER']], [[1, 'Kondo', null], [2, 'Lin', 1], [3, 'Maya', 2], [4, 'Noel', 2], [5, 'Ota', 1]]),
+    selfRoles: { name: 'name', boss: 'head_id' },
+    x: mk3('kits', [['kit', 'TEXT']], [['Home'], ['Away'], ['Third']]),
+    y: mk3('sock_colors', [['sock', 'TEXT']], [['White'], ['Black']])
   }
 ];
 const JOIN3_TABLES = d => [d.a, d.b, d.c, d.self, d.x, d.y];

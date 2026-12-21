@@ -41,7 +41,7 @@ export const TOPICS = {
   subfrom: p => [p.v],                                       // avgsum, maxsum, maxcnt, minavg
   with: p => [p.v],                                          // avg, big
   window: p => [p.v],                                        // rank, part, run, avg
-  join3: p => [p.v],                                         // three, threeWhere, self, selfLeft, cross
+  join3: p => [p.v === 'threeNum' ? 'threeWhere' : p.v === 'threeCount' ? 'three' : p.v === 'crossCount' ? 'cross' : p.v === 'selfWhere' ? 'self' : p.v === 'selfTop' ? 'selfLeft' : p.v],   // three, threeWhere, self, selfLeft, cross (threeNum: a WHERE too; threeCount: the same joins)
   setops: p => [p.op.toLowerCase()],                         // union, intersect, except
 };
 /** the topics of one problem (lessons not listed yet: one topic, "main") */

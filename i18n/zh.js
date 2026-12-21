@@ -4193,5 +4193,14 @@ export default {
   "kn.s.insertCount": "INSERT 中列数与 VALUES 的值数必须一致。",
   "kn.w.s.insertCount": "对。2 列就 2 个值，顺序相同。",
   "kn.s.deleteCols": "DELETE 可以只删除一列。",
-  "kn.w.s.deleteCols": "错。DELETE 删除整行。只想清空一个值用 UPDATE … SET 列 = NULL。"
+  "kn.w.s.deleteCols": "错。DELETE 删除整行。只想清空一个值用 UPDATE … SET 列 = NULL。",
+  "test.noteWrite": "其中 {n} 题不适合所选题型，改为“写 SQL”。",
+  "test.noteShort": "有 {n} 题无法生成：本课没有更多不同的题目。请减少每课题数，或增加课程。",
+  "L.join3.desc_threeNum": "连接 {A}、{B} 和 {C}，对于 {C} 的 {cnum} 在 {n} 以上的行，取出 {an}、{bn} 和 {cnum}（{A}.{ak} = {B}.id，{B}.{bk} = {C}.id）。",
+  "L.join3.desc_threeCount": "连接 {A}、{B} 和 {C}，按 {C} 的每个 {cn} 统计 {A} 的行数。计数列命名为 n（{A}.{ak} = {B}.id，{B}.{bk} = {C}.id）。",
+  "ds.shop3": "顾客、商品、制造商（3 个表）",
+  "ds.sports3": "选手、队伍、体育场（3 个表）",
+  "L.join3.desc_crossCount": "{X} 的 {xc} 和 {Y} 的 {yc} 一共有多少种组合？请用 CROSS JOIN 求出数量，列名为 n。",
+  "L.join3.desc_selfWhere": "将 {S} 表与自身连接，取出上级（{sb} 指向的人）为 {b} 的人的 {sn}。",
+  "L.join3.desc_selfTop": "用 LEFT JOIN 将 {S} 表与自身连接，取出没有上级的人（{sb} 指向的人为 NULL）的 {sn}。"
 };

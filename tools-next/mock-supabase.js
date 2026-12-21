@@ -14,7 +14,7 @@ function setSession(s) { if (s) localStorage.setItem('mock.sess.' + location.pat
 
 class Query {
   constructor(table) { this.table = table; this.filters = []; this.op = 'select'; this.payload = null; this.single = false; this.maybe = false; this.ord = null; this.rng = null; this.ret = false; }
-  select() { if (this.op !== 'select') this.ret = true; return this; }
+  select(c, o) { if (this.op !== 'select') this.ret = true; if (o && o.count) this.cnt = true; return this; }
   insert(rows) { this.op = 'insert'; this.payload = Array.isArray(rows) ? rows : [rows]; return this; }
   update(p) { this.op = 'update'; this.payload = p; return this; }
   delete() { this.op = 'delete'; return this; }
@@ -24,7 +24,7 @@ class Query {
   order(c, o) { this.ord = [c, o && o.ascending === false ? -1 : 1]; return this; }
   range(a, b) { this.rng = [a, b]; return this; }
   maybeSingle() { this.maybe = true; return this; }
-  then(res, rej) { return Promise.resolve(this.run()).then(res, rej); }
+  then(res, rej) { const d = (typeof window !== 'undefined' && window.__mockDelay) || 0; return new Promise(r => setTimeout(() => r(this.run()), d)).then(res, rej); }   // __mockDelay: a test's network round trip
   visible(db, row) {
     const s = session(); const me = s && s.user.id;
     const isTeacher = cid => db.classes.some(c => c.id === cid && c.teacher_id === me);
@@ -65,10 +65,11 @@ class Query {
       return ok(null);
     }
     if (this.ord) sel = sel.slice().sort((a, b) => (a[this.ord[0]] > b[this.ord[0]] ? 1 : -1) * this.ord[1]);
+    const count = sel.length;
     if (this.rng) sel = sel.slice(this.rng[0], this.rng[1] + 1);
     if (this.single) return sel[0] ? ok(sel[0]) : fail('no rows');
     if (this.maybe) return ok(sel[0] || null);
-    return ok(sel);
+    return this.cnt ? Object.assign(ok(sel), { count }) : ok(sel);
   }
 }
 
