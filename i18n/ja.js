@@ -4189,5 +4189,7 @@ export default {
   "kn.s.insertCount": "INSERT では、列の数と VALUES の値の数をそろえる。",
   "kn.w.s.insertCount": "正しい。2列なら値も2つ、同じ順番で書きます。",
   "kn.s.deleteCols": "DELETE で、列を1つだけ消せる。",
-  "kn.w.s.deleteCols": "まちがい。DELETE は行ごと消します。1つの値だけ空にしたいときは UPDATE … SET 列 = NULL です。"
+  "kn.w.s.deleteCols": "まちがい。DELETE は行ごと消します。1つの値だけ空にしたいときは UPDATE … SET 列 = NULL です。",
+  "test.noteWrite": "このうち {n}問は、選んだ形に合わないので「SQLを書く」で出しています。",
+  "test.noteShort": "{n}問はつくれませんでした。このレッスンにはちがう問題がもうありません。1レッスンの問題数をへらすか、レッスンを足してください。"
 };

@@ -4188,5 +4188,7 @@ export default {
   "kn.s.insertCount": "INSERT-এ কলাম আর VALUES-এর মানের সংখ্যা মিলতে হবে।",
   "kn.w.s.insertCount": "ঠিক। ২ কলাম, ২ মান, একই ক্রমে।",
   "kn.s.deleteCols": "DELETE দিয়ে শুধু একটি কলাম মোছা যায়।",
-  "kn.w.s.deleteCols": "ভুল। DELETE পুরো সারি মোছে। একটি মান খালি করতে UPDATE … SET কলাম = NULL।"
+  "kn.w.s.deleteCols": "ভুল। DELETE পুরো সারি মোছে। একটি মান খালি করতে UPDATE … SET কলাম = NULL।",
+  "test.noteWrite": "এর মধ্যে {n}টি প্রশ্ন বাছাই করা ধরনে মেলে না, তাই \"SQL লেখা\" হিসেবে দেওয়া হয়েছে।",
+  "test.noteShort": "{n}টি প্রশ্ন বানানো যায়নি: এই পাঠে আর আলাদা প্রশ্ন নেই। প্রতি পাঠে কম প্রশ্ন বাছুন বা পাঠ যোগ করুন।"
 };

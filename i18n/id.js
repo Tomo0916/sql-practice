@@ -4188,5 +4188,7 @@ export default {
   "kn.s.insertCount": "Di INSERT, jumlah kolom dan nilai VALUES harus sama.",
   "kn.w.s.insertCount": "Benar. 2 kolom, 2 nilai, dengan urutan sama.",
   "kn.s.deleteCols": "DELETE bisa menghapus satu kolom saja.",
-  "kn.w.s.deleteCols": "Salah. DELETE menghapus seluruh baris. Untuk mengosongkan satu nilai: UPDATE … SET kolom = NULL."
+  "kn.w.s.deleteCols": "Salah. DELETE menghapus seluruh baris. Untuk mengosongkan satu nilai: UPDATE … SET kolom = NULL.",
+  "test.noteWrite": "{n} di antaranya menjadi \"Menulis SQL\" karena tidak cocok dengan jenis yang dipilih.",
+  "test.noteShort": "{n} soal tidak dapat dibuat: pelajaran ini tidak punya soal lain lagi. Kurangi jumlah per pelajaran atau tambah pelajaran."
 };

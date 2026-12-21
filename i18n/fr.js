@@ -4188,5 +4188,7 @@ export default {
   "kn.s.insertCount": "Dans INSERT, autant de colonnes que de VALUES.",
   "kn.w.s.insertCount": "Vrai. 2 colonnes, 2 valeurs, dans le même ordre.",
   "kn.s.deleteCols": "DELETE peut supprimer une seule colonne.",
-  "kn.w.s.deleteCols": "Faux. DELETE supprime des lignes entières. Pour vider une valeur : UPDATE … SET colonne = NULL."
+  "kn.w.s.deleteCols": "Faux. DELETE supprime des lignes entières. Pour vider une valeur : UPDATE … SET colonne = NULL.",
+  "test.noteWrite": "{n} d’entre elles sont en « Écrire le SQL », car elles ne vont pas avec le type choisi.",
+  "test.noteShort": "{n} n’ont pas pu être créées : cette leçon n’a plus d’autres questions. Choisissez moins de questions par leçon ou ajoutez une leçon."
 };

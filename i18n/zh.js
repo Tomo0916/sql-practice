@@ -4188,5 +4188,7 @@ export default {
   "kn.s.insertCount": "INSERT 中列数与 VALUES 的值数必须一致。",
   "kn.w.s.insertCount": "对。2 列就 2 个值，顺序相同。",
   "kn.s.deleteCols": "DELETE 可以只删除一列。",
-  "kn.w.s.deleteCols": "错。DELETE 删除整行。只想清空一个值用 UPDATE … SET 列 = NULL。"
+  "kn.w.s.deleteCols": "错。DELETE 删除整行。只想清空一个值用 UPDATE … SET 列 = NULL。",
+  "test.noteWrite": "其中 {n} 题不适合所选题型，改为“写 SQL”。",
+  "test.noteShort": "有 {n} 题无法生成：本课没有更多不同的题目。请减少每课题数，或增加课程。"
 };
