@@ -4191,5 +4191,12 @@ export default {
   "kn.s.deleteCols": "DELETE can delete just one column.",
   "kn.w.s.deleteCols": "False. DELETE removes whole rows. To empty one value, use UPDATE … SET column = NULL.",
   "test.noteWrite": "{n} of them are \"Write the SQL\" because they do not fit the chosen type.",
-  "test.noteShort": "{n} could not be made: this lesson has no more different questions. Choose fewer per lesson or add a lesson."
+  "test.noteShort": "{n} could not be made: this lesson has no more different questions. Choose fewer per lesson or add a lesson.",
+  "L.join3.desc_threeNum": "Join {A}, {B} and {C}, and get {an}, {bn} and {cnum} for rows where {cnum} in {C} is {n} or more ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "L.join3.desc_threeCount": "Join {A}, {B} and {C}, and count the rows of {A} for each {cn} in {C}. Name the count n ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "ds.shop3": "Shoppers, goods, makers (3 tables)",
+  "ds.sports3": "Runners, teams, stadiums (3 tables)",
+  "L.join3.desc_crossCount": "How many combinations of {xc} from {X} and {yc} from {Y} are there? Get the number with CROSS JOIN, and name it n.",
+  "L.join3.desc_selfWhere": "Join the {S} table to itself, and get the {sn} of the people whose person above (the one {sb} points to) is {b}.",
+  "L.join3.desc_selfTop": "Join the {S} table to itself with LEFT JOIN, and get the {sn} of the people with nobody above them (the person {sb} points to is NULL)."
 };

@@ -4190,5 +4190,12 @@ export default {
   "kn.s.deleteCols": "DELETE peut supprimer une seule colonne.",
   "kn.w.s.deleteCols": "Faux. DELETE supprime des lignes entières. Pour vider une valeur : UPDATE … SET colonne = NULL.",
   "test.noteWrite": "{n} d’entre elles sont en « Écrire le SQL », car elles ne vont pas avec le type choisi.",
-  "test.noteShort": "{n} n’ont pas pu être créées : cette leçon n’a plus d’autres questions. Choisissez moins de questions par leçon ou ajoutez une leçon."
+  "test.noteShort": "{n} n’ont pas pu être créées : cette leçon n’a plus d’autres questions. Choisissez moins de questions par leçon ou ajoutez une leçon.",
+  "L.join3.desc_threeNum": "Joignez {A}, {B} et {C}, et récupérez {an}, {bn} et {cnum} pour les lignes où {cnum} de {C} vaut {n} ou plus ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "L.join3.desc_threeCount": "Joignez {A}, {B} et {C}, et comptez les lignes de {A} pour chaque {cn} de {C}. Nommez le compte n ({A}.{ak} = {B}.id, {B}.{bk} = {C}.id).",
+  "ds.shop3": "Acheteurs, articles, fabricants (3 tables)",
+  "ds.sports3": "Coureurs, équipes, stades (3 tables)",
+  "L.join3.desc_crossCount": "Combien y a-t-il de combinaisons de {xc} de {X} et de {yc} de {Y} ? Obtenez ce nombre avec CROSS JOIN et nommez-le n.",
+  "L.join3.desc_selfWhere": "Joignez la table {S} à elle-même, et récupérez le {sn} des personnes dont la personne au-dessus (celle que {sb} désigne) est {b}.",
+  "L.join3.desc_selfTop": "Joignez la table {S} à elle-même avec LEFT JOIN, et récupérez le {sn} des personnes sans personne au-dessus (celle que {sb} désigne est NULL)."
 };
