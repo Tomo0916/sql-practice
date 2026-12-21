@@ -4189,5 +4189,7 @@ export default {
   "kn.s.insertCount": "INSERT では、れつの かずと VALUES の あたいの かずを そろえる。",
   "kn.w.s.insertCount": "ただしい。2れつなら あたいも 2つ、おなじ じゅんばんで かきます。",
   "kn.s.deleteCols": "DELETE で、れつを 1つだけ けせる。",
-  "kn.w.s.deleteCols": "まちがい。DELETE は ぎょうごと けします。1つの あたいだけ からに したい ときは UPDATE … SET れつ = NULL です。"
+  "kn.w.s.deleteCols": "まちがい。DELETE は ぎょうごと けします。1つの あたいだけ からに したい ときは UPDATE … SET れつ = NULL です。",
+  "test.noteWrite": "このうち {n}{問|もん}は、{選|えら}んだ{形|かたち}に{合|あ}わないので「SQL を{書|か}く」で{出|だ}しています。",
+  "test.noteShort": "{n}{問|もん}はつくれませんでした。このレッスンにはちがう{問題|もんだい}がもうありません。1レッスンの{問題数|もんだいすう}をへらすか、レッスンを{足|た}してください。"
 };

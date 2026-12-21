@@ -1570,7 +1570,7 @@ function testHTML() {
     <div class="fld"><span>${H('test.lessons')}</span>
       ${S.klass ? `<div class="row-btns left"><button class="btn btn-ghost btn-xs" data-act="testClass">${H('tc.fromClass')}</button></div>` : ''}
       ${lessonPickHTML({ id: 'test', lang: L(), chosen: o.lessons, groups: lessonGroups(LESSONS.filter(l => l.kind !== 'quiz' && !l.noTest), L()) })}</div>
-    <div class="fld"><span>${H('test.perLesson')}</span><div class="seg">${radio('per', 1, '1')}${radio('per', 2, '2')}${radio('per', 3, '3')}</div></div>
+    <div class="fld"><span>${H('test.perLesson')}</span><div class="seg">${radio('per', 1, '1')}${radio('per', 2, '2')}${radio('per', 3, '3')}${radio('per', 4, '4')}${radio('per', 5, '5')}</div></div>
     <div class="fld"><span>${H('test.types')}</span><div class="tt-pick">${['write', 'predict', 'order', 'fill'].map(k => `<label class="chk"><input type="checkbox" data-tt="${k}" ${testTypes().includes(k) ? 'checked' : ''}><span>${H('test.type' + k[0].toUpperCase() + k.slice(1))}</span></label>`).join('')}</div><small class="muted">${H('test.typesTip')}</small></div>
     <div class="fld"><span>${H('test.kn')}</span><div class="seg">${radio('kn', 0, T('tc.qs.knNone'))}${radio('kn', 1, '1')}${radio('kn', 2, '2')}${radio('kn', 3, '3')}</div><small class="muted">${H('test.knTip')}</small></div>
     <div class="fld"><span>${H('dif.title')}</span><div class="seg">${radio('band', 0, T('dif.any'))}${radio('band', 1, T('dif.1'))}${radio('band', 2, T('dif.2'))}${radio('band', 3, T('dif.3'))}</div></div>
@@ -1581,7 +1581,7 @@ function testHTML() {
       <label class="chk"><input type="checkbox" data-tk="results" ${o.results ? 'checked' : ''} ${o.key ? '' : 'disabled'}><span>${H('test.withResult')}</span></label></div>
     <label class="fld"><span>${H('test.code')}</span><div class="inline-form"><input class="mono" data-tk="code" value="${esc(o.code)}" maxlength="16"><button class="btn btn-ghost btn-sm" data-act="testNewCode">${I.shuffle}${H('test.newCode')}</button></div></label>
     <div class="fld"><span>${H('test.presets')}</span><div class="row-btns left"><button class="btn btn-ghost btn-sm" data-act="testSavePreset">${I.save}${H('test.presetSave')}</button>${(Store.get(KEYS.test + '.presets', []) || []).length ? `<select data-tp="load"><option value="">${esc(T('test.presetLoad'))}</option>${Store.get(KEYS.test + '.presets', []).map((x, i) => `<option value="${i}">${esc(x.name)}</option>`).join('')}</select>` : ''}</div></div>
-    <div class="tm-print"><button class="btn btn-primary" data-act="print" ${o.lessons.length ? '' : 'disabled'}>${I.print}${H('test.print')}</button><button class="btn btn-ghost" data-act="testTables" ${o.lessons.length ? '' : 'disabled'}>${I.screen}${H('test.project')}</button><div class="muted small center" id="tm-count"></div></div>
+    <div class="tm-print"><button class="btn btn-primary" data-act="print" ${o.lessons.length ? '' : 'disabled'}>${I.print}${H('test.print')}</button><button class="btn btn-ghost" data-act="testTables" ${o.lessons.length ? '' : 'disabled'}>${I.screen}${H('test.project')}</button><div class="muted small center" id="tm-count"></div><p class="tm-note small" id="tm-note" hidden></p></div>
   </aside>`;
   return `<main class="wrap"><div class="tm-layout">${panel}<div class="paper-wrap">${paperHTML()}</div></div></main>`;
 }
@@ -1631,7 +1631,9 @@ function sheetsHTML(test, ver, ab) {
   const s2 = `<section class="sheet" lang="${htmlLang(tl)}"><h3>${P('test.data')}${tag}</h3><p class="note">${P('test.dataNote')}</p><div class="data-tables">${tables}</div></section>`;
   const s3 = !o.key ? '' : `<section class="sheet" lang="${htmlLang(tl)}"><h3>${P('test.key')}${tag} — ${title}</h3><p class="note">${P('test.keyNote')}</p>
     ${test.questions.map((q, i) => q.kn ? `<div class="key-item"><span class="q-num">Q${i + 1}.</span><div class="q-body"><b>${knPaperLetter(q.kn, q.kn.ans)}</b> ${q.kn.fmt === 'tf' ? '' : knOptHTML(q.kn.opts[q.kn.ans], tl)}<p class="muted small">${knWhyHTML(q.kn, tl)}</p></div></div>` : `<div class="key-item"><span class="q-num">Q${i + 1}.</span><div class="q-body">${q.qtype === 'order' ? `<div class="key-order">${q.order.answer.map(id => LETTERS[q.order.chunks.findIndex(c => c.id === id)]).join(' → ')}${q.order.chunks.some(c => c.distractor) ? ` <small>(${esc(t('test.keyUnused', tl, { x: LETTERS[q.order.chunks.findIndex(c => c.distractor)] }))})</small>` : ''}</div>` : ''}${q.qtype === 'fill' ? `<div class="key-order">${q.fill.answers.map((a, k) => `(${k + 1}) <code>${esc(a)}</code>`).join('　')}</div>` : ''}<div class="q-sql">${esc(q.sql)}</div>${q.qtype === 'write' ? altAnswers(S.engine, q, 3).map(a => `<div class="q-alt"><span>${P('alt.title')}:</span> <span class="q-sql">${esc(a.sql)}</span></div>`).join('') : ''}${o.results || q.qtype === 'predict' ? `<div class="res">${gridHTML(q.result)}</div>` : ''}</div></div>`).join('')}</section>`;
-  setTimeout(() => { const el = document.getElementById('tm-count'); if (el) el.textContent = `${t('test.count', L(), { n: test.questions.length })}${ab ? ' × 2' : ''} · ${o.code}`; });
+  setTimeout(() => { const el = document.getElementById('tm-count'); if (el) el.textContent = `${t('test.count', L(), { n: test.questions.length })}${ab ? ' × 2' : ''} · ${o.code}`; 
+    const nt = document.getElementById('tm-note');   // questions that are not as chosen: said, not hidden (ADR 0036)
+    if (nt && ver === 'A') { const m = [test.asWrite ? t('test.noteWrite', L(), { n: test.asWrite }) : '', test.short ? t('test.noteShort', L(), { n: test.short }) : ''].filter(Boolean).join(' '); nt.textContent = m; nt.hidden = !m; } });
   return s1 + s2 + s3;
 }
 function saveTest() { Store.set(KEYS.test, S.test); }

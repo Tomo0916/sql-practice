@@ -4189,5 +4189,7 @@ export default {
   "kn.s.insertCount": "In INSERT, the number of columns and the number of VALUES must match.",
   "kn.w.s.insertCount": "True. 2 columns, 2 values, in the same order.",
   "kn.s.deleteCols": "DELETE can delete just one column.",
-  "kn.w.s.deleteCols": "False. DELETE removes whole rows. To empty one value, use UPDATE … SET column = NULL."
+  "kn.w.s.deleteCols": "False. DELETE removes whole rows. To empty one value, use UPDATE … SET column = NULL.",
+  "test.noteWrite": "{n} of them are \"Write the SQL\" because they do not fit the chosen type.",
+  "test.noteShort": "{n} could not be made: this lesson has no more different questions. Choose fewer per lesson or add a lesson."
 };

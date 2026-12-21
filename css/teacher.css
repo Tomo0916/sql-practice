@@ -526,3 +526,4 @@ details.rank .rk-head { justify-content: flex-end; }
 .acc-cal i.l3 { background: var(--ok); border-color: transparent; }
 .acc-days { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .86rem; }
 .acc-sec { padding: 16px 20px; }
+.tm-note { color: var(--warn); margin: 6px 0 0; text-align: center; }
