@@ -626,41 +626,56 @@ export class SqlEngine {
     const joins = R.shuffle(JOIN_DATASETS).slice(0, 2);
     const ver = opts.version || 'A';
     const questions = [], seen = new Set();
+    let short = 0, asWrite = 0;   // questions that could not be made / that are 'write SQL' instead of the chosen type
     const RT = makeRng(`test-types|${opts.code}`);
     LESSONS.filter(l => opts.lessons.includes(l.key) && l.kind !== 'quiz' && !l.noTest).forEach(lesson => {
       const themes = lesson.kind === 'join' ? joins : lesson.themes === 'null' ? NULL_DATASETS.slice(0, 2) : lesson.themes === 'analysis' ? R.shuffle(ANALYSIS_THEMES).slice(0, 2) : lesson.themes === 'date' ? DATE_DATASETS.slice(0, 2) : lesson.themes === 'join3' ? JOIN3_DATASETS : singles;
+      // when the first themes run out of new questions, any theme of the same kind (ADR 0036: questions were dropped without a word)
+      const wider = lesson.kind === 'join' ? JOIN_DATASETS : lesson.themes === 'null' ? NULL_DATASETS : lesson.themes === 'analysis' ? ANALYSIS_THEMES : lesson.themes === 'date' ? DATE_DATASETS : lesson.themes === 'join3' ? JOIN3_DATASETS : SINGLE_DATASETS;
+      const pool = [...themes, ...R.shuffle(wider.filter(d => !themes.includes(d)))];
       for (let q = 0; q < opts.per; q++) {
         const types = opts.types && opts.types.length ? opts.types : opts.type === 'mix' ? ['write', 'predict'] : [opts.type || 'write'];
         const wantType = types[Math.floor(RT.next() * types.length)];
         const lv = opts.band ? bandLevel(lesson.key, opts.band) : 0;
-        let made = null;
-        for (let i = 0; i < 24 && !made; i++) {
+        let made = null, plain = null;
+        // look further for a question that can take the chosen type; keep the first new one as the fallback (written as SQL)
+        for (let i = 0; i < 40 && !made; i++) {
           const shift = lesson.themes === 'analysis' && ver === 'B' ? 1 : 0;   // analysis answers depend mostly on the table: B uses the other one
-          const ds = themes[(q + i + shift) % themes.length];
+          const ds = i < 24 ? themes[(q + i + shift) % themes.length] : pool[(q + i) % pool.length];
           const sd = `test|${opts.code}|${ver}|${lesson.key}|${q}|${i}`, p = (lv && this.genLevel(lesson, ds, sd, lv)) || this.genOne(lesson, ds, sd);
           if (!p) continue;
           const prob = this.buildProblem(lesson, p, 'test', questions.length + 1, ds.table || ds.key);
           if (seen.has(prob.sql)) continue;
-          made = prob;
+          prob.result = this.exec(prob.sql);
+          prob.qtype = 'write';
+          if (wantType === 'predict' && this.predictable(prob)) prob.qtype = 'predict';
+          if (wantType === 'order') { const t = this.paperOrder(prob); if (t) { prob.qtype = 'order'; prob.order = t; } }
+          if (wantType === 'fill' && blanksOf(lesson, prob.p).length) { const t = this.fillTask(prob); if (t.answers.length && t.answers.every(a => a !== '')) { prob.qtype = 'fill'; prob.fill = t; } }
+          if (prob.qtype === wantType) made = prob;
+          else if (!plain) plain = prob;
         }
-        if (!made) continue;
+        made = made || plain;
+        if (!made) { short++; continue; }
+        if (made.qtype !== wantType) asWrite++;
         seen.add(made.sql);
-        made.result = this.exec(made.sql);
-        made.qtype = 'write';
-        if (wantType === 'predict' && this.predictable(made)) made.qtype = 'predict';
-        if (wantType === 'order') { const t = this.orderTask(made); if (t && t.chunks.length >= 3 && t.chunks.length <= 9) { made.qtype = 'order'; made.order = t; } }
-        if (wantType === 'fill' && blanksOf(lesson, made.p).length) { const t = this.fillTask(made); if (t.answers.length && t.answers.every(a => a !== '')) { made.qtype = 'fill'; made.fill = t; } }
         questions.push(made);
       }
     });
     const tables = [];
     questions.forEach(q => q.tables.forEach(t => { if (!tables.includes(t)) tables.push(t); }));
     // keep the data sheet identical between versions: list every table of the chosen themes that A or B could use
-    return { questions, tables, version: ver };
+    return { questions, tables, version: ver, short, asWrite };
+  }
+  /** paper ordering: clause pieces (3–9), or else word pieces (3–11 with the wrong one) so short queries can be ordered too */
+  paperOrder(prob) {
+    const t = this.orderTask(prob);
+    if (t && t.chunks.length >= 3 && t.chunks.length <= 9) return t;
+    const f = this.fineOrderTask(prob);
+    return f && f.chunks.length >= 3 && f.chunks.length <= 11 ? f : null;
   }
   predictable(prob) {
     const r = prob.result;
-    if (!r || r.values.length > 6 || r.columns.length > 4) return false;
-    return r.values.every(row => row.every(v => typeof v !== 'number' || Number.isInteger(v)));
+    if (!r || r.values.length > 12 || r.columns.length > 6 || r.values.length * r.columns.length > 36) return false;   // fits the answer space on paper (a 12-row table of 3 columns)
+    return r.values.every(row => row.every(v => typeof v !== 'number' || Math.abs(v * 100 - Math.round(v * 100)) < 1e-9));   // whole numbers or 2 decimals (an average like 72.5)
   }
 }

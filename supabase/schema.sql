@@ -52,7 +52,10 @@ create table if not exists public.attempts (
 );
 create index if not exists attempts_class_time on public.attempts (class_id, created_at);
 create index if not exists attempts_user on public.attempts (user_id);
+-- the teacher page reads a class's answers in id order, 1,000 at a time (ADR 0034)
+create index if not exists attempts_class_id on public.attempts (class_id, id);
 create index if not exists classes_teacher on public.classes (teacher_id);
+create index if not exists members_user on public.members (user_id);
 
 -- ---------- teacher allow-list ----------
 create table if not exists public.teachers (
@@ -75,12 +78,22 @@ create or replace function public.is_teacher_of(cid uuid) returns boolean
   language sql stable security definer set search_path = public as
 $$ select public.is_teacher() and exists (select 1 from public.classes c where c.id = cid and c.teacher_id = auth.uid()) $$;
 
+-- the classes this teacher owns, looked up once per query instead of once per row (ADR 0034)
+create or replace function public.my_teacher_classes() returns setof uuid
+  language sql stable security definer set search_path = public as
+$$ select c.id from public.classes c where c.teacher_id = auth.uid() and public.is_teacher() $$;
+
+-- the classes this student belongs to, looked up once per query (ADR 0036)
+create or replace function public.my_member_classes() returns setof uuid
+  language sql stable security definer set search_path = public as
+$$ select m.class_id from public.members m where m.user_id = auth.uid() $$;
+
 create or replace function public.is_member_of(cid uuid) returns boolean
   language sql stable security definer set search_path = public as
 $$ select exists (select 1 from public.members m where m.class_id = cid and m.user_id = auth.uid()) $$;
 
 create or replace function public.is_anonymous_user() returns boolean
-  language sql stable as
+  language sql stable set search_path = public as
 $$ select coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) $$;
 
 -- ---------- row level security ----------
@@ -93,34 +106,34 @@ drop policy if exists classes_insert on public.classes;
 drop policy if exists classes_update on public.classes;
 drop policy if exists classes_delete on public.classes;
 create policy classes_select on public.classes for select to authenticated
-  using ((teacher_id = auth.uid() and public.is_teacher()) or public.is_member_of(id));
+  using (id in (select public.my_teacher_classes()) or id in (select public.my_member_classes()));
 create policy classes_insert on public.classes for insert to authenticated
-  with check (teacher_id = auth.uid() and public.is_teacher());
+  with check (teacher_id = (select auth.uid()) and (select public.is_teacher()));
 create policy classes_update on public.classes for update to authenticated
-  using (teacher_id = auth.uid() and public.is_teacher()) with check (teacher_id = auth.uid());
+  using (id in (select public.my_teacher_classes())) with check (teacher_id = (select auth.uid()));
 create policy classes_delete on public.classes for delete to authenticated
-  using (teacher_id = auth.uid() and public.is_teacher());
+  using (id in (select public.my_teacher_classes()));
 
 drop policy if exists members_select on public.members;
 drop policy if exists members_update on public.members;
 drop policy if exists members_delete on public.members;
 create policy members_select on public.members for select to authenticated
-  using (user_id = auth.uid() or public.is_teacher_of(class_id));
+  using (user_id = (select auth.uid()) or class_id in (select public.my_teacher_classes()));
 create policy members_update on public.members for update to authenticated
-  using (user_id = auth.uid()) with check (user_id = auth.uid());
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
 create policy members_delete on public.members for delete to authenticated
-  using (user_id = auth.uid() or public.is_teacher_of(class_id));
+  using (user_id = (select auth.uid()) or class_id in (select public.my_teacher_classes()));
 -- (no insert policy: students join only through join_class())
 
 drop policy if exists attempts_select on public.attempts;
 drop policy if exists attempts_insert on public.attempts;
 drop policy if exists attempts_delete on public.attempts;
 create policy attempts_select on public.attempts for select to authenticated
-  using (user_id = auth.uid() or public.is_teacher_of(class_id));
+  using (user_id = (select auth.uid()) or class_id in (select public.my_teacher_classes()));
 create policy attempts_insert on public.attempts for insert to authenticated
-  with check (user_id = auth.uid() and public.is_member_of(class_id));
+  with check (user_id = (select auth.uid()) and class_id in (select public.my_member_classes()));
 create policy attempts_delete on public.attempts for delete to authenticated
-  using (public.is_teacher_of(class_id));
+  using (class_id in (select public.my_teacher_classes()));
 
 -- members can't change classes / attempts can't be edited
 revoke all on public.classes, public.members, public.attempts from anon;
@@ -180,6 +193,15 @@ revoke all on function public.am_i_teacher() from public, anon;
 grant execute on function public.am_i_teacher() to authenticated;
 revoke all on function public.is_teacher() from public, anon;
 grant execute on function public.is_teacher() to authenticated;
+revoke all on function public.my_teacher_classes() from public, anon;
+grant execute on function public.my_teacher_classes() to authenticated;
+revoke all on function public.my_member_classes() from public, anon;
+grant execute on function public.my_member_classes() to authenticated;
+-- helpers only for signed-in users; trigger functions are not called by anyone (ADR 0036)
+revoke all on function public.is_member_of(uuid) from public, anon;
+grant execute on function public.is_member_of(uuid) to authenticated;
+revoke all on function public.is_teacher_of(uuid) from public, anon;
+grant execute on function public.is_teacher_of(uuid) to authenticated;
 revoke all on function public.join_class(text, text) from public, anon;
 revoke all on function public.create_class(text) from public, anon;
 grant execute on function public.join_class(text, text) to authenticated;
@@ -197,7 +219,7 @@ alter table public.attempts drop constraint if exists attempts_stage_check;
 alter table public.attempts add constraint attempts_stage_check check (stage in ('demo', 'fill', 'order', 'write', 'review', 'quiz', 'quick'));
 
 /* the server's clock, so that every screen counts down together */
-create or replace function public.server_now() returns timestamptz language sql stable as $$ select now() $$;
+create or replace function public.server_now() returns timestamptz language sql stable set search_path = public as $$ select now() $$;
 
 create or replace function public.start_timer(p_class uuid, p_sec integer)
   returns public.classes
@@ -232,6 +254,7 @@ end
 $$;
 drop trigger if exists attempts_late on public.attempts;
 create trigger attempts_late before insert on public.attempts for each row execute function public.mark_late();
+revoke all on function public.mark_late() from public, anon, authenticated;
 
 revoke all on function public.server_now() from public, anon;
 revoke all on function public.start_timer(uuid, integer) from public, anon;
@@ -309,6 +332,7 @@ $$;
 drop trigger if exists members_nickname_free on public.members;
 create trigger members_nickname_free before insert or update of nickname on public.members
   for each row execute function public.nickname_free();
+revoke all on function public.nickname_free() from public, anon, authenticated;
 
 create or replace function public.save_pin(p_class uuid, p_user uuid, p_pin text) returns void
   language plpgsql security definer set search_path = public, extensions as
@@ -448,7 +472,7 @@ alter table public.attempts add constraint attempts_stage_check
   check (stage in ('demo', 'fill', 'order', 'write', 'review', 'quiz', 'quick'));
 
 -- keep updated_at fresh
-create or replace function public.touch_updated_at() returns trigger language plpgsql as
+create or replace function public.touch_updated_at() returns trigger language plpgsql set search_path = public as
 $$ begin new.updated_at := now(); return new; end $$;
 drop trigger if exists classes_touch on public.classes;
 create trigger classes_touch before update on public.classes for each row execute function public.touch_updated_at();
@@ -497,7 +521,7 @@ alter table public.member_days enable row level security;
 revoke all on public.member_days from public, anon, authenticated;
 grant select on public.member_days to authenticated;
 drop policy if exists member_days_select on public.member_days;
-create policy member_days_select on public.member_days for select to authenticated using (public.is_teacher_of(class_id));
+create policy member_days_select on public.member_days for select to authenticated using (class_id in (select public.my_teacher_classes()));
 
 /* the student's app: "I have the class open" (at most once a minute counts) */
 create or replace function public.touch_member(p_class uuid) returns boolean
@@ -577,6 +601,7 @@ returns table (nickname text, score integer, rank text, passed integer, at times
   order by b.score desc, (b.passed > 0), b.created_at
   limit 200;
 $$;
+revoke all on function public.rank_board(uuid, text) from public, anon;
 grant execute on function public.rank_board(uuid, text) to authenticated;
 
 -- ---------- 総合ランキング: each student's best score of every rank test (8 chapters × 3 tiers), added up ----------
@@ -688,7 +713,7 @@ alter table public.member_progress enable row level security;
 revoke all on public.member_progress from public, anon, authenticated;
 grant select on public.member_progress to authenticated;
 drop policy if exists member_progress_select on public.member_progress;
-create policy member_progress_select on public.member_progress for select to authenticated using (public.is_teacher_of(class_id));
+create policy member_progress_select on public.member_progress for select to authenticated using (class_id in (select public.my_teacher_classes()));
 
 /* the student's own record: { rev, data } (rev 0 and {} when nothing is saved yet) */
 create or replace function public.my_progress(p_class uuid) returns jsonb

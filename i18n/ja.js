@@ -4194,5 +4194,14 @@ export default {
   "kn.s.insertCount": "INSERT では、列の数と VALUES の値の数をそろえる。",
   "kn.w.s.insertCount": "正しい。2列なら値も2つ、同じ順番で書きます。",
   "kn.s.deleteCols": "DELETE で、列を1つだけ消せる。",
-  "kn.w.s.deleteCols": "まちがい。DELETE は行ごと消します。1つの値だけ空にしたいときは UPDATE … SET 列 = NULL です。"
+  "kn.w.s.deleteCols": "まちがい。DELETE は行ごと消します。1つの値だけ空にしたいときは UPDATE … SET 列 = NULL です。",
+  "test.noteWrite": "このうち {n}問は、選んだ形に合わないので「SQLを書く」で出しています。",
+  "test.noteShort": "{n}問はつくれませんでした。このレッスンにはちがう問題がもうありません。1レッスンの問題数をへらすか、レッスンを足してください。",
+  "L.join3.desc_threeNum": "{A}・{B}・{C} をつなぎ、{C} の {cnum} が {n} 以上の行について、{an}・{bn}・{cnum} を取り出してください（{A}.{ak} = {B}.id、{B}.{bk} = {C}.id）。",
+  "L.join3.desc_threeCount": "{A}・{B}・{C} をつなぎ、{C} の {cn} ごとに {A} の行の数を数えてください。数の列名は n にします（{A}.{ak} = {B}.id、{B}.{bk} = {C}.id）。",
+  "ds.shop3": "買う人・商品・メーカー（3つの表）",
+  "ds.sports3": "選手・チーム・競技場（3つの表）",
+  "L.join3.desc_crossCount": "{X} の {xc} と {Y} の {yc} の組み合わせは全部で何通りですか。CROSS JOIN を使って数を出し、列名は n にしてください。",
+  "L.join3.desc_selfWhere": "{S} テーブルを自分自身とつなぎ、上の人（{sb} が指す人）が {b} である人の {sn} を取り出してください。",
+  "L.join3.desc_selfTop": "{S} テーブルを LEFT JOIN で自分自身とつなぎ、上の人がいない人（{sb} が指す人が NULL）の {sn} を取り出してください。"
 };

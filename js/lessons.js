@@ -715,17 +715,32 @@ export const LESSONS = [
     keywords: ['SELECT', 'FROM', 'JOIN', 'LEFT JOIN', 'CROSS JOIN', 'ON', 'WHERE', 'AS', '=', ','],
     demo: { ds: 'school3', p: { v: 'three', j: 'JOIN', A: 'learners', B: 'club_list', C: 'room_list', an: 'name', ak: 'club_id', bn: 'club', bk: 'room_id', cn: 'room', w: null, tables: ['learners', 'club_list', 'room_list'] } },
     gen(ds, R) {
-      const v = R.pick(['three', 'threeWhere', 'self', 'selfLeft', 'cross']), r = ds.roles;
-      if (v === 'three' || v === 'threeWhere') return { v, j: 'JOIN', A: ds.a.table, B: ds.b.table, C: ds.c.table, an: r.aName, ak: r.aKey, bn: r.bName, bk: r.bKey, cn: r.cName,
-        w: v === 'three' ? null : R.pick(colVals(ds.c, r.cName)), tables: [ds.a.table, ds.b.table, ds.c.table] };
-      if (v === 'cross') return { v, j: 'CROSS JOIN', X: ds.x.table, Y: ds.y.table, xc: ds.x.columns[0][0], yc: ds.y.columns[0][0], tables: [ds.x.table, ds.y.table] };
-      return { v, j: v === 'selfLeft' ? 'LEFT JOIN' : 'JOIN', S: ds.self.table, sn: ds.selfRoles.name, sb: ds.selfRoles.boss, tables: [ds.self.table] };
+      const v = R.pick(['three', 'threeWhere', 'threeNum', 'threeCount', 'self', 'selfLeft', 'cross']), r = ds.roles;
+      if (v.startsWith('three')) {
+        const nums = sortedVals(ds.c, r.cNum);   // threeNum: a middle value, so some rows stay and some go
+        return { v, j: 'JOIN', A: ds.a.table, B: ds.b.table, C: ds.c.table, an: r.aName, ak: r.aKey, bn: r.bName, bk: r.bKey, cn: r.cName, cnum: r.cNum,
+          w: v === 'threeWhere' ? R.pick(colVals(ds.c, r.cName)) : null, n: v === 'threeNum' ? R.pick(nums.slice(1)) : null, tables: [ds.a.table, ds.b.table, ds.c.table] };
+      }
+      if (v === 'cross') {   // either table first, or only the number of combinations
+        const sw = R.next() < 0.5, [X, Y] = sw ? [ds.y, ds.x] : [ds.x, ds.y], cnt = R.next() < 0.4;
+        return { v: cnt ? 'crossCount' : 'cross', j: 'CROSS JOIN', X: X.table, Y: Y.table, xc: X.columns[0][0], yc: Y.columns[0][0], tables: [X.table, Y.table] };
+      }
+      const sr = ds.selfRoles, si = colIndex(ds.self, 'id'), bi = colIndex(ds.self, sr.boss), ni = colIndex(ds.self, sr.name);
+      const bosses = ds.self.rows.filter(row => ds.self.rows.some(x => x[bi] === row[si])).map(row => row[ni]);   // people someone points to
+      const one = v === 'self' && R.next() < 0.5;   // self: everyone, or only the people under one person
+      const top = v === 'selfLeft' && R.next() < 0.4;   // selfLeft: or only the people with nobody above (NULL after LEFT JOIN)
+      return { v: one ? 'selfWhere' : top ? 'selfTop' : v, j: v === 'selfLeft' ? 'LEFT JOIN' : 'JOIN', S: ds.self.table, sn: sr.name, sb: sr.boss, b: one ? R.pick(bosses) : null, tables: [ds.self.table] };
     },
     descKey: p => `L.join3.desc_${p.v}`,
-    sql: p => (p.v === 'three' || p.v === 'threeWhere' ? `SELECT a.${p.an}, b.${p.bn}, c.${p.cn} FROM ${p.A} a ${p.j} ${p.B} b ON a.${p.ak} = b.id ${p.j} ${p.C} c ON b.${p.bk} = c.id${p.w ? ` WHERE c.${p.cn} = '${p.w}'` : ''};`
+    sql: p => (p.v === 'threeCount' ? `SELECT c.${p.cn}, COUNT(*) AS n FROM ${p.A} a ${p.j} ${p.B} b ON a.${p.ak} = b.id ${p.j} ${p.C} c ON b.${p.bk} = c.id GROUP BY c.${p.cn};`
+      : p.v === 'threeNum' ? `SELECT a.${p.an}, b.${p.bn}, c.${p.cnum} FROM ${p.A} a ${p.j} ${p.B} b ON a.${p.ak} = b.id ${p.j} ${p.C} c ON b.${p.bk} = c.id WHERE c.${p.cnum} >= ${p.n};`
+      : p.v === 'three' || p.v === 'threeWhere' ? `SELECT a.${p.an}, b.${p.bn}, c.${p.cn} FROM ${p.A} a ${p.j} ${p.B} b ON a.${p.ak} = b.id ${p.j} ${p.C} c ON b.${p.bk} = c.id${p.w ? ` WHERE c.${p.cn} = '${p.w}'` : ''};`
       : p.v === 'cross' ? `SELECT ${p.xc}, ${p.yc} FROM ${p.X} ${p.j} ${p.Y};`
+      : p.v === 'crossCount' ? `SELECT COUNT(*) AS n FROM ${p.X} ${p.j} ${p.Y};`
+        : p.v === 'selfTop' ? `SELECT e.${p.sn} FROM ${p.S} e ${p.j} ${p.S} m ON e.${p.sb} = m.id WHERE m.id IS NULL;`
+        : p.v === 'selfWhere' ? `SELECT e.${p.sn} FROM ${p.S} e ${p.j} ${p.S} m ON e.${p.sb} = m.id WHERE m.${p.sn} = '${p.b}';`
         : `SELECT e.${p.sn}, m.${p.sn} AS boss FROM ${p.S} e ${p.j} ${p.S} m ON e.${p.sb} = m.id;`),
-    blanks: p => (p.v === 'threeWhere' ? ['w'] : ['j'])
+    blanks: p => (p.v === 'threeWhere' ? ['w'] : p.v === 'threeNum' ? ['n'] : p.v === 'selfWhere' ? ['b'] : ['j'])
   },
 
 
