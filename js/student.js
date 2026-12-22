@@ -54,7 +54,8 @@ import { ORD_GROUPS, ordContext, pieceGroup, clauseOf } from './ordgroup.js';
 import { installHr, hrRoute, hrHTML, hrMount, hrActions } from './hr-ui.js';
 import { installPz, pzRoute, pzHTML, pzMount, pzActions } from './pz-ui.js';
 import { installMap, learnView, learnViewSegHTML, mapPageHTML, mapMount, mapActions } from './map-ui.js';
-import { pzRec, pzCheckIds } from './pz.js';
+import { pzRec, pzCheckIds, pzReached, pzCleared, PZ_LEVELS } from './pz.js';
+import { careerHTML, installCareer } from './career.js';
 import { installPy, pyRoute, pyHTML, pyMount, pyActions, pyQuickHTML, pyPrepare } from './py-ui.js';
 import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './tables-ui.js';
@@ -180,6 +181,7 @@ function parseRoute() {
   if (h[0] === 'py') return pyRoute(h);
   if (h[0] === 'hr') return hrRoute(h);
   if (h[0] === 'pz') return pzRoute(h);
+  if (h[0] === 'career') return { view: 'career' };   // 就活とSQL (ADR 0040)
   if (h[0] === 'learn') return { view: 'learn', ch: h[1] || null };
   if (h[0] === 'tests') return { view: 'tests' };   // テスト: every test in one place (tests-ui.js, ADR 0018)
   if (h[0] === 'words') return { view: 'words' };
@@ -299,6 +301,7 @@ function render() {
   else if (r.view === 'py') body = pyHTML();
   else if (r.view === 'hr') body = hrHTML();
   else if (r.view === 'pz') body = pzHTML();
+  else if (r.view === 'career') body = careerHTML();
   else if (r.view === 'hero') { body = `<main class="wrap">${r.sub === 'edit' ? editHTML() : r.sub === 'dex' ? (dexSync(), dexHTML()) : r.sub === 'sky' ? skyHTML() : heroHTML()}</main>`; document.title = `${T(r.sub === 'dex' ? 'mon.dex' : 'nav.hero')} · SQL Practice`; }
   else if (r.view === 'dialects') { body = `<main class="wrap">${dialectsHTML(L())}</main>`; document.title = `${T('nav.dialects')} · SQL Practice`; }
   else if (r.view === 'tables') { body = tablesPageHTML(L()); document.title = `${T('tb.title')} · SQL Practice`; }
@@ -342,7 +345,7 @@ const NAV_GROUPS = {   // the tabs at the top of a place's pages (段階3: 学�
   learn: [['learn', 'nav.sql'], ['py', 'nav.python'], ['mastery', 'nav.review'], ['know', 'nav.know']],
   play: [['battle', 'qb.tab'], ['hero', 'nav.hero']],
   ref: [['words', 'nav.words'], ['tables', 'nav.tables'], ['dialects', 'nav.dialects']],
-  exam: [['hr', null, 'HackerRank'], ['pz', null, 'paiza'], ['certs', 'nav.certs']]   // inside 試験対策 the service's name says it all
+  exam: [['career', 'cr.nav'], ['hr', null, 'HackerRank'], ['pz', null, 'paiza'], ['certs', 'nav.certs']]   // inside 試験対策 the service's name says it all
 };
 const NAV_LAST = 'sqln.navLast';
 const groupOf = view => Object.keys(NAV_GROUPS).find(g => NAV_GROUPS[g].some(([k]) => k === view)) || null;
@@ -481,6 +484,7 @@ function homeHTML() {
       ${after.length ? `<div class="hm-after"><span class="muted small">${H('hm.after')}</span>${after.map((it, i) => (it.act ? `<button type="button" class="hm-next" data-act="${it.act}" data-id="${esc(it.id || '')}">` : `<a class="hm-next" href="${it.href}">`) + `<i>${i + 2}</i><span>${it.title}</span>${I.next}` + (it.act ? '</button>' : '</a>')).join('')}</div>` : ''}
     </section>
     ${missionsHTML()}
+    <a class="card cr-banner" href="#/career"><span class="cr-ic" aria-hidden="true">${I.target}</span><span><b>${H('cr.homeT')}</b><span class="muted small">${H('cr.homeSub')}</span></span><span class="btn btn-primary btn-sm">${H('cr.homeBtn')}${I.next}</span></a>
     ${classBox ? `<section class="card dash-join">${classBox}</section>` : ''}
     ${S.pinNeeded ? `<section class="card mixcard pincard"><div><span class="drill-ic">🔢</span><div><b>${H('pin.setTitle')}</b><p class="muted">${H('pin.setSub')}</p></div></div><button class="btn btn-ok" data-act="setPin">${H('pin.setNow')}</button></section>` : ''}
     ${taskCard}
@@ -490,6 +494,9 @@ function homeHTML() {
         <div class="hm-region"><b>${heroOn() ? H('map.r.' + chL) : chName(chL)}</b><span class="muted small">${H('hm.lessonsOf', { a: chDone, b: chLs.length })}</span></div>
         <span class="hm-steps">${chLs.map(l => `<i class="${stateOf(l).done ? 'on' : ''}"></i>`).join('')}</span></a>
       ${heroOn() ? `<a class="card hm-card hm-lv" href="#/hero"><span class="hm-lvb">Lv${heroOf(S.progress).lv}</span><span><b>${H('nav.hero')}</b>${xpBarHTML(heroOf(S.progress).xp, 'hm-xp')}</span>${I.next}</a>` : ''}
+      ${(ok => `<a class="card hm-card hm-pz" href="#/pz"><h2>${H('pz.title')}<span class="home-more">${H('hm.open')} ${I.next}</span></h2>
+        <div class="hm-region"><b>${pzReached(ok) ? H('pz.reached', { n: pzReached(ok) }) : H('pz.reachedNone')}</b></div>
+        <span class="hm-steps">${PZ_LEVELS.map(lv => `<i class="${pzCleared(ok, lv) ? 'on' : ''}" title="Lv.${lv}"></i>`).join('')}</span></a>`)(pzRec(S.progress).ok)}
       <section class="card hm-card hm-stats"><div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div><div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div><div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div></section>
     </div>
     ${PRACTICE ? `
@@ -3367,6 +3374,7 @@ function updateBanner() {
   installHr({ S, L, save, render, asgHr: asgHrCheck, logQuest });
   installMap({ S, L, render, stateOf, exOk: key => !exWhyNot(key) });
   installPz({ S, L, save, render, asgPz: () => asgHrCheck(null), logQuest });
+  installCareer({ L });
   installHero({ S, render, save, backend, toast });
   installKnow({ S, render, save, toast, xpTopHTML: fxXpHTML, asgDone: (id, reason, d) => { if (!S.klass || !asgById(S.klass, id) || (asgRec(id) || {}).d) return; S.asgRun = { id, type: 'know', prefix: '#/know/as:' + id, t0: Date.now(), limit: 0 }; asgHit('know', reason, d); } });   // 知識の配信: the first finish counts, from the list or a link
   installBattle({ S, render, save, backend, toast, workspaceHTML });
