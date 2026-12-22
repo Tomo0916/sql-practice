@@ -54,7 +54,7 @@ import { ORD_GROUPS, ordContext, pieceGroup, clauseOf } from './ordgroup.js';
 import { installHr, hrRoute, hrHTML, hrMount, hrActions } from './hr-ui.js';
 import { installPz, pzRoute, pzHTML, pzMount, pzActions } from './pz-ui.js';
 import { installMap, learnView, learnViewSegHTML, mapPageHTML, mapMount, mapActions } from './map-ui.js';
-import { pzRec, pzCheckIds } from './pz.js';
+import { pzRec, pzCheckIds, pzReached, pzCleared, PZ_LEVELS } from './pz.js';
 import { installPy, pyRoute, pyHTML, pyMount, pyActions, pyQuickHTML, pyPrepare } from './py-ui.js';
 import { PD_LESSONS, PD_BY_KEY } from './pandas.js';
 import { tablesPageHTML, installTables, setTablesLang, closeProjector } from './tables-ui.js';
@@ -490,6 +490,9 @@ function homeHTML() {
         <div class="hm-region"><b>${heroOn() ? H('map.r.' + chL) : chName(chL)}</b><span class="muted small">${H('hm.lessonsOf', { a: chDone, b: chLs.length })}</span></div>
         <span class="hm-steps">${chLs.map(l => `<i class="${stateOf(l).done ? 'on' : ''}"></i>`).join('')}</span></a>
       ${heroOn() ? `<a class="card hm-card hm-lv" href="#/hero"><span class="hm-lvb">Lv${heroOf(S.progress).lv}</span><span><b>${H('nav.hero')}</b>${xpBarHTML(heroOf(S.progress).xp, 'hm-xp')}</span>${I.next}</a>` : ''}
+      ${(ok => `<a class="card hm-card hm-pz" href="#/pz"><h2>${H('pz.title')}<span class="home-more">${H('hm.open')} ${I.next}</span></h2>
+        <div class="hm-region"><b>${pzReached(ok) ? H('pz.reached', { n: pzReached(ok) }) : H('pz.reachedNone')}</b></div>
+        <span class="hm-steps">${PZ_LEVELS.map(lv => `<i class="${pzCleared(ok, lv) ? 'on' : ''}" title="Lv.${lv}"></i>`).join('')}</span></a>`)(pzRec(S.progress).ok)}
       <section class="card hm-card hm-stats"><div class="stat"><b>${solved}</b><span>${H('home.solved')}</span></div><div class="stat"><b>${allDone}<small> / ${LESSONS.length}</small></b><span>${H('home.lessonsDone')}</span></div><div class="stat"><b>${I.fire}${streak}</b><span>${H('home.streak')}</span></div></section>
     </div>
     ${PRACTICE ? `

@@ -3402,3 +3402,4 @@ body.focus .rpg-msg.soft { inset: auto auto 16px 16px; place-items: end start; }
 .kn-solo .kn-sql { background: var(--surface); border: 1px solid var(--line); }
 .kn-opts.tf .kn-opt, .kn-opts.mark .kn-opt { position: relative; } .kn-opts.tf .kn-mk, .kn-opts.mark .kn-mk { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); }
 .kn-res-list pre code { background: none; padding: 0; font-size: inherit; }
+.hm-card h2 .home-more { white-space: nowrap; flex: none; }
