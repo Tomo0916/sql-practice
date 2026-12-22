@@ -5,7 +5,7 @@
  *   3. これまでの結果 — every result of the record in one list (tests.js testHistory)
  * ========================================================= */
 import { t, th, esc, htmlLang } from './i18n.js';
-import { lessonTitleHTML } from './ui.js';
+import { lessonTitleHTML, I } from './ui.js';
 import { TEST_KINDS, TEST_BY, ASG_KIND, factsHTML, testHistory, testSummary } from './tests.js';
 import { asgList } from './assign.js';
 import { quickOn, quickPhase } from './quick.js';
@@ -81,7 +81,7 @@ function examHTML() {
   const card = (ic, name, sub, href, ext) => `<section class="card tt-card tt-exam"><h3><span class="tt-ic">${ic}</span>${name}</h3><p class="muted small">${sub}</p>
     <div class="row-btns left"><a class="btn btn-ghost" href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}>${H('tt.open')}${ext ? ' ↗' : ''}</a></div></section>`;
   return `<h2 class="home-h">${H('nav.exam')}</h2><div class="tt-grid">
-    ${card('HR', H('hr.title'), H('hr.homeSub'), '#/hr')}${card('pz', H('pz.title'), H('pz.homeSub'), '#/pz')}
+    ${card(I.target, H('cr.nav'), H('cr.homeSub'), '#/career')}${card('HR', H('hr.title'), H('hr.homeSub'), '#/hr')}${card('pz', H('pz.title'), H('pz.homeSub'), '#/pz')}
     ${card('🎓', H('nav.certs'), H('tt.certsSub'), `https://tomo0916.github.io/ds/certs/?lang=${encodeURIComponent(L())}`, true)}</div>`;
 }
 export function testsHTML() {
