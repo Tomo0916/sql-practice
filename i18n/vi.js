@@ -4197,5 +4197,11 @@ export default {
   "ds.sports3": "Vận động viên, đội, sân vận động (3 bảng)",
   "L.join3.desc_crossCount": "Có bao nhiêu tổ hợp giữa {xc} của {X} và {yc} của {Y}? Dùng CROSS JOIN để lấy số đó và đặt tên cột là n.",
   "L.join3.desc_selfWhere": "Nối bảng {S} với chính nó, rồi lấy {sn} của những người có người cấp trên (người mà {sb} trỏ tới) là {b}.",
-  "L.join3.desc_selfTop": "Nối bảng {S} với chính nó bằng LEFT JOIN, rồi lấy {sn} của những người không có cấp trên (người mà {sb} trỏ tới là NULL)."
+  "L.join3.desc_selfTop": "Nối bảng {S} với chính nó bằng LEFT JOIN, rồi lấy {sn} của những người không có cấp trên (người mà {sb} trỏ tới là NULL).",
+  "kn.retryTitle": "Làm lại câu sai",
+  "kn.retryMiss": "Làm lại {n} câu sai",
+  "kn.rightAns": "Đáp án",
+  "kn.resAll": "Đúng hết. Giỏi lắm!",
+  "kn.resMiss": "Mở từng câu để xem đáp án. Câu sai cũng sẽ có trong phần ôn tập.",
+  "kn.topicsDone": "Đã thử {a}/{b} chủ đề"
 };
