@@ -4203,5 +4203,11 @@ export default {
   "ds.sports3": "選手・チーム・競技場（3つの表）",
   "L.join3.desc_crossCount": "{X} の {xc} と {Y} の {yc} の組み合わせは全部で何通りですか。CROSS JOIN を使って数を出し、列名は n にしてください。",
   "L.join3.desc_selfWhere": "{S} テーブルを自分自身とつなぎ、上の人（{sb} が指す人）が {b} である人の {sn} を取り出してください。",
-  "L.join3.desc_selfTop": "{S} テーブルを LEFT JOIN で自分自身とつなぎ、上の人がいない人（{sb} が指す人が NULL）の {sn} を取り出してください。"
+  "L.join3.desc_selfTop": "{S} テーブルを LEFT JOIN で自分自身とつなぎ、上の人がいない人（{sb} が指す人が NULL）の {sn} を取り出してください。",
+  "kn.retryTitle": "まちがえた問題をもう一度",
+  "kn.retryMiss": "まちがえた {n}問をもう一度",
+  "kn.rightAns": "正解",
+  "kn.resAll": "全問正解です。すばらしい！",
+  "kn.resMiss": "問題をひらくと正解が見られます。まちがえた問題は、復習にも出ます。",
+  "kn.topicsDone": "{b} テーマ中 {a} テーマに挑戦"
 };

@@ -4202,5 +4202,11 @@ export default {
   "ds.sports3": "Pelari, tim, stadion (3 tabel)",
   "L.join3.desc_crossCount": "Ada berapa kombinasi {xc} dari {X} dan {yc} dari {Y}? Dapatkan jumlahnya dengan CROSS JOIN, dan beri nama n.",
   "L.join3.desc_selfWhere": "Gabungkan tabel {S} dengan dirinya sendiri, lalu ambil {sn} orang-orang yang atasannya (orang yang ditunjuk {sb}) adalah {b}.",
-  "L.join3.desc_selfTop": "Gabungkan tabel {S} dengan dirinya sendiri memakai LEFT JOIN, lalu ambil {sn} orang yang tidak punya atasan (orang yang ditunjuk {sb} adalah NULL)."
+  "L.join3.desc_selfTop": "Gabungkan tabel {S} dengan dirinya sendiri memakai LEFT JOIN, lalu ambil {sn} orang yang tidak punya atasan (orang yang ditunjuk {sb} adalah NULL).",
+  "kn.retryTitle": "Soal yang salah",
+  "kn.retryMiss": "Ulangi {n} soal yang salah",
+  "kn.rightAns": "Jawaban",
+  "kn.resAll": "Semua benar. Hebat!",
+  "kn.resMiss": "Buka setiap soal untuk melihat jawabannya. Soal yang salah juga muncul lagi di ulasan.",
+  "kn.topicsDone": "{a} dari {b} topik dicoba"
 };

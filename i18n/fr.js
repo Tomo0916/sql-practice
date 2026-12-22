@@ -4202,5 +4202,11 @@ export default {
   "ds.sports3": "Coureurs, équipes, stades (3 tables)",
   "L.join3.desc_crossCount": "Combien y a-t-il de combinaisons de {xc} de {X} et de {yc} de {Y} ? Obtenez ce nombre avec CROSS JOIN et nommez-le n.",
   "L.join3.desc_selfWhere": "Joignez la table {S} à elle-même, et récupérez le {sn} des personnes dont la personne au-dessus (celle que {sb} désigne) est {b}.",
-  "L.join3.desc_selfTop": "Joignez la table {S} à elle-même avec LEFT JOIN, et récupérez le {sn} des personnes sans personne au-dessus (celle que {sb} désigne est NULL)."
+  "L.join3.desc_selfTop": "Joignez la table {S} à elle-même avec LEFT JOIN, et récupérez le {sn} des personnes sans personne au-dessus (celle que {sb} désigne est NULL).",
+  "kn.retryTitle": "Les questions manquées",
+  "kn.retryMiss": "Refaire les {n} manquées",
+  "kn.rightAns": "Réponse",
+  "kn.resAll": "Tout est juste. Bravo !",
+  "kn.resMiss": "Ouvrez chaque question pour voir la réponse. Les questions manquées reviennent aussi dans la révision.",
+  "kn.topicsDone": "{a} thèmes essayés sur {b}"
 };
