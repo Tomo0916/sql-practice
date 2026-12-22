@@ -4202,5 +4202,11 @@ export default {
   "ds.sports3": "选手、队伍、体育场（3 个表）",
   "L.join3.desc_crossCount": "{X} 的 {xc} 和 {Y} 的 {yc} 一共有多少种组合？请用 CROSS JOIN 求出数量，列名为 n。",
   "L.join3.desc_selfWhere": "将 {S} 表与自身连接，取出上级（{sb} 指向的人）为 {b} 的人的 {sn}。",
-  "L.join3.desc_selfTop": "用 LEFT JOIN 将 {S} 表与自身连接，取出没有上级的人（{sb} 指向的人为 NULL）的 {sn}。"
+  "L.join3.desc_selfTop": "用 LEFT JOIN 将 {S} 表与自身连接，取出没有上级的人（{sb} 指向的人为 NULL）的 {sn}。",
+  "kn.retryTitle": "错题再做一次",
+  "kn.retryMiss": "把做错的 {n} 题再做一次",
+  "kn.rightAns": "正确答案",
+  "kn.resAll": "全部答对，太棒了！",
+  "kn.resMiss": "打开题目可以看到正确答案。做错的题也会出现在复习中。",
+  "kn.topicsDone": "已挑战 {a}/{b} 个主题"
 };

@@ -352,6 +352,7 @@ export function heroNews() {
   if (!Array.isArray(me.seen) || me.seenV !== 3) { me.seen = ids; me.seenV = 3; C.save(); return ''; }   // the first time (or the first time with the two-way weapons, or with XP — ADR 0022): what was there already is not news
   const fresh = ids.filter(id => !me.seen.includes(id));
   if (!fresh.length) return '';
+  if (C.S.route.view === 'know' && C.S.know && !C.S.know.done) return '';   // a knowledge round: on a phone it covered the answers (ADR 0038) — it waits for the result
   const line = id => {
     const [k, a, b] = id.split(':');
     if (k === 'w') { const m = +id.split(':')[3]; return `${weaponSVG(WEAPON_OF[a], +b, m, 32)} ${H('hero.got', { who: myName(), what: weaponName(a, +b, m) })}`; }
