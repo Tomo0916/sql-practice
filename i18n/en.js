@@ -4198,5 +4198,11 @@ export default {
   "ds.sports3": "Runners, teams, stadiums (3 tables)",
   "L.join3.desc_crossCount": "How many combinations of {xc} from {X} and {yc} from {Y} are there? Get the number with CROSS JOIN, and name it n.",
   "L.join3.desc_selfWhere": "Join the {S} table to itself, and get the {sn} of the people whose person above (the one {sb} points to) is {b}.",
-  "L.join3.desc_selfTop": "Join the {S} table to itself with LEFT JOIN, and get the {sn} of the people with nobody above them (the person {sb} points to is NULL)."
+  "L.join3.desc_selfTop": "Join the {S} table to itself with LEFT JOIN, and get the {sn} of the people with nobody above them (the person {sb} points to is NULL).",
+  "kn.retryTitle": "The ones you missed",
+  "kn.retryMiss": "Try the {n} you missed again",
+  "kn.rightAns": "Answer",
+  "kn.resAll": "All right. Well done!",
+  "kn.resMiss": "Open each one to see the answer. The ones you missed also come back in your review.",
+  "kn.topicsDone": "{a} of {b} topics tried"
 };
