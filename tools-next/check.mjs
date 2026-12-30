@@ -502,8 +502,8 @@ console.log('11. Check tests (確認テスト)');
     for (const tb of ['movies', 'shop']) {
       const ls = ['where', 'orderby', 'groupby', 'inner', 'left'], can = tableLessons(eng, tb);
       const slots = simpleSlots(eng, ls, 5, 'mix', 'TB', tb), probs = slotProblems(eng, 'TB', slots, tb);
-      const names = tb === 'shop' ? ['customers', 'orders'] : [tb];   // (a pair of tables gives one query for each of these JOIN lessons: 2 problems)
-      if (probs.length !== (tb === 'shop' ? 2 : 5) || probs.some(p => p.tables.some(t => !names.includes(t))) || slots.some(x => !can.includes(x.k)) || new Set(probs.map(p => p.sql)).size !== probs.length) err(`quick test on one table (${tb}): another table, a lesson that cannot use it, or a repeated query`);
+      const names = tb === 'shop' ? ['customers', 'orders'] : [tb];   // (a pair of tables: the JOIN lessons only, at least one query each; ADR 0041 gave them more than one)
+      if ((tb === 'shop' ? probs.length < 2 : probs.length !== 5) || probs.some(p => p.tables.some(t => !names.includes(t))) || slots.some(x => !can.includes(x.k)) || new Set(probs.map(p => p.sql)).size !== probs.length) err(`quick test on one table (${tb}): another table, a lesson that cannot use it, or a repeated query`);
       const qt = newQuick({ seed: 'TB', tb, slots, pass: 3, limitSec: 90 }, Date.parse('2026-01-01T00:00:00Z'));
       const qp = quickProblems(eng, JSON.parse(JSON.stringify(qt)));
       if (qt.tb !== tb || qp.map(p => p.sql).join('|') !== probs.map(p => p.sql).join('|') || qp.some(p => !p.test || p.kind !== 'practice')) err(`quick test on one table (${tb}): the students do not get the teacher's problems`);

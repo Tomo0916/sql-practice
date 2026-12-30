@@ -279,11 +279,12 @@ export const LESSONS = [
     syntax: 'SELECT {col} FROM {table} WHERE {col} IS NULL;   -- IS NOT NULL',
     keywords: ['SELECT', 'FROM', 'WHERE', 'IS NULL', 'IS NOT NULL'],
     demo: { ds: 'contacts', p: { t: 'contacts', name: 'name', cat: 'email', opt: 'email', isn: 'IS NULL' } },
-    gen(ds, R) { const r = ds.roles; return { t: ds.table, name: r.name, cat: r.cat, opt: r.opt, isn: R.pick(['IS NULL', 'IS NOT NULL']) }; },
-    descKey: p => (p.isn === 'IS NULL' ? 'L.null.desc' : 'L.null.desc_not'),
-    sql: p => `SELECT ${p.name}, ${p.cat} FROM ${p.t} WHERE ${p.opt} ${p.isn};`,
+    /* v: 'cols' (two columns) or 'star' (every column, SELECT *: ADR 0041). COUNT comes later (Lesson 15) */
+    gen(ds, R) { const r = ds.roles; return { t: ds.table, name: r.name, cat: r.cat, opt: r.opt, isn: R.pick(['IS NULL', 'IS NOT NULL']), v: R.next() < 0.35 ? 'star' : 'cols' }; },
+    descKey: p => `L.null.desc${p.v === 'star' ? '_star' : ''}${p.isn === 'IS NULL' ? '' : '_not'}`,
+    sql: p => `SELECT ${p.v === 'star' ? '*' : `${p.name}, ${p.cat}`} FROM ${p.t} WHERE ${p.opt} ${p.isn};`,
     blanks: ['isn'],
-    steps: p => [['step.from', `SELECT * FROM ${p.t};`], ['step.where', `SELECT * FROM ${p.t} WHERE ${p.opt} ${p.isn};`], ['step.select', `SELECT ${p.name}, ${p.cat} FROM ${p.t} WHERE ${p.opt} ${p.isn};`]]
+    steps: p => [['step.from', `SELECT * FROM ${p.t};`], ['step.where', `SELECT * FROM ${p.t} WHERE ${p.opt} ${p.isn};`], ...(p.v === 'star' ? [] : [['step.select', `SELECT ${p.name}, ${p.cat} FROM ${p.t} WHERE ${p.opt} ${p.isn};`]])]
   },
 
   /* =================== SORT, DISTINCT, LIMIT (Lesson 9–11) =================== */
@@ -504,11 +505,15 @@ export const LESSONS = [
     demo: { ds: 'contacts', p: { t: 'contacts', name: 'name', opt: 'email', v: 'fill', fill: 'none' } },
     gen(ds, R) {
       const r = ds.roles;
-      return R.next() < 0.6 ? { t: ds.table, name: r.name, opt: r.opt, v: 'fill', fill: R.pick(['none', 'unknown', '-']) } : { t: ds.table, cat: r.cat, opt: r.opt, v: 'count' };
+      const x = R.next();
+      return x < 0.5 ? { t: ds.table, name: r.name, opt: r.opt, v: 'fill', fill: R.pick(['none', 'unknown', '-']) }
+        : x < 0.8 ? { t: ds.table, cat: r.cat, opt: r.opt, v: 'count' }
+          : { t: ds.table, opt: r.opt, v: 'missing' };   // COUNT(*) − COUNT(col): the rows where col is NULL (ADR 0041)
     },
     descKey: p => `L.coalesce.desc_${p.v}`,
     sql: p => (p.v === 'fill' ? `SELECT ${p.name}, COALESCE(${p.opt}, '${p.fill}') AS ${p.opt} FROM ${p.t};`
-      : `SELECT ${p.cat}, COUNT(*) AS all_rows, COUNT(${p.opt}) AS filled FROM ${p.t} GROUP BY ${p.cat};`),
+      : p.v === 'missing' ? `SELECT COUNT(*) AS all_rows, COUNT(*) - COUNT(${p.opt}) AS missing FROM ${p.t};`
+        : `SELECT ${p.cat}, COUNT(*) AS all_rows, COUNT(${p.opt}) AS filled FROM ${p.t} GROUP BY ${p.cat};`),
     blanks: p => (p.v === 'fill' ? ['fill'] : ['opt'])
   },
   {
@@ -632,10 +637,13 @@ export const LESSONS = [
     syntax: 'SELECT * FROM {table} INNER JOIN {table} ON {table}.{key} = {table}.{key};',
     keywords: ['SELECT', '*', 'FROM', 'INNER JOIN', 'ON', '='],
     demo: { p: joinParams(DEMO_JOIN_PAIR) },
-    gen(pair) { return joinParams(pair); },
-    sql: p => `SELECT * FROM ${p.L} INNER JOIN ${p.R} ON ${onOf(p)};`,
+    /* v 'swap': the right table after FROM. INNER JOIN keeps the same pairs either way (ADR 0041) */
+    gen(pair, R) { const p = joinParams(pair); if (R && R.next() < 0.4) p.v = 'swap'; return p; },
+    descKey: p => (p.v === 'swap' ? 'L.inner.desc_swap' : 'L.inner.desc'),
+    sql: p => (p.v === 'swap' ? `SELECT * FROM ${p.R} INNER JOIN ${p.L} ON ${onOf(p)};` : `SELECT * FROM ${p.L} INNER JOIN ${p.R} ON ${onOf(p)};`),
     blanks: ['id', 'key'],
-    steps: p => [['step.from', `SELECT * FROM ${p.L};`], ['step.join_inner', `SELECT * FROM ${p.L} INNER JOIN ${p.R} ON ${onOf(p)};`]]
+    steps: p => (p.v === 'swap' ? [['step.from', `SELECT * FROM ${p.R};`], ['step.join_inner', `SELECT * FROM ${p.R} INNER JOIN ${p.L} ON ${onOf(p)};`]]
+      : [['step.from', `SELECT * FROM ${p.L};`], ['step.join_inner', `SELECT * FROM ${p.L} INNER JOIN ${p.R} ON ${onOf(p)};`]])
   },
   {
     key: 'innercols', no: 30, ch: 'join', kind: 'join',
@@ -670,21 +678,29 @@ export const LESSONS = [
     syntax: 'SELECT * FROM {table} LEFT JOIN {table} ON {table}.{key} = {table}.{key};',
     keywords: ['SELECT', '*', 'FROM', 'LEFT JOIN', 'ON', '='],
     demo: { p: joinParams(DEMO_JOIN_PAIR) },
-    gen(pair) { return joinParams(pair); },
-    sql: p => `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`,
+    /* v 'cols': two columns, one from each table; the right one is NULL without a partner (ADR 0041) */
+    gen(pair, R) { const p = joinParams(pair); if (R && R.next() < 0.4) { p.v = 'cols'; p.rc = R.pick([p.text, p.num]); } return p; },
+    descKey: p => (p.v === 'cols' ? 'L.left.desc_cols' : 'L.left.desc'),
+    view: p => (p.v === 'cols' ? { c1: `${p.L}.${p.name}`, c2: `${p.R}.${p.rc}` } : {}),
+    sql: p => (p.v === 'cols' ? `SELECT ${p.L}.${p.name}, ${p.R}.${p.rc} FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};` : `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`),
     blanks: ['id', 'key'],
-    steps: p => [['step.from', `SELECT * FROM ${p.L};`], ['step.join_left', `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`]]
+    steps: p => [['step.from', `SELECT * FROM ${p.L};`], ['step.join_left', `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`],
+      ...(p.v === 'cols' ? [['step.select', `SELECT ${p.L}.${p.name}, ${p.R}.${p.rc} FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`]] : [])]
   },
   {
     key: 'antijoin', no: 33, ch: 'join', kind: 'join',
     syntax: 'SELECT ... FROM {table} LEFT JOIN {table} ON {cond} WHERE {table}.{key} IS NULL;',
     keywords: ['SELECT', 'FROM', 'LEFT JOIN', 'ON', 'WHERE', 'IS NULL', '.'],
     demo: { p: joinParams(DEMO_JOIN_PAIR) },
-    gen(pair) { return joinParams(pair); },
+    /* v 'count': how many rows have no partner (ADR 0041) */
+    gen(pair, R) { const p = joinParams(pair); if (R && R.next() < 0.3) p.v = 'count'; return p; },
+    descKey: p => (p.v === 'count' ? 'L.antijoin.desc_count' : 'L.antijoin.desc'),
+    noMore: p => p.v === 'count',
     view: p => ({ c1: `${p.L}.${p.id}`, c2: `${p.L}.${p.name}` }),
-    sql: p => `SELECT ${p.L}.${p.id}, ${p.L}.${p.name} FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.nullcol || p.key} IS NULL;`,
+    sql: p => (p.v === 'count' ? `SELECT COUNT(*) AS n FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.nullcol || p.key} IS NULL;`
+      : `SELECT ${p.L}.${p.id}, ${p.L}.${p.name} FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.nullcol || p.key} IS NULL;`),
     blanks: ['nullcol'],
-    steps: p => [['step.from', `SELECT * FROM ${p.L};`], ['step.join_left', `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`], ['step.where', `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.key} IS NULL;`], ['step.select', `SELECT ${p.L}.${p.id}, ${p.L}.${p.name} FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.key} IS NULL;`]]
+    steps: p => [['step.from', `SELECT * FROM ${p.L};`], ['step.join_left', `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)};`], ['step.where', `SELECT * FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.key} IS NULL;`], ['step.select', p.v === 'count' ? `SELECT COUNT(*) AS n FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.key} IS NULL;` : `SELECT ${p.L}.${p.id}, ${p.L}.${p.name} FROM ${p.L} LEFT JOIN ${p.R} ON ${onOf(p)} WHERE ${p.R}.${p.key} IS NULL;`]]
   },
   {
     key: 'leftorder', no: 34, ch: 'join', kind: 'join',

@@ -1062,11 +1062,11 @@ function readFormat() { return Object.assign({}, fmtD ? fmtD.f : STANDARD_FORMAT
 function formatSummary(f) {
   const n = stagesFor(LESSON_BY_KEY.where, f).length;
   const parts = [f.demo ? T('tc.fmtDemo') : null, ...FORMAT_KEYS.filter(k => f[k]).map(k => `${T(FMT_LABEL[k])} ×${f[k]}`)].filter(Boolean);
-  return `${H('tc.fmtTotal', { n })}<span class="muted"> = ${esc(parts.join(' ＋ '))}${f.dif ? ` · ${esc(T(f.dif === 4 ? 'dif.rise' : 'dif.' + f.dif))}` : ''}</span>`;
+  return `${H('tc.fmtTotal', { n })}<span class="muted"> = ${esc(parts.join(' + '))}${f.dif ? ` · ${esc(T(f.dif === 4 ? 'dif.rise' : 'dif.' + f.dif))}` : ''}</span>`;
 }
 
 function stageName(p) { return (p.stage === 'write' || p.stage === 'quiz' ? T('stage.' + p.stage, { n: p.wn }) : p.stage === 'order' && p.of > 1 ? T('stage.orderN', { n: p.wn }) : T('stage.' + p.stage)) + (p.stage === 'order' && p.level === 2 && p.fmt ? ' · ' + T('drill.lv2') : ''); }
-function stageNameH(p) { if (p.abs) return `${H('bs.f.abs')}・${shapeKindH(p.af)}`; return (p.stage === 'write' || p.stage === 'quiz' ? H('stage.' + p.stage, { n: p.wn }) : p.stage === 'order' && p.of > 1 ? H('stage.orderN', { n: p.wn }) : H('stage.' + p.stage)) + (p.stage === 'order' && p.level === 2 && p.fmt ? ' · ' + H('drill.lv2') : p.stage === 'order' && p.test && p.level ? ` · ${H(p.level === 2 ? 'drill.lv2' : 'drill.lv1')}` : ''); }
+function stageNameH(p) { if (p.abs) return `${H('bs.f.abs')} · ${shapeKindH(p.af)}`; return (p.stage === 'write' || p.stage === 'quiz' ? H('stage.' + p.stage, { n: p.wn }) : p.stage === 'order' && p.of > 1 ? H('stage.orderN', { n: p.wn }) : H('stage.' + p.stage)) + (p.stage === 'order' && p.level === 2 && p.fmt ? ' · ' + H('drill.lv2') : p.stage === 'order' && p.test && p.level ? ` · ${H(p.level === 2 ? 'drill.lv2' : 'drill.lv1')}` : ''); }
 const isQuiz = p => p.answer !== undefined || (LESSON_BY_KEY[p.lesson] || {}).kind === 'quiz';
 /** the answer of a problem: SQL, or the value for Lesson 0 */
 const answerHTML = p => (isQuiz(p) ? `<p class="quiz-ans">${answerTextHTML(p, L())}</p>` : `<pre class="sql">${highlightSQL(p.sql)}</pre>${altsHTML(p)}`);
@@ -1647,7 +1647,7 @@ function knPaperQHTML(p, i, tl, sec, pts) {
       <div class="q-inst">${th(inst, tl)}${pts ? ` <span class="q-pts">(${esc(t('test.ptsEach', tl, { n: pts }))})</span>` : ''}${sec ? ` <span class="q-sec">/ ${th(inst, sec)}</span>` : ''}</div>
       ${q.fmt === 'spot' ? '' : `<p class="q-text">${knQHTML(q, tl)}</p>${sec ? `<p class="q-en" lang="${htmlLang(sec)}">${knQHTML(q, sec)}</p>` : ''}`}
       ${q.sql && q.fmt !== 'spot' ? `<div class="q-sql">${esc(q.sql)}</div>` : ''}${opts}${q.table ? `<div class="q-meta">${esc(t('test.useTable', tl, { t: q.table }))}</div>` : ''}
-      <div class="ans kn-ans">${q.fmt === 'tf' ? '<span>○ ・ ×</span>' : ''}<i></i></div>
+      <div class="ans kn-ans">${q.fmt === 'tf' ? '<span>○ / ×</span>' : ''}<i></i></div>
     </div></div></div>`;
 }
 
