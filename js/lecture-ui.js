@@ -53,7 +53,7 @@ export function lectureStepHTML(lesson, step, engine, lang) {
     return `<div class="lec-slide lec-syntax"><h2>${s.title ? tx(s.title, lang) : th('lec.syntax', lang)}</h2>
       ${s.code || lesson.syntax ? `<pre class="sql lec-big ${L.py ? 'py' : ''}">${s.code ? hl(s.code) : highlightSQL(syntaxHint(lesson, lang))}</pre>` : ''}
       <ul class="lec-notes">${s.notes.map(n => `<li>${tx(n, lang)}</li>`).join('')}</ul>
-      ${s.forms ? `<h3 class="lec-forms-h">${th('lec.forms', lang)}</h3><div class="lec-forms">${s.forms.map(f => `<div class="lec-form"><span>${tx(f.label, lang)}</span>${f.sql ? `<code>${hl(f.sql)}</code>` : ''}</div>`).join('')}</div>` : ''}</div>`;
+      ${s.forms ? `<h3 class="lec-forms-h">${th('lec.forms', lang)}</h3><div class="lec-forms">${s.forms.map(f => `<div class="lec-form"><span>${tx(f.label, lang)}</span>${code(f) ? `<code>${hl(code(f))}</code>` : ''}</div>`).join('')}</div>` : ''}</div>`;
   }
   if (s.type === 'recap') {   // the new form (ADR 0020): what came before, and the one idea of today
     return `<div class="lec-slide lec-recap"><h2>${th('lec.recap', lang)}</h2>

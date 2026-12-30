@@ -1787,8 +1787,22 @@ console.log('17. Python lectures');
     const table = (where, fn) => { try { const st = fn(eng); if (!st.rows.length) err(`python lecture ${key} ${where}: empty table`); return st; } catch (e) { err(`python lecture ${key} ${where}: table fails: ${e.message}`); return null; } };
     t3('goal', L.goal);
     const types = L.slides.map(sl => (sl.cases ? 'cases' : sl.type)), covered = new Set();
-    for (const t of ['scene', 'syntax', 'anim', 'cases', 'mistake', 'quiz', 'points', 'practice']) if (!types.includes(t)) err(`python lecture ${key}: no “${t}” slide`);
-    if (types[0] !== 'scene' || types[types.length - 1] !== 'practice') err(`python lecture ${key}: starts with the scene and ends with the practice slide`);
+    if (L.form === 3) {   // the form of ADR 0020, as the SQL lectures: recap → scene → quiz → animation → syntax → cases → mistake → practice
+      if (types.join(' ') !== 'recap scene quiz anim syntax cases mistake practice') err(`python lecture ${key}: the slides are not in the order of ADR 0020 (${types.join(' ')})`);
+      const screens = L.slides.reduce((n, sl) => n + (sl.frames ? sl.frames.length : 1), 0);
+      if (screens > 11) err(`python lecture ${key}: ${screens} screens — at most 11`);
+      const an = L.slides.find(sl => sl.type === 'anim' && !sl.cases), cs = L.slides.find(sl => sl.cases), pr = L.slides[L.slides.length - 1], rc = L.slides[0];
+      if (an && (an.frames.length < 2 || an.frames.length > 4)) err(`python lecture ${key}: the animation has ${an.frames.length} frames — 2 to 4`);
+      if (cs && (cs.frames.length < 2 || cs.frames.length > 3)) err(`python lecture ${key}: ${cs.frames.length} cases — 2 or 3; the other ways go on the syntax slide (forms)`);
+      if (!pr.items || pr.items.length < 2 || pr.items.length > 3) err(`python lecture ${key}: the practice slide sums up in 2 or 3 points`);
+      t3('recap today', rc.today);
+      if (P.PD_LESSONS[0].key !== key) { if (!rc.before) err(`python lecture ${key}: the recap has no “before”`); else t3('recap before', rc.before); }
+      if (L.slides.filter(sl => sl.type === 'mistake').length !== 1) err(`python lecture ${key}: one mistake`);
+      L.slides.forEach(sl => (sl.forms || []).forEach((f, j) => { t3(`form ${j + 1}`, f.label); (f.covers || []).forEach(c => covered.add(c)); if (f.code) run(`${key}|form ${j + 1}`, f.code); }));
+    } else {
+      for (const t of ['scene', 'syntax', 'anim', 'cases', 'mistake', 'quiz', 'points', 'practice']) if (!types.includes(t)) err(`python lecture ${key}: no “${t}” slide`);
+      if (types[0] !== 'scene' || types[types.length - 1] !== 'practice') err(`python lecture ${key}: starts with the scene and ends with the practice slide`);
+    }
     L.slides.forEach((sl, i) => {
       const at = `slide ${i + 1}`;
       ['notes', 'items'].forEach(k => (sl[k] || []).forEach((n, j) => t3(`${at} ${k} ${j + 1}`, n)));
