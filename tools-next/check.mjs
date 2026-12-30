@@ -801,12 +801,11 @@ console.log('15c. Shorter joins');
   }
   // the lecture slides
   const { LECT_C } = await import('../js/lectures-c.js');
-  Object.entries(LECT_C).forEach(([k, Lc]) => { const sl = Lc.slides.find(s => s.type === 'anim' && s.title && /短く/.test(s.title.ja));
-    if (!sl) { err(`lecture ${k}: no slide on writing it shorter`); return; }
-    const forms = sl.frames.map(f => f.sql);
-    if (forms.length < 3) err(`lecture ${k}: only ${forms.length} short forms`);
-    forms.forEach(q => { try { if (!same(q, forms[0])) err(`lecture ${k}: “${q.replace(/\s+/g, ' ')}” gives another result`); } catch (e) { err(`lecture ${k}: “${q.replace(/\s+/g, ' ')}” fails: ${e.message}`); } });
-    sl.frames.forEach(f => { if (f.mark && !f.sql.includes(f.mark)) err(`lecture ${k}: the mark “${f.mark}” is not in the SQL`); }); });
+  // (ADR 0020) the shorter ways are the forms of the syntax slide that teach no pattern; each gives the scene's answer
+  Object.entries(LECT_C).forEach(([k, Lc]) => { const syn = Lc.slides.find(s => s.type === 'syntax'), scene = Lc.slides.find(s => s.type === 'scene');
+    const forms = ((syn && syn.forms) || []).filter(f => f.short).map(f => f.sql);
+    if (forms.length < 2) { err(`lecture ${k}: no shorter ways on the syntax slide (forms)`); return; }
+    forms.forEach(q => { try { if (!same(q, scene.answer)) err(`lecture ${k}: “${q.replace(/\s+/g, ' ')}” gives another result`); } catch (e) { err(`lecture ${k}: “${q.replace(/\s+/g, ' ')}” fails: ${e.message}`); } }); });
   console.log(`   ${n} problems: every short form gives the same result`);
 }
 
