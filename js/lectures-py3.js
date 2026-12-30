@@ -94,7 +94,7 @@ export const PY_LECTURES_3 = {
       { type: 'points', items: [
         T3('a.corr(b) for two columns, table[[…]].corr() for all pairs.', '2 列は a.corr(b)、まとめては 表[[…]].corr()。', 'a.corr(b)'),
         T3('A correlation is not a cause.', '相関があっても、原因とは限らない。', 'そうかん ≠ げんいん'),
-        T3('z-scores put different columns on one scale.', 'z 得点で、単位の違う列も同じ物差しで比べられる。', 'z で そろえる。')] },
+        T3('z-scores put different columns on one scale.', 'z 得点で、単位のちがう列も同じ物差しで比べられる。', 'z で そろえる。')] },
       { type: 'practice' }
     ]
   },
@@ -136,11 +136,11 @@ export const PY_LECTURES_3 = {
   st_ttest: {
     goal: T3('Check whether a difference of means is more than chance.', '平均の差が偶然以上かを確かめる。', 'へいきんの さは ぐうぜん？'),
     slides: [
-      { type: 'scene', who: MANAGER, ask: T3('“Are science books really more expensive than novels, or is it luck?”', '「理科の本は小説より本当に高い？ たまたま？」', '「ほんとうに たかい？」'), table: R("SELECT id, title, genre, price FROM books WHERE genre IN ('Novel', 'Science');", { hl: ['genre', 'price'] }) },
+      { type: 'scene', who: MANAGER, ask: T3('“Are science books really more expensive than novels, or is it luck?”', '「科学の本は小説より本当に高い？ たまたま？」', '「ほんとうに たかい？」'), table: R("SELECT id, title, genre, price FROM books WHERE genre IN ('Novel', 'Science');", { hl: ['genre', 'price'] }) },
       { type: 'syntax', code: 'from scipy import stats\na = books[books["genre"] == "Novel"]["price"]\nb = books[books["genre"] == "Science"]["price"]\nstats.ttest_ind(a, b).pvalue', notes: [
         T3('The p-value: how likely a difference this big is if there were really no difference.', 'p 値：本当は差がないとしたら、これだけの差が出る確率。', 'さが ないとしたら でる かくりつ。'),
         T3('p < 0.05 → “significant”: we say there is a difference.', 'p < 0.05 なら「有意」：差があると判断する。', 'p < 0.05 なら さが ある。'),
-        T3('equal_var=False (Welch) when the spreads may differ; ttest_1samp compares one mean with a number.', 'ばらつきが違うかもしれないなら equal_var=False（Welch）。ttest_1samp は 1 つの平均と数を比べる。', 'Welch・ttest_1samp')] },
+        T3('equal_var=False (Welch) when the spreads may differ; ttest_1samp compares one mean with a number.', 'ばらつきがちがうかもしれないなら equal_var=False（Welch）。ttest_1samp は 1 つの平均と数を比べる。', 'Welch・ttest_1samp')] },
       { type: 'anim', title: T3('Two groups, one p-value', '2 つのグループ、1 つの p 値', '2つの グループ'), frames: [
         { cap: T3('The two means.', '2 つの平均。', '2つの へいきん。'), code: 'books.groupby("genre")["price"].mean()', mark: '.mean()', res: true, table: e => NT(['genre', 'price'], e.exec('SELECT genre, AVG(price) FROM books GROUP BY genre ORDER BY genre;').values) },
         { cap: T3('The t-test turns the difference into a p-value.', 't 検定で差を p 値にする。', 'p ちに する。'), code: 'from scipy import stats\na = books[books["genre"] == "Novel"]["price"]\nb = books[books["genre"] == "Science"]["price"]\nstats.ttest_ind(a, b).pvalue', mark: 'stats.ttest_ind(a, b)', res: true, table: e => V1('value', S.ttestInd(genre(e, 'Novel'), genre(e, 'Science')).pvalue) }
@@ -148,7 +148,7 @@ export const PY_LECTURES_3 = {
       { type: 'anim', cases: true, frames: [
         { label: T3('Two groups', '2 グループ', '2グループ'), covers: ['ind'], cap: T3('Novel and Comic, pages.', 'Novel と Comic の pages。', 'Novel と Comic。'), code: 'from scipy import stats\na = books[books["genre"] == "Novel"]["pages"]\nb = books[books["genre"] == "Comic"]["pages"]\nstats.ttest_ind(a, b).pvalue', mark: 'ttest_ind', res: true, table: e => V1('value', S.ttestInd(genre(e, 'Novel', 'pages'), genre(e, 'Comic', 'pages')).pvalue) },
         { label: T3('Welch', 'Welch', 'Welch'), covers: ['welch'], cap: T3('equal_var=False: does not assume the same spread.', 'equal_var=False：ばらつきが同じとは考えない。', 'equal_var=False'), code: 'from scipy import stats\na = books[books["genre"] == "Novel"]["pages"]\nb = books[books["genre"] == "Comic"]["pages"]\nstats.ttest_ind(a, b, equal_var=False).pvalue', mark: 'equal_var=False', res: true, table: e => V1('value', S.ttestInd(genre(e, 'Novel', 'pages'), genre(e, 'Comic', 'pages'), false).pvalue) },
-        { label: T3('One sample', '1 標本', '1ひょうほん'), covers: ['one'], cap: T3('Is the mean price different from 1500?', '平均価格は 1500 と違う？', '1500 と ちがう？'), code: 'from scipy import stats\nstats.ttest_1samp(books["price"], 1500).pvalue', mark: 'ttest_1samp', res: true, table: e => V1('value', S.ttest1(price(e), 1500).pvalue) },
+        { label: T3('One sample', '1 標本', '1ひょうほん'), covers: ['one'], cap: T3('Is the mean price different from 1500?', '平均価格は 1500 とちがう？', '1500 と ちがう？'), code: 'from scipy import stats\nstats.ttest_1samp(books["price"], 1500).pvalue', mark: 'ttest_1samp', res: true, table: e => V1('value', S.ttest1(price(e), 1500).pvalue) },
         { label: T3('Significant?', '有意？', 'ゆうい？'), covers: ['sig'], cap: T3('< 0.05 gives True or False.', '< 0.05 で True / False。', 'True / False'), code: 'from scipy import stats\na = books[books["genre"] == "Novel"]["price"]\nb = books[books["genre"] == "Science"]["price"]\nstats.ttest_ind(a, b).pvalue < 0.05', mark: '< 0.05', res: true, table: e => V1('value', S.ttestInd(genre(e, 'Novel'), genre(e, 'Science')).pvalue < 0.05) }
       ] },
       { type: 'mistake', title: T3('The whole result instead of .pvalue', '.pvalue を付けない', '.pvalue を つけない'), wrong: 'from scipy import stats\na = books[books["genre"] == "Novel"]["price"]\nb = books[books["genre"] == "Science"]["price"]\nstats.ttest_ind(a, b).statistic', right: 'from scipy import stats\na = books[books["genre"] == "Novel"]["price"]\nb = books[books["genre"] == "Science"]["price"]\nstats.ttest_ind(a, b).pvalue',
