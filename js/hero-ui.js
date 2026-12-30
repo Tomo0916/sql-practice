@@ -1,6 +1,6 @@
 /* The adventure screens (冒険): #/hero (status), #/hero/edit (the pixel avatar), the party of the class,
  * and the "you got …!" message. Everything is worked out by hero.js from the progress. */
-import { t, th, esc } from './i18n.js';
+import { t, th, esc, htmlLang } from './i18n.js';
 import { getMode, modeBtnHTML, copyText, I } from './ui.js';
 import { FEATURES } from './features.js';
 import { RK_CHAPTERS } from './rank.js';
@@ -146,8 +146,10 @@ export function heroHTML() {
 }
 
 /* ---------- the monster book (モンスター図鑑, #/hero/dex): the monsters of the things sent to the class, met when done ---------- */
+/** the day a monster was met, in the student's language ("easy" is not a locale: it would throw) */
+const dexDate = at => { try { return new Date(at).toLocaleDateString(htmlLang(L())); } catch (e) { return ''; } };
 export function dexHTML() {
-  const p = C.S.progress, n = dexCount(p), when = id => new Date(p.dex[id]).toLocaleDateString(L());
+  const p = C.S.progress, n = dexCount(p), when = id => dexDate(p.dex[id]);
   const fams = MON_FAMS.map(f => { const ids = MON_IDS.filter(id => id.startsWith(f + '.')), got = ids.filter(id => dexHas(p, id)).length;
     return `<section class="rpg-win dex-fam"><h2 class="rpg-h">${H('mon.fam.' + f)} <small>${got} / ${ids.length}</small></h2>
       <div class="dex-grid">${[0, 1, 2].map(line => `<div class="dex-line">${[1, 2, 3].map(tier => { const id = `${f}.${line}.${tier}`, ok = dexHas(p, id);
@@ -155,7 +157,7 @@ export function dexHTML() {
   const db = p.dexBoss || {}, bosses = [...RAID_SKINS.cpu, ...RAID_SKINS.teacher], nb = bosses.filter(s => db[s]).length;
   const bossWin = `<section class="rpg-win dex-fam dex-boss"><h2 class="rpg-h">${H('mon.bosses')} <small>${nb} / ${bosses.length}</small></h2><p class="muted small">${H('mon.bossLead')}</p>
       <div class="dex-bgrid">${bosses.map(s => { const ok = !!db[s];
-        return `<figure class="dex-cell ${ok ? 'on' : ''}"><span class="${ok ? '' : 'boss-shadow'}">${raidSVG(s, 72, ok ? esc(T(raidSkinKey(s))) : '')}</span><figcaption><b>${ok ? H(raidSkinKey(s)) : '？？？'}</b>${ok ? `<small>${esc(new Date(db[s]).toLocaleDateString(L()))}</small>` : ''}</figcaption></figure>`; }).join('')}</div></section>`;
+        return `<figure class="dex-cell ${ok ? 'on' : ''}"><span class="${ok ? '' : 'boss-shadow'}">${raidSVG(s, 72, ok ? esc(T(raidSkinKey(s))) : '')}</span><figcaption><b>${ok ? H(raidSkinKey(s)) : '？？？'}</b>${ok ? `<small>${esc(dexDate(db[s]))}</small>` : ''}</figcaption></figure>`; }).join('')}</div></section>`;
   return `<div class="hero-page dex-page"><header class="page-head"><p class="small"><a href="#/hero">← ${H('hero.title')}</a></p><h1>${monSVG('basics.0.2', 28)} ${H('mon.dex')} <small>${n} / ${MON_IDS.length}</small></h1>
       <p class="muted">${H('mon.dexLead')}</p><p class="small"><a href="#/live">${H('mon.toTasks')} →</a></p></header>${fams}${bossWin}</div>`;
 }

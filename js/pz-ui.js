@@ -35,7 +35,7 @@ function statementHTML(prob) {
   const k = 'pz.p.' + prob.id, own = L() !== 'ja' && !questExam();
   return `<h1 class="hr-title" lang="ja">${rubyHTML(JA(k + '.t'))}</h1>
     <div class="hr-text" lang="ja">${para(JA(k + '.d'))}</div>
-    ${own ? `<details class="hr-tr"><summary>${H('pz.showTr')}</summary><h3>${rubyHTML(raw(k + '.t', L()))}</h3>${para(raw(k + '.d', L()))}</details>` : ''}
+    ${own ? `<details class="hr-tr" open><summary>${H('pz.showTr')}</summary><h3>${rubyHTML(raw(k + '.t', L()))}</h3>${para(raw(k + '.d', L()))}</details>` : ''}
     <h3 class="hr-h">${H('hr.input')}</h3>${tablesHTML(prob)}
     <h3 class="hr-h">${H('hr.sampleOut')}</h3>
     <div class="data-box hr-exp">${gridHTML(pzExpected(SQL(), prob, false))}</div>`;
