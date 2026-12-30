@@ -33,7 +33,7 @@ export const TOPICS = {
   // Lessons 19–28, 35, 36: one topic per kind of problem
   case: p => [p.x2 ? 'three' : 'two'],
   calc: p => [p.v],                                          // tax, ratio, avg
-  coalesce: p => [p.v],                                      // fill, count
+  coalesce: p => [p.v === 'missing' ? 'count' : p.v],        // fill, count (missing: COUNT(*) − COUNT(a), the same idea as count; ADR 0041)
   strfn: p => [p.v],                                         // upper, len, substr, concat
   dates: p => [p.v],                                         // range, month, plus
   sub1: p => [p.v],                                          // gt, lt, max, min
