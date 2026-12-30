@@ -409,6 +409,7 @@ export class SqlEngine {
     for (let k = 0; k < 40; k++) {
       const p = this.genOne(lesson, ds, `${seed}|lv${L}|${k}`);
       if (!p || variantOf(lesson.key, lesson.sql(p)) !== spec.v) continue;
+      if (spec.more && lesson.noMore && lesson.noMore(p)) continue;   // e.g. a COUNT(*) problem: no columns to add
       if (spec.more) {
         const used = lesson.sql(p);
         let cand;
