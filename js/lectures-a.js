@@ -95,8 +95,8 @@ export const LECT_A = {
         { label: T3('Another order', '順番を変える', 'じゅんばんを かえる'),
           cap: T3('The order you write is the order you get: price comes first now.', '書いた順番が、結果の列の順番になる。今度は price が先。', '{書|か}いた じゅんばんが、{結果|けっか}の {列|れつ}の じゅんばんに なる。こんどは price が さき。'), sql: 'SELECT price, name\nFROM products;', mark: 'price, name', table: R('SELECT id, price, name FROM products;', { hide: ['id'] }) }
       ] },
-      { type: 'mistake', title: T3('The comma is missing', 'カンマを忘れる', 'カンマを わすれる'), wrong: 'SELECT name price\nFROM products;', right: 'SELECT name, price\nFROM products;', expect: 'rows',
-        why: T3('Without the comma, “price” becomes a new name for the name column (an alias): you get one column.', 'カンマを忘れると、price が name 列の別名になってしまい、列が 1 つしか出ない。', 'カンマを わすれると、price が name {列|れつ}の べつの {名前|なまえ}に なって、{列|れつ}が 1つしか {出|で}ない。') },
+      { type: 'mistake', title: T3('A comma before FROM', 'FROM の前にカンマ', 'FROM の まえに カンマ'), wrong: 'SELECT name, price,\nFROM products;', right: 'SELECT name, price\nFROM products;', expect: 'error',
+        why: T3('A comma means “another column comes next”. With a comma before FROM, SQL looks for a column there: an error. Put commas only between columns.', 'カンマは「次にもう1つ列がある」という印。FROM の前にカンマがあると、列をさがしてエラーになる。カンマは列と列のあいだだけ。', 'カンマは「つぎに もう 1つ {列|れつ}が ある」という しるし。FROM の まえに カンマが あると、{列|れつ}を さがして エラーに なる。カンマは {列|れつ}と {列|れつ}の あいだだけ。') },
       { type: 'practice', items: [
         T3('Separate two or more columns with commas.', '列を 2 つ以上書くときは、カンマで区切る。', '{列|れつ}を 2つ いじょう {書|か}く ときは、カンマで くぎる。'),
         T3('The order of the columns in SELECT is the order in the result.', 'SELECT に書いた順番が、結果の列の順番になる。', 'SELECT に {書|か}いた じゅんばんが、{結果|けっか}の {列|れつ}の じゅんばんに なる。'),
@@ -138,8 +138,8 @@ export const LECT_A = {
         { label: T3("'2024' and 2024", "'2024' と 2024", "'2024' と 2024"),
           cap: T3("'2024' is text and 2024 is a number. They look the same but only the number can be calculated.", "'2024' は文字、2024 は数字。見た目は同じでも、計算できるのは数字だけ。", "'2024' は {文字|もじ}、2024 は {数字|すうじ}。{見|み}た{目|め}は おなじでも、けいさん できるのは {数字|すうじ}だけ。"), sql: "SELECT '2024', 2024 + 1;", mark: '2024 + 1', table: R("SELECT '2024', 2024 + 1;", { nohead: true }) }
       ] },
-      { type: 'mistake', title: T3('The quote is not closed', "' を閉じ忘れる", "' を とじるのを わすれる"), wrong: "SELECT 'Tokyo;", right: "SELECT 'Tokyo';", expect: 'error',
-        why: T3("Text starts with ' and must end with '. Without the closing ', SQL does not know where the text ends: an error.", "文字は ' で始めて、' で終わる。閉じる ' がないと、文字の終わりがわからずエラーになる。", "{文字|もじ}は ' で はじめて、' で おわる。とじる ' が ないと、{文字|もじ}の おわりが わからず エラーに なる。") },
+      { type: 'mistake', title: T3('Text in double quotes', '文字を " " で囲む', '{文字|もじ}を " " で かこむ'), wrong: 'SELECT "category"\nFROM products;', right: "SELECT 'category'\nFROM products;", expect: 'rows',
+        why: T3('" " is for column names. "category" shows the category column (Electronics, Books, ...), not the text category. Always write text in single quotes.', '" " は列の名前に使う記号。"category" は category 列の値（Electronics など）になり、文字の category にはならない。文字はいつも \' \' で囲む。', '" " は {列|れつ}の {名前|なまえ}に {使|つか}う きごう。"category" は category {列|れつ}の {値|あたい}（Electronics など）に なり、{文字|もじ}の category に ならない。{文字|もじ}は いつも \' \' で かこむ。') },
       { type: 'practice', items: [
         T3("Text: ' '. Numbers: as they are.", "文字は ' ' で囲む。数字はそのまま。", "{文字|もじ}は ' ' で かこむ。{数字|すうじ}は そのまま。"),
         T3('The same rule is used when you compare values with WHERE (Lesson 4).', 'WHERE で値を比べるときも、同じルールを使う（Lesson 4）。', 'WHERE で {値|あたい}を くらべる ときも、おなじ ルールを {使|つか}う（Lesson 4）。')] }
@@ -182,8 +182,8 @@ export const LECT_A = {
         { label: T3('column × column', '列 × 列', '{列|れつ} × {列|れつ}'), covers: ['calc.columns', 'as'],
           cap: T3('Two columns of the same row are multiplied.', '同じ行の 2 つの列をかける。', 'おなじ {行|ぎょう}の 2つの {列|れつ}を かける。'), sql: 'SELECT name, price * stock AS price_x_stock\nFROM products;', mark: 'price * stock AS price_x_stock', table: R('SELECT id, name, price * stock AS price_x_stock FROM products;', { hide: ['id'], hl: ['price_x_stock'] }) }
       ] },
-      { type: 'mistake', title: T3('A space in the name', '名前に空白がある', '{名前|なまえ}に くうはくが ある'), wrong: 'SELECT name, price * stock AS stock value\nFROM products;', right: 'SELECT name, price * stock AS stock_value\nFROM products;', expect: 'error',
-        why: T3('An alias cannot have a space. Join the words with _ .', '別名に空白は使えない。言葉は _（アンダースコア）でつなぐ。', 'べつの {名前|なまえ}に くうはくは {使|つか}えない。ことばは _ で つなぐ。') },
+      { type: 'mistake', title: T3('The comma is missing', 'カンマを忘れる', 'カンマを わすれる'), wrong: 'SELECT name price\nFROM products;', right: 'SELECT name, price\nFROM products;', expect: 'rows',
+        why: T3('Without the comma, “price” becomes a new name for the name column (an alias): you get one column.', 'カンマを忘れると、price が name 列の別名になってしまい、列が 1 つしか出ない。', 'カンマを わすれると、price が name {列|れつ}の べつの {名前|なまえ}に なって、{列|れつ}が 1つしか {出|で}ない。') },
       { type: 'practice', items: [
         T3('A calculation in SELECT is done row by row.', 'SELECT の中の計算は、1 行ずつ行われる。', 'SELECT の {中|なか}の けいさんは、1{行|ぎょう}ずつ おこなわれる。'),
         T3('AS only names the column of the result; the table keeps its columns.', 'AS は結果の列に名前を付けるだけ。元の表の列は変わらない。', 'AS は {結果|けっか}の {列|れつ}に {名前|なまえ}を つけるだけ。もとの {表|ひょう}の {列|れつ}は かわらない。')] }

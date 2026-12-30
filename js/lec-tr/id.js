@@ -57,7 +57,6 @@ export default {
 "nrgmm5": "Teks dengan spasi",
 "19hpkvi": "'2024' dan 2024",
 "16fhoop": "'2024' adalah teks dan 2024 adalah angka. Kelihatannya sama, tetapi hanya angka yang bisa dihitung.",
-"ck0m1b": "Tanda kutip tidak ditutup",
 "s03y0a": "Mana yang teks?",
 "11wzdm2": "Apa pun di dalam ' ' adalah teks, meskipun terlihat seperti angka.",
 "im147s": "Teks: ' '. Angka: apa adanya.",
@@ -78,8 +77,6 @@ export default {
 "1p1v0mo": "kolom × kolom",
 "1svnba9": "Dua kolom dari baris yang sama dikalikan.",
 "1rlrva1": "Nama tanpa perhitungan",
-"13iwzeh": "Spasi di dalam nama",
-"12yy5x7": "Alias tidak boleh berisi spasi. Sambungkan kata-katanya dengan _ .",
 "h7yv6e": "price Coffee Maker adalah 3500. Berapa sale_price-nya?",
 "17fjvps": "Perhitungan dilakukan untuk setiap baris: 3500 − 500 = 3000.",
 "98endt": "Perhitungan di SELECT dilakukan baris demi baris.",
@@ -1446,7 +1443,6 @@ export default {
 "1y0paan": "Pisahkan dua kolom atau lebih dengan koma.",
 "87mh98": "Pelajaran 1: SELECT hanya mengambil kolom yang diinginkan.",
 "11pkh9q": "Hari ini: teks ditulis di dalam ' ', angka ditulis apa adanya.",
-"h4hyqc": "Teks dimulai dengan ' dan harus diakhiri dengan '. Tanpa ' penutup, SQL tidak tahu di mana teks berakhir: error.",
 "3ghhkj": "Pelajaran 1–2: SELECT mengambil kolom; teks di dalam ' ', angka apa adanya.",
 "1v7es9c": "Hari ini: menghitung dengan kolom di SELECT, dan memberi nama hasilnya dengan AS.",
 "1444lck": "Di SQLite, bilangan bulat dibagi bilangan bulat menghasilkan bilangan bulat: 7 / 2 hasilnya 3. Tulis 7.0 / 2 untuk mendapat 3.5.",
@@ -1484,5 +1480,9 @@ export default {
 "krbt5n": "Pelajaran 16: GROUP BY membuat kelompok dan menghitung untuk setiap kelompok.",
 "8n1n2c": "Hari ini: HAVING hanya menyisakan kelompok yang memenuhi syarat.",
 "mnj9hj": "Pelajaran 4 dan 17: WHERE memilih baris; HAVING memilih kelompok.",
-"dhwsr": "Hari ini: memakai keduanya dalam satu query: WHERE dulu, lalu GROUP BY, lalu HAVING."
+"dhwsr": "Hari ini: memakai keduanya dalam satu query: WHERE dulu, lalu GROUP BY, lalu HAVING.",
+"1a375am": "Koma sebelum FROM",
+"1ljhnvf": "Koma berarti \"masih ada kolom lagi\". Jika ada koma sebelum FROM, SQL mencari kolom di sana: error. Tulis koma hanya di antara kolom.",
+"fviqcr": "Teks dalam tanda kutip ganda",
+"1anh44p": "\" \" dipakai untuk nama kolom. \"category\" menampilkan kolom category (Electronics, Books, ...), bukan teks category. Selalu tulis teks dalam tanda kutip tunggal."
 };

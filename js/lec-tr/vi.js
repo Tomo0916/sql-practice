@@ -57,7 +57,6 @@ export default {
 "nrgmm5": "Văn bản có khoảng trắng",
 "19hpkvi": "'2024' và 2024",
 "16fhoop": "'2024' là văn bản, còn 2024 là số. Trông giống nhau nhưng chỉ có số mới tính toán được.",
-"ck0m1b": "Dấu nháy chưa được đóng",
 "s03y0a": "Cái nào là văn bản?",
 "11wzdm2": "Những gì nằm trong ' ' là văn bản, kể cả khi trông giống số.",
 "im147s": "Văn bản: ' '. Số: viết nguyên như vậy.",
@@ -78,8 +77,6 @@ export default {
 "1p1v0mo": "cột × cột",
 "1svnba9": "Hai cột của cùng một hàng được nhân với nhau.",
 "1rlrva1": "Đặt tên mà không tính toán",
-"13iwzeh": "Tên có khoảng trắng",
-"12yy5x7": "Bí danh không được có khoảng trắng. Hãy nối các từ bằng _ .",
 "h7yv6e": "price của Coffee Maker là 3500. sale_price của nó là bao nhiêu?",
 "17fjvps": "Phép tính được thực hiện cho từng hàng: 3500 − 500 = 3000.",
 "98endt": "Phép tính trong SELECT được thực hiện theo từng hàng.",
@@ -1446,7 +1443,6 @@ export default {
 "1y0paan": "Ngăn cách hai cột trở lên bằng dấu phẩy.",
 "87mh98": "Bài 1: SELECT chỉ lấy những cột bạn muốn.",
 "11pkh9q": "Hôm nay: chữ đặt trong ' ', số viết nguyên như vậy.",
-"h4hyqc": "Chữ bắt đầu bằng ' và phải kết thúc bằng '. Thiếu dấu ' đóng, SQL không biết chữ kết thúc ở đâu: lỗi.",
 "3ghhkj": "Bài 1–2: SELECT lấy các cột; chữ đặt trong ' ', số viết nguyên.",
 "1v7es9c": "Hôm nay: tính toán với các cột trong SELECT, và đặt tên cho kết quả bằng AS.",
 "1444lck": "Trong SQLite, số nguyên chia số nguyên cho ra số nguyên: 7 / 2 là 3. Viết 7.0 / 2 để được 3.5.",
@@ -1484,5 +1480,9 @@ export default {
 "krbt5n": "Bài 16: GROUP BY đã tạo nhóm và tính cho từng nhóm.",
 "8n1n2c": "Hôm nay: HAVING chỉ giữ lại các nhóm thỏa điều kiện.",
 "mnj9hj": "Bài 4 và 17: WHERE chọn hàng; HAVING chọn nhóm.",
-"dhwsr": "Hôm nay: dùng cả hai trong một câu truy vấn: WHERE trước, rồi GROUP BY, rồi HAVING."
+"dhwsr": "Hôm nay: dùng cả hai trong một câu truy vấn: WHERE trước, rồi GROUP BY, rồi HAVING.",
+"1a375am": "Dấu phẩy trước FROM",
+"1ljhnvf": "Dấu phẩy có nghĩa là \"còn một cột nữa\". Nếu có dấu phẩy trước FROM, SQL sẽ tìm một cột ở đó: lỗi. Chỉ đặt dấu phẩy giữa các cột.",
+"fviqcr": "Chữ trong dấu nháy kép",
+"1anh44p": "\" \" dùng cho tên cột. \"category\" hiện cột category (Electronics, Books, ...), không phải chữ category. Luôn viết chữ trong dấu nháy đơn."
 };

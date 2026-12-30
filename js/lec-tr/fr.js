@@ -57,7 +57,6 @@ export default {
 "nrgmm5": "Texte avec des espaces",
 "19hpkvi": "'2024' et 2024",
 "16fhoop": "'2024' est du texte et 2024 est un nombre. Ils se ressemblent, mais seul le nombre permet de calculer.",
-"ck0m1b": "L’apostrophe n’est pas fermée",
 "s03y0a": "Lequel est du texte ?",
 "11wzdm2": "Ce qui est entre ' ' est du texte, même si cela ressemble à un nombre.",
 "im147s": "Texte : ' '. Nombres : tels quels.",
@@ -78,8 +77,6 @@ export default {
 "1p1v0mo": "colonne × colonne",
 "1svnba9": "Deux colonnes de la même ligne sont multipliées.",
 "1rlrva1": "Un nom sans calcul",
-"13iwzeh": "Un espace dans le nom",
-"12yy5x7": "Un alias ne peut pas contenir d’espace. Reliez les mots avec _ .",
 "h7yv6e": "Le price de Coffee Maker est 3500. Quel est son sale_price ?",
 "17fjvps": "Le calcul est fait pour chaque ligne : 3500 − 500 = 3000.",
 "98endt": "Un calcul dans SELECT se fait ligne par ligne.",
@@ -1446,7 +1443,6 @@ export default {
 "1y0paan": "Séparez deux colonnes ou plus par des virgules.",
 "87mh98": "Leçon 1 : SELECT a pris seulement les colonnes voulues.",
 "11pkh9q": "Aujourd’hui : le texte se met entre ' ', les nombres s’écrivent tels quels.",
-"h4hyqc": "Un texte commence par ' et doit finir par '. Sans le ' de fin, SQL ne sait pas où le texte se termine : erreur.",
 "3ghhkj": "Leçons 1–2 : SELECT a pris des colonnes ; le texte entre ' ', les nombres tels quels.",
 "1v7es9c": "Aujourd’hui : calculer avec des colonnes dans SELECT, et nommer le résultat avec AS.",
 "1444lck": "Dans SQLite, un entier divisé par un entier donne un entier : 7 / 2 donne 3. Écrivez 7.0 / 2 pour obtenir 3.5.",
@@ -1484,5 +1480,9 @@ export default {
 "krbt5n": "Leçon 16 : GROUP BY a fait des groupes et calculé pour chaque groupe.",
 "8n1n2c": "Aujourd’hui : HAVING ne garde que les groupes qui remplissent une condition.",
 "mnj9hj": "Leçons 4 et 17 : WHERE a choisi des lignes ; HAVING a choisi des groupes.",
-"dhwsr": "Aujourd’hui : utiliser les deux dans une requête : d’abord WHERE, puis GROUP BY, puis HAVING."
+"dhwsr": "Aujourd’hui : utiliser les deux dans une requête : d’abord WHERE, puis GROUP BY, puis HAVING.",
+"1a375am": "Une virgule avant FROM",
+"1ljhnvf": "Une virgule veut dire « une autre colonne suit ». Avec une virgule avant FROM, SQL cherche une colonne à cet endroit : une erreur. Mettez les virgules seulement entre les colonnes.",
+"fviqcr": "Du texte entre guillemets doubles",
+"1anh44p": "\" \" sert pour les noms de colonnes. \"category\" affiche la colonne category (Electronics, Books, ...), pas le texte category. Écrivez toujours le texte entre guillemets simples."
 };
